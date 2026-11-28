@@ -74,7 +74,7 @@ class GooglePelamarController extends AkunPelamarController
             $pelamar = Pelamar::where('google_id', $sub)->first();
             if (! $pelamar) {
                 if (Pelamar::where('email', $email)->exists()) {
-                    return $error('Masuk dengan password Anda, lalu pilih Hubungkan Google di Lamaran Saya.');
+                    return $error('Email ini sudah terdaftar. Silakan masuk menggunakan password akun pelamar Anda.');
                 }
                 $pelamar = new Pelamar(['nama' => Str::limit($info->json('name') ?: $email, 100, ''), 'email' => $email]);
                 $pelamar->forceFill(['google_id' => $sub])->save();

@@ -131,4 +131,4 @@ Pelamar dapat mendaftar di `/pelamar/daftar`. Jalankan `php artisan migrate` unt
 
 Untuk mengaktifkan Google, buat OAuth client berjenis **Web application** di Google Cloud. Daftarkan URI callback persis seperti yang dipakai aplikasi, misalnya `http://localhost:8000/pelamar/google/callback` saat pengembangan atau URL HTTPS situs saat produksi. Gunakan host yang sama ketika membuka aplikasi dan saat menerima callback. Isi `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, dan `GOOGLE_REDIRECT_URI` melalui konfigurasi server atau file `.env` lokal. Muat ulang cache konfigurasi Laravel setelah mengubahnya. Jika aplikasi OAuth masih dalam mode pengujian, tambahkan akun penguji di pengaturan Google.
 
-Akun email/password yang sudah terdaftar dapat memilih **Hubungkan Google** setelah login. Google harus mengonfirmasi alamat email yang sama untuk menautkan kedua cara masuk.
+Pelamar yang mendaftar dengan email dan password dapat langsung masuk memakai keduanya.

@@ -5,9 +5,6 @@
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div class="min-w-0"><h1 class="text-2xl font-bold">Lamaran Saya</h1><p class="break-all text-gray-600">{{ $pelamar->email }}</p></div>
         <div class="flex flex-wrap gap-2">
-            @unless ($pelamar->google_id)
-                <a class="btn btn-outline" href="{{ route('pelamar.google') }}">Hubungkan Google</a>
-            @endunless
             <form method="post" action="{{ route('pelamar.keluar') }}">@csrf<button class="btn btn-outline">Keluar</button></form>
         </div>
     </div>
