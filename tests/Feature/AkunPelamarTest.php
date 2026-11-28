@@ -15,6 +15,19 @@ class AkunPelamarTest extends TestCase
 {
     use RefreshDatabase, SiapkanData;
 
+    public function test_menu_pelamar_dan_tombol_cari_lowongan_saat_panel_juga_login(): void
+    {
+        $pelamar = Pelamar::create(['nama' => 'Pelamar', 'email' => 'menu@example.test']);
+        $this->actingAs($this->admin(), 'web')->actingAs($pelamar, 'pelamar');
+        $this->get(route('pelamar.riwayat'))->assertOk()
+            ->assertSee('Lamaran Saya')->assertSee('Cari Lowongan')
+            ->assertSee('href="'.route('lowongan.index').'"', false)
+            ->assertDontSee('Dashboard')->assertDontSee('Login Panel')
+            ->assertDontSee('Tentang Kami')->assertDontSee('Cek Status')->assertDontSee('Lowongan Kerja')
+            ->assertDontSee('href="'.route('beranda').'"', false);
+        $this->get(route('lowongan.index'))->assertOk()->assertSee('Lamaran Saya');
+    }
+
     public function test_daftar_dari_lowongan_dan_riwayat_setelah_login_ulang(): void
     {
         Storage::fake('local');

@@ -11,20 +11,21 @@
 </head>
 <body class="flex min-h-screen flex-col">
     @php
-        $menu = [
+        $pelamarMasuk = auth('pelamar')->check();
+        $menu = $pelamarMasuk ? [
+            ['pelamar.riwayat', 'Lamaran Saya', 'pelamar.riwayat'],
+        ] : [
             ['beranda', 'Beranda', 'beranda'],
             ['tentang', 'Tentang Kami', 'tentang'],
             ['lowongan.index', 'Lowongan Kerja', 'lowongan.*|lamaran.*'],
             ['status.form', 'Cek Status', 'status.*'],
-            auth('pelamar')->check()
-                ? ['pelamar.riwayat', 'Lamaran Saya', 'pelamar.riwayat']
-                : ['pelamar.login', 'Masuk Pelamar', 'pelamar.*'],
+            ['pelamar.login', 'Masuk Pelamar', 'pelamar.*'],
         ];
     @endphp
 
     <header class="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
         <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-            <a href="{{ route('beranda') }}" class="text-2xl font-bold text-ink">
+            <a href="{{ route($pelamarMasuk ? 'pelamar.riwayat' : 'beranda') }}" class="text-2xl font-bold text-ink">
                 {{ config('app.name') }}<span class="text-brand">.</span>
             </a>
 
@@ -36,11 +37,11 @@
                        @if ($aktif) aria-current="page" @endif
                        class="rounded-md px-3 py-2 transition {{ $aktif ? 'bg-brand-soft text-brand-dark' : 'text-ink hover:text-brand' }}">{{ $label }}</a>
                 @endforeach
-                @auth
+                @if (! $pelamarMasuk && auth('web')->check())
                     <a href="{{ route('dashboard') }}" class="btn btn-primary btn-sm ml-3">Dashboard</a>
-                @else
+                @elseif (! $pelamarMasuk)
                     <a href="{{ route('login') }}" class="btn btn-primary btn-sm ml-3">Login Panel</a>
-                @endauth
+                @endif
             </nav>
 
             {{-- Tombol menu layar kecil --}}
@@ -58,11 +59,11 @@
                     <a href="{{ route($rute) }}"
                        class="rounded-md px-3 py-2.5 {{ $aktif ? 'bg-brand-soft text-brand-dark' : 'hover:bg-gray-50' }}">{{ $label }}</a>
                 @endforeach
-                @auth
+                @if (! $pelamarMasuk && auth('web')->check())
                     <a href="{{ route('dashboard') }}" class="btn btn-primary mt-2">Dashboard</a>
-                @else
+                @elseif (! $pelamarMasuk)
                     <a href="{{ route('login') }}" class="btn btn-primary mt-2">Login Panel</a>
-                @endauth
+                @endif
             </div>
         </nav>
     </header>
