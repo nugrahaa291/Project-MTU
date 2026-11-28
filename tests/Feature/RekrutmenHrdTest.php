@@ -30,6 +30,18 @@ class RekrutmenHrdTest extends TestCase
         ];
     }
 
+    private function penerimaan(): array
+    {
+        return ['mulai_kerja' => now()->addWeek()->format('Y-m-d H:i'), 'lokasi_kerja' => 'Kantor', 'kontak_kerja' => 'Admin', 'lokasi_seragam' => 'Administrasi'];
+    }
+
+    private function hadir($lamaran, string $role): void
+    {
+        $this->post(route($role.'.interview.jadwal', $lamaran), ['jadwal_interview' => now()->addHour()->format('Y-m-d\TH:i'), 'lokasi_interview' => 'Kantor', 'kontak_interview' => 'Admin'])->assertSessionHas('success');
+        $this->travel(2)->hours();
+        $this->post(route($role.'.interview.kehadiran', $lamaran), ['kehadiran' => 'hadir'])->assertSessionHas('success');
+    }
+
     private function penilaian(string $rekomendasi = 'lanjut'): array
     {
         return [
@@ -62,7 +74,7 @@ class RekrutmenHrdTest extends TestCase
 
         // Langsung terima dari "diajukan" ditolak: harus lewat seleksi dulu
         $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $lamaran), [
-            'email' => 'dewi@example.com', 'tanggal_masuk' => '2026-11-02', 'catatan' => 'Memenuhi kualifikasi.',
+            'email' => 'dewi@example.com', ...$this->penerimaan(), 'catatan' => 'Memenuhi kualifikasi.',
         ])->assertSessionHas('error');
         $this->assertSame(0, Karyawan::count());
 
@@ -70,24 +82,30 @@ class RekrutmenHrdTest extends TestCase
         $this->assertSame(StatusLamaran::Seleksi, $lamaran->fresh()->status);
 
         $this->get(route('hrd.interview.index'))->assertOk()->assertSee($lamaran->kode);
-        $this->get(route('hrd.lamaran.show', $lamaran))->assertOk()->assertSee('Simpan hasil interview')->assertDontSee('Terima sebagai Karyawan');
+        $this->get(route('hrd.lamaran.show', $lamaran))->assertOk()->assertSee('Simpan undangan')->assertDontSee('Terima Pelamar');
+        $this->hadir($lamaran, 'hrd');
         $this->post(route('hrd.interview.store', $lamaran), $this->penilaian())->assertSessionHas('success');
         $this->get(route('hrd.interview.index', ['tahap' => 'dinilai']))->assertOk()->assertSee($lamaran->kode);
         $this->get(route('hrd.interview.index'))->assertDontSee($lamaran->kode);
-        $this->get(route('hrd.lamaran.show', $lamaran))->assertOk()->assertSee('Terima sebagai Karyawan');
+        $this->get(route('hrd.lamaran.show', $lamaran))->assertOk()->assertSee('Terima Pelamar');
         $this->assertSame(0, Karyawan::count());
 
         $this->post(route('hrd.lamaran.terima', $lamaran), [
-            'email' => $lamaran->email, 'tanggal_masuk' => today()->toDateString(), 'catatan' => '  ',
+            'email' => $lamaran->email, ...$this->penerimaan(), 'catatan' => '  ',
         ])->assertSessionHasErrors('catatan');
         $this->assertSame(0, Karyawan::count());
 
         $response = $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $lamaran), [
-            'email' => 'dewi@example.com', 'tanggal_masuk' => '2026-11-02', 'catatan' => 'Cocok',
+            'email' => 'dewi@example.com', ...$this->penerimaan(), 'catatan' => 'Cocok',
         ]);
 
-        $karyawan = Karyawan::with('user')->firstOrFail();
-        $response->assertRedirect(route('hrd.karyawan.show', $karyawan))->assertSessionHas('password_sementara');
+        $response->assertSessionHas('success');
+        $this->assertSame(0, Karyawan::count());
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))->assertSee('Aktifkan Akun Karyawan');
+        $aktivasi = ['bersedia' => 1, 'password' => 'TestKerja123', 'password_confirmation' => 'TestKerja123'];
+        $this->post(route('pelamar.aktivasi', $lamaran), $aktivasi)->assertSessionHas('success');
+        $this->post(route('pelamar.aktivasi', $lamaran), $aktivasi)->assertSessionHas('success');
+        $karyawan = Karyawan::with('user')->sole();
 
         $this->assertSame(StatusLamaran::Diterima, $lamaran->fresh()->status);
         $this->assertSame($hrd->id, $lamaran->fresh()->diperiksa_oleh);
@@ -103,14 +121,10 @@ class RekrutmenHrdTest extends TestCase
         $user = $karyawan->user;
         $this->assertSame(Role::Karyawan, $user->role);
         $this->assertTrue($user->is_active);
-        $this->assertTrue($user->must_change_password);
+        $this->assertFalse($user->must_change_password);
         $this->assertSame('dewi@example.com', $user->email);
 
-        // Password sementara benar-benar cocok dengan hash dan tidak tersimpan polos di database
-        $password = session('password_sementara');
-        $this->assertMatchesRegularExpression('/^[a-zA-Z0-9]{16}$/', $password);
-        $this->assertTrue(Hash::check($password, $user->password));
-        $this->assertNotSame($password, $user->getRawOriginal('password'));
+        $this->assertTrue(Hash::check('TestKerja123', $user->password));
     }
 
     public function test_kuota_tidak_bisa_dilampaui(): void
@@ -122,26 +136,27 @@ class RekrutmenHrdTest extends TestCase
 
         foreach ([$a, $b] as $lamaran) {
             $this->actingAs($hrd)->post(route('hrd.lamaran.proses', $lamaran), $this->berkasValid())->assertSessionHas('success');
+            $this->hadir($lamaran, 'hrd');
             $this->post(route('hrd.interview.store', $lamaran), $this->penilaian())->assertSessionHas('success');
         }
-        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $a), ['email' => 'a@example.com', 'tanggal_masuk' => '2026-11-02', 'catatan' => 'Lolos penilaian.']);
-        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $b), ['email' => 'b@example.com', 'tanggal_masuk' => '2026-11-02', 'catatan' => 'Lolos penilaian.'])
+        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $a), ['email' => 'a@example.com', ...$this->penerimaan(), 'catatan' => 'Lolos penilaian.']);
+        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $b), ['email' => 'b@example.com', ...$this->penerimaan(), 'catatan' => 'Lolos penilaian.'])
             ->assertSessionHas('error');
 
-        $this->assertSame(1, Karyawan::count());
+        $this->assertSame(0, Karyawan::count());
         $this->assertSame(StatusLamaran::Seleksi, $b->fresh()->status);
         $this->assertSame(0, User::where('email', 'b@example.com')->count());
         $this->assertTrue($lowongan->fresh()->isPenuh());
     }
 
-    public function test_email_yang_sudah_dipakai_ditolak_dan_tidak_ada_data_setengah_jadi(): void
+    public function test_jadwal_masuk_wajib_diisi_sebelum_menerima(): void
     {
         $hrd = $this->hrd();
         $lamaran = $this->lamaran($this->lowongan(), ['status' => 'seleksi']);
 
         $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $lamaran), [
-            'email' => $hrd->email, 'tanggal_masuk' => '2026-11-02', 'catatan' => 'Memenuhi kualifikasi.',
-        ])->assertSessionHasErrors('email');
+            'email' => $hrd->email, 'catatan' => 'Memenuhi kualifikasi.',
+        ])->assertSessionHasErrors('mulai_kerja');
 
         $this->assertSame(0, Karyawan::count());
         $this->assertSame(StatusLamaran::Seleksi, $lamaran->fresh()->status);
@@ -156,7 +171,7 @@ class RekrutmenHrdTest extends TestCase
 
         $this->actingAs($hrd)->post(route('hrd.lamaran.proses', $ditolak), $this->berkasValid())->assertSessionHas('error');
         $this->actingAs($hrd)->post(route('hrd.lamaran.tolak', $diterima), ['catatan' => 'Sudah final'])->assertSessionHas('error');
-        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $ditolak), ['email' => 'x@example.com', 'tanggal_masuk' => '2026-11-02', 'catatan' => 'Lolos penilaian.'])
+        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $ditolak), ['email' => 'x@example.com', ...$this->penerimaan(), 'catatan' => 'Lolos penilaian.'])
             ->assertSessionHas('error');
 
         $this->assertSame(StatusLamaran::Ditolak, $ditolak->fresh()->status);
@@ -168,7 +183,7 @@ class RekrutmenHrdTest extends TestCase
         $lamaran = $this->lamaran($this->lowongan(), ['status' => 'seleksi']);
         $this->actingAs($this->admin());
         $berkas = $this->berkasValid();
-        $terima = ['email' => $lamaran->email, 'tanggal_masuk' => today()->toDateString(), 'catatan' => 'Sesuai persyaratan.'];
+        $terima = ['email' => $lamaran->email, ...$this->penerimaan(), 'catatan' => 'Sesuai persyaratan.'];
         $this->post(route('admin.interview.store', $lamaran), $this->penilaian())->assertSessionHas('error');
         $this->post(route('admin.lamaran.terima', $lamaran), $terima)->assertSessionHas('error');
         $this->post(route('admin.lamaran.proses', $lamaran), [...$berkas, 'alasan_seleksi' => '   '])->assertSessionHasErrors('alasan_seleksi');
@@ -183,6 +198,7 @@ class RekrutmenHrdTest extends TestCase
         $this->post(route('admin.lamaran.proses', $lamaran), $berkas)->assertSessionHas('success');
         $this->post(route('admin.lamaran.terima', $lamaran), $terima)->assertSessionHas('error');
         $this->post(route('admin.interview.store', $lamaran), ['hasil_interview' => ' '])->assertSessionHasErrors(['hasil_interview', 'tanggal_interview', 'pewawancara', 'rekomendasi_interview']);
+        $this->hadir($lamaran, 'admin');
         $this->post(route('admin.interview.store', $lamaran), $this->penilaian('tidak_lanjut'))->assertSessionHas('success');
         $this->post(route('admin.interview.store', $lamaran), $this->penilaian())->assertSessionHas('error');
         $this->post(route('admin.lamaran.terima', $lamaran), [...$terima, 'catatan' => '  '])->assertSessionHasErrors('catatan');
@@ -193,6 +209,55 @@ class RekrutmenHrdTest extends TestCase
         $this->get(route('admin.interview.index', ['tahap' => 'dinilai']))->assertOk()->assertSee($lamaran->kode);
         $this->post(route('status.cek'), ['kode' => $lamaran->kode, 'no_hp' => $lamaran->no_hp])
             ->assertOk()->assertSee('Ditolak')->assertDontSee('Belum menguasai prosedur.')->assertDontSee($berkas['alasan_seleksi'])->assertDontSee($this->penilaian()['hasil_interview']);
+    }
+
+    public function test_undangan_konfirmasi_dan_tidak_hadir_terpisah(): void
+    {
+        $hrd = $this->hrd();
+        $pelamar = Pelamar::create(['nama' => 'Rani', 'email' => 'rani@example.test']);
+        $lain = Pelamar::create(['nama' => 'Ali', 'email' => 'ali@example.test']);
+        $lamaran = $this->lamaran($this->lowongan(), ['pelamar_id' => $pelamar->id, 'status' => 'seleksi', 'lolos_berkas_pada' => now()]);
+        $jadwal = ['jadwal_interview' => now()->addDay()->format('Y-m-d H:i'), 'lokasi_interview' => 'Kantor Karawang', 'kontak_interview' => '0812345678 (Admin)'];
+        $this->actingAs($hrd)->post(route('hrd.interview.jadwal', $lamaran), $jadwal)->assertSessionHas('success');
+        $this->post(route('hrd.interview.kehadiran', $lamaran), ['kehadiran' => 'hadir'])->assertSessionHas('error');
+        $this->actingAs($lain, 'pelamar')->post(route('pelamar.konfirmasi', $lamaran))->assertNotFound();
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))->assertSee('Konfirmasi Kehadiran')->assertSee($jadwal['lokasi_interview']);
+        $this->post(route('pelamar.konfirmasi', $lamaran))->assertSessionHas('success');
+        $this->assertNull($lamaran->fresh()->kehadiran);
+        $this->travel(2)->days();
+        $this->actingAs($hrd)->post(route('hrd.interview.kehadiran', $lamaran), ['kehadiran' => 'absen'])->assertSessionHas('success');
+        $this->post(route('hrd.interview.store', $lamaran), $this->penilaian())->assertSessionHas('error');
+        $this->post(route('hrd.lamaran.tolak', $lamaran), ['alasan_penolakan' => 'Tidak hadir'])->assertSessionHas('success');
+    }
+
+    public function test_aktivasi_hanya_oleh_pemilik_password_email_dan_deadline_mengikuti_jadwal(): void
+    {
+        $pelamar = Pelamar::create(['nama' => 'Budi', 'email' => 'budi@example.test', 'password' => 'Awal12345']);
+        $lain = Pelamar::create(['nama' => 'Ade', 'email' => 'ade@example.test']);
+        $lamaran = $this->lamaran($this->lowongan(), ['pelamar_id' => $pelamar->id, 'status' => 'diterima',
+            'mulai_kerja' => now()->addWeek(), 'lokasi_seragam' => 'Ruang administrasi']);
+        $jadwal = now()->addWeeks(2);
+        $this->actingAs($this->hrd())->post(route('hrd.lamaran.mulai', $lamaran),
+            [...$this->penerimaan(), 'mulai_kerja' => $jadwal->format('Y-m-d H:i')])->assertSessionHas('success');
+        $this->actingAs($lain, 'pelamar')->post(route('pelamar.aktivasi', $lamaran), ['bersedia' => 1])->assertNotFound();
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))->assertSee($jadwal->copy()->subDay()->translatedFormat('d F Y').' pukul 15.00 WIB');
+        $this->post(route('pelamar.aktivasi', $lamaran))->assertSessionHasErrors('bersedia');
+        $this->post(route('pelamar.aktivasi', $lamaran), ['bersedia' => 1])->assertSessionHas('success');
+        $this->assertTrue(Hash::check('Awal12345', $pelamar->fresh()->user->password));
+        $this->get(route('pelamar.riwayat'))->assertSee(Karyawan::sole()->nip);
+    }
+
+    public function test_aktivasi_karyawan_internal_memakai_nip_yang_sama(): void
+    {
+        $pegawai = $this->karyawan();
+        $pelamar = Pelamar::create(['nama' => $pegawai->nama, 'email' => $pegawai->user->email]);
+        $pelamar->forceFill(['user_id' => $pegawai->user_id])->save();
+        $lamaran = $this->lamaran($this->lowongan(), ['nik' => $pegawai->nik, 'pelamar_id' => $pelamar->id,
+            'status' => 'diterima', 'mulai_kerja' => now()->addWeek()]);
+        $this->post(route('pelamar.login.store'), ['identifier' => $pegawai->nip, 'password' => self::PASSWORD_KARYAWAN])->assertRedirect(route('pelamar.riwayat'));
+        $this->post(route('pelamar.aktivasi', $lamaran), ['bersedia' => 1])->assertSessionHas('success');
+        $this->assertSame($pegawai->nip, Karyawan::sole()->nip);
+        $this->get(route('pelamar.riwayat'))->assertSee($pegawai->nip);
     }
 
     public function test_paket_driver_cukup_satu_pendukung_valid_dan_paklaring_opsional(): void

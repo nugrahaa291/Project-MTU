@@ -9,6 +9,7 @@ use App\Models\Lowongan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class LowonganController extends Controller
@@ -90,14 +91,11 @@ class LowonganController extends Controller
         // Kuota tidak boleh lebih kecil dari jumlah yang sudah diterima
         $kuotaMin = $lowongan ? max(1, $lowongan->jumlahDiterima()) : 1;
 
-        // Unit yang boleh dipilih. Lowongan lama (judul bukan unit) boleh mempertahankan judulnya.
-        $unit = array_keys(config('dokumen_lamaran.unit'));
-        if ($lowongan) {
-            $unit[] = $lowongan->judul;
-        }
-
         $data = $request->validate([
-            'judul' => ['required', Rule::in($unit)],
+            'judul' => ['required', 'string', 'max:150'],
+            'paket_dokumen' => ['nullable', Rule::in(array_keys(config('dokumen_lamaran.paket')))],
+            'berkas_tambahan' => ['sometimes', 'array'],
+            'berkas_tambahan.*' => [Rule::in(array_keys(config('dokumen_lamaran.berkas'))), 'distinct'],
             'jabatan_id' => ['required', 'exists:jabatan,id'],
             'lokasi' => ['required', 'string', 'max:100'],
             'kuota' => ['required', 'integer', "min:{$kuotaMin}", 'max:500'],
@@ -107,15 +105,14 @@ class LowonganController extends Controller
             'deskripsi' => ['nullable', 'string', 'max:5000'],
             'persyaratan' => ['nullable', 'string', 'max:5000'],
         ], [
-            'judul.required' => 'Pilih unit terlebih dahulu.',
-            'judul.in' => 'Unit tidak valid. Pilih salah satu unit yang tersedia.',
+            'judul.required' => 'Isi nama posisi terlebih dahulu.',
             'kuota.min' => 'Kuota tidak boleh kurang dari jumlah pelamar yang sudah diterima.',
         ]);
 
-        // Paket dokumen mengikuti unit. Judul lama (bukan unit) tidak mengubah paketnya.
-        $paket = config("dokumen_lamaran.unit.{$data['judul']}");
-        if ($paket) {
-            $data['paket_dokumen'] = $paket;
+        $data['paket_dokumen'] = $data['paket_dokumen'] ?? config('dokumen_lamaran.unit')[$data['judul']] ?? $lowongan?->paket_dokumen ?? 'umum';
+        $data['berkas_tambahan'] = $data['berkas_tambahan'] ?? [];
+        if ($lowongan && $lowongan->lamaran()->exists() && ($data['paket_dokumen'] !== $lowongan->paket_dokumen || $data['berkas_tambahan'] != ($lowongan->berkas_tambahan ?? []))) {
+            throw ValidationException::withMessages(['paket_dokumen' => 'Paket berkas sudah digunakan oleh pelamar. Buat lowongan baru untuk mengubah berkas wajib.']);
         }
 
         return $data;

@@ -10,8 +10,10 @@ use App\Models\Lowongan;
 use App\Services\RekrutmenService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -24,6 +26,7 @@ class LamaranController extends Controller
         $lamaran = Lamaran::with('lowongan')
             ->where(function ($q) {
                 $q->where('status', '!=', StatusLamaran::Diterima->value)
+                    ->orWhere(fn ($pending) => $pending->whereNotNull('mulai_kerja')->whereNull('aktivasi_pada'))
                     ->orWhere(function ($sub) {
                         $sub->where('status', StatusLamaran::Diterima->value)
                             ->where(function ($tgl) {
@@ -102,10 +105,35 @@ class LamaranController extends Controller
         return view('hrd.lamaran.interview', compact('lamaran', 'tahap'));
     }
 
+    public function jadwal(Request $request, Lamaran $lamaran): RedirectResponse
+    {
+        $data = $request->validate([
+            'jadwal_interview' => ['required', 'date', 'after:now'],
+            'lokasi_interview' => ['required', 'string', 'max:255'],
+            'kontak_interview' => ['required', 'string', 'max:150'],
+        ]);
+        $data['jadwal_interview'] = Carbon::parse($data['jadwal_interview'])->toDateTimeString();
+        $jumlah = Lamaran::whereKey($lamaran->id)->where('status', StatusLamaran::Seleksi)
+            ->whereNotNull('lolos_berkas_pada')->whereNull('dinilai_pada')->whereNull('kehadiran')
+            ->update([...$data, 'konfirmasi_pada' => null]);
+
+        return back()->with($jumlah ? 'success' : 'error', $jumlah ? 'Undangan interview disimpan.' : 'Jadwal sudah ditutup.');
+    }
+
+    public function kehadiran(Request $request, Lamaran $lamaran): RedirectResponse
+    {
+        $data = $request->validate(['kehadiran' => ['required', Rule::in(['hadir', 'absen'])]]);
+        $jumlah = Lamaran::whereKey($lamaran->id)->where('status', StatusLamaran::Seleksi)
+            ->where('jadwal_interview', '<=', now())->whereNull('dinilai_pada')->whereNull('kehadiran')
+            ->update($data);
+
+        return back()->with($jumlah ? 'success' : 'error', $jumlah ? 'Kehadiran dicatat.' : 'Kehadiran belum dapat dicatat atau sudah disimpan.');
+    }
+
     public function simpanInterview(Request $request, Lamaran $lamaran): RedirectResponse
     {
         $data = $request->validate([
-            'tanggal_interview' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$lamaran->created_at->toDateString(), 'before_or_equal:today'],
+            'tanggal_interview' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.($lamaran->jadwal_interview ?? $lamaran->created_at)->toDateString(), 'before_or_equal:today'],
             'pewawancara' => ['required', 'string', 'max:150'],
             'hasil_interview' => ['required', 'string', 'max:2000'],
             'rekomendasi_interview' => ['required', Rule::in(['lanjut', 'tidak_lanjut'])],
@@ -134,27 +162,43 @@ class LamaranController extends Controller
 
     public function terima(Request $request, Lamaran $lamaran): RedirectResponse
     {
-        $data = $request->validate([
-            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')],
-            'tanggal_masuk' => ['required', 'date'],
-            'catatan' => ['required', 'string', 'max:1000'],
-        ], [
-            'catatan.required' => 'Isi alasan penerimaan sebelum membuat akun karyawan.',
-            'email.unique' => 'Email ini sudah dipakai akun lain. Gunakan email yang berbeda.',
-        ]);
+        $data = $this->dataMulaiKerja($request, true);
 
         return $this->jalankan(function () use ($request, $lamaran, $data) {
-            [$karyawan, $password] = $this->rekrutmen->terima(
-                $lamaran, $data['email'], $data['tanggal_masuk'], $data['catatan'], $request->user()->id,
-            );
+            $this->rekrutmen->terima($lamaran, $data, $request->user()->id);
 
-            $rute = request()->routeIs('admin.*') ? 'admin.karyawan.show' : 'hrd.karyawan.show';
-
-            // flash() = hanya tersedia untuk SATU permintaan berikutnya, lalu hilang.
-            return redirect()->route($rute, $karyawan)
-                ->with('success', 'Pelamar diterima dan akun karyawan berhasil dibuat.')
-                ->with('password_sementara', $password);
+            return back()->with('success', 'Pelamar lolos seleksi dan menunggu aktivasi.');
         });
+    }
+
+    public function ubahJadwalMasuk(Request $request, Lamaran $lamaran): RedirectResponse
+    {
+        $data = $this->dataMulaiKerja($request, false);
+        $jumlah = Lamaran::whereKey($lamaran->id)->where('status', StatusLamaran::Diterima)
+            ->whereNotNull('mulai_kerja')->whereNull('aktivasi_pada')->update($data);
+
+        return back()->with($jumlah ? 'success' : 'error', $jumlah ? 'Informasi mulai kerja diperbarui.' : 'Jadwal sudah ditutup.');
+    }
+
+    private function dataMulaiKerja(Request $request, bool $keputusan): array
+    {
+        $rules = [
+            'mulai_kerja' => ['required', 'date', 'after:now'],
+            'lokasi_kerja' => ['required', 'string', 'max:255'],
+            'kontak_kerja' => ['required', 'string', 'max:150'],
+            'lokasi_seragam' => ['nullable', 'string', 'max:255'],
+        ];
+        if ($keputusan) {
+            $rules['catatan'] = ['required', 'string', 'max:1000'];
+        }
+        $data = $request->validate($rules);
+        if (! empty($data['lokasi_seragam']) && now()->greaterThan(Carbon::parse($data['mulai_kerja'])->subDay()->setTime(15, 0))) {
+            throw ValidationException::withMessages(['mulai_kerja' => 'Batas pengambilan seragam H-1 pukul 15.00 WIB harus masih tersedia.']);
+        }
+
+        $data['mulai_kerja'] = Carbon::parse($data['mulai_kerja'])->toDateTimeString();
+
+        return $data;
     }
 
     /** Menangkap kesalahan aturan bisnis lalu menampilkannya sebagai pesan, bukan halaman error. */

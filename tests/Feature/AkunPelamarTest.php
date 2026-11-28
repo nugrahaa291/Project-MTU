@@ -28,7 +28,7 @@ class AkunPelamarTest extends TestCase
         $lamaran = Lamaran::sole();
         $this->get(route('pelamar.riwayat'))->assertSee($lamaran->kode);
         $this->post(route('pelamar.keluar'));
-        $this->post(route('pelamar.login'), $data)->assertRedirect(route('pelamar.riwayat'));
+        $this->post(route('pelamar.login.store'), ['identifier' => $data['email'], ...$data])->assertRedirect(route('pelamar.riwayat'));
         $this->get(route('pelamar.riwayat'))->assertSee($lamaran->kode);
         $this->assertGuest('web');
 
@@ -47,7 +47,7 @@ class AkunPelamarTest extends TestCase
         $kredensial = ['nip' => $karyawan->nip, 'password' => 'KerjaBaru123'];
         $lama = ['nip' => $karyawan->nip, 'password' => '482913'];
 
-        $this->post(route('pelamar.login.karyawan'), $lama)->assertSessionHasErrors('nip');
+        $this->post(route('pelamar.login.store'), ['identifier' => $lama['nip'], ...$lama])->assertSessionHasErrors('identifier');
         $this->assertGuest('pelamar');
         $token = $this->postJson('/api/login', [...$lama, 'device_name' => 'HP'])
             ->assertOk()->assertJsonPath('must_change_password', true)->json('token');
@@ -59,22 +59,22 @@ class AkunPelamarTest extends TestCase
         $this->postJson('/api/login', [...$lama, 'device_name' => 'HP'])->assertUnauthorized();
         $this->postJson('/api/login', [...$kredensial, 'device_name' => 'HP'])->assertOk()->assertJsonPath('must_change_password', false);
 
-        $this->get(route('pelamar.login', ['karyawan' => 1]))->assertOk()->assertSee('NIP karyawan');
-        $this->post(route('pelamar.login.karyawan'), $kredensial)->assertRedirect(route('pelamar.riwayat'));
+        $this->get(route('pelamar.login', ['karyawan' => 1]))->assertOk()->assertSee('Email / NIP');
+        $this->post(route('pelamar.login.store'), ['identifier' => $kredensial['nip'], ...$kredensial])->assertRedirect(route('pelamar.riwayat'));
         $profil = Pelamar::sole();
         $this->assertSame($user->id, $profil->user_id);
         $this->assertNull($profil->password);
         $this->assertGuest('web');
         $this->get(route('pelamar.riwayat'))->assertOk();
         $this->post(route('pelamar.keluar'));
-        $this->post(route('pelamar.login'), ['email' => $profil->email, 'password' => $kredensial['password']])->assertRedirect(route('pelamar.riwayat'));
+        $this->post(route('pelamar.login.store'), ['identifier' => $profil->email, 'password' => $kredensial['password']])->assertRedirect(route('pelamar.riwayat'));
         $this->assertAuthenticatedAs($profil, 'pelamar');
 
         $sementara = app(KaryawanService::class)->resetPassword($karyawan);
         $this->app['auth']->forgetGuards();
         $this->get(route('pelamar.riwayat'))->assertRedirect(route('pelamar.login'));
-        $this->post(route('pelamar.login.karyawan'), $kredensial)->assertSessionHasErrors('nip');
-        $this->post(route('pelamar.login.karyawan'), [...$kredensial, 'password' => $sementara])->assertSessionHasErrors('nip');
+        $this->post(route('pelamar.login.store'), ['identifier' => $kredensial['nip'], ...$kredensial])->assertSessionHasErrors('identifier');
+        $this->post(route('pelamar.login.store'), ['identifier' => $karyawan->nip, ...$kredensial, 'password' => $sementara])->assertSessionHasErrors('identifier');
         $this->assertGuest('pelamar');
     }
 
@@ -85,22 +85,22 @@ class AkunPelamarTest extends TestCase
         $lamaran = $this->lamaran($this->lowongan(), ['pelamar_id' => $pelamar->id]);
         $pegawai = ['nip' => $karyawan->nip, 'password' => self::PASSWORD_KARYAWAN];
         $akunAwal = ['email' => $pelamar->email, 'password' => 'PelamarAwal123'];
-        $this->post(route('pelamar.login.karyawan'), $pegawai)->assertSessionHasErrors('nip');
+        $this->post(route('pelamar.login.store'), ['identifier' => $pegawai['nip'], ...$pegawai])->assertSessionHasErrors('identifier');
         $this->assertGuest('pelamar');
-        $this->post(route('pelamar.login'), $akunAwal)->assertRedirect(route('pelamar.riwayat'));
+        $this->post(route('pelamar.login.store'), ['identifier' => $akunAwal['email'], ...$akunAwal])->assertRedirect(route('pelamar.riwayat'));
         $this->post(route('pelamar.hubungkan.karyawan'), [...$pegawai, 'password' => 'Salah123'])->assertSessionHasErrors('nip');
         $this->assertNull($pelamar->fresh()->user_id);
         $this->post(route('pelamar.hubungkan.karyawan'), $pegawai)->assertRedirect(route('pelamar.riwayat'));
         $this->get(route('pelamar.riwayat'))->assertSee($lamaran->kode);
         $this->post(route('pelamar.keluar'));
-        $this->post(route('pelamar.login'), $akunAwal)->assertSessionHasErrors('email');
-        $this->post(route('pelamar.login.karyawan'), $pegawai)->assertRedirect(route('pelamar.riwayat'));
+        $this->post(route('pelamar.login.store'), ['identifier' => $akunAwal['email'], ...$akunAwal])->assertSessionHasErrors('identifier');
+        $this->post(route('pelamar.login.store'), ['identifier' => $pegawai['nip'], ...$pegawai])->assertRedirect(route('pelamar.riwayat'));
         $this->assertAuthenticatedAs($pelamar, 'pelamar');
         $this->assertSame(1, Pelamar::count());
         app(KaryawanService::class)->setAktif($karyawan, false);
         $this->app['auth']->forgetGuards();
         $this->get(route('pelamar.riwayat'))->assertRedirect(route('pelamar.login'));
-        $this->post(route('pelamar.login.karyawan'), $pegawai)->assertSessionHasErrors('nip');
+        $this->post(route('pelamar.login.store'), ['identifier' => $pegawai['nip'], ...$pegawai])->assertSessionHasErrors('identifier');
         $this->assertGuest('pelamar');
     }
 
@@ -119,8 +119,8 @@ class AkunPelamarTest extends TestCase
             ['Authorization' => 'Bearer '.$token])->assertOk();
         $this->app['auth']->forgetGuards();
         $this->get(route('pelamar.riwayat'))->assertRedirect(route('pelamar.login'));
-        $this->post(route('pelamar.login'), ['email' => $pelamar->email, 'password' => self::PASSWORD_KARYAWAN])->assertSessionHasErrors('email');
-        $this->post(route('pelamar.login'), ['email' => $pelamar->email, 'password' => 'PasswordKedua123'])->assertRedirect(route('pelamar.riwayat'));
+        $this->post(route('pelamar.login.store'), ['identifier' => $pelamar->email, 'password' => self::PASSWORD_KARYAWAN])->assertSessionHasErrors('identifier');
+        $this->post(route('pelamar.login.store'), ['identifier' => $pelamar->email, 'password' => 'PasswordKedua123'])->assertRedirect(route('pelamar.riwayat'));
         $this->assertAuthenticatedAs($pelamar, 'pelamar');
         $this->assertGuest('web');
     }

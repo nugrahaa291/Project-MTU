@@ -44,7 +44,9 @@
                 </ol>
 
                 <p class="mt-6 text-xs text-gray-500">Dikirim pada {{ $lamaran->created_at->translatedFormat('d F Y, H:i') }}</p>
-                @if ($lamaran->status->value === 'diterima')
+                @if ($lamaran->mulai_kerja)
+                    <p class="mt-3"><a class="underline" href="{{ route('pelamar.riwayat') }}">Buka Lamaran Saya</a> untuk melihat informasi mulai kerja.</p>
+                @elseif ($lamaran->status->value === 'diterima')
                     <p class="mt-3 rounded-md bg-green-50 p-3 text-sm text-green-800">Selamat! HRD akan menghubungi Anda melalui email/WhatsApp untuk informasi akun dan jadwal masuk.</p>
                 @endif
             </div>

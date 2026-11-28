@@ -23,7 +23,7 @@
                             <td>{{ $item->rekomendasi_interview === 'lanjut' ? 'Lanjut' : 'Tidak lanjut' }}</td>
                             <td>{{ $item->statusPublik() }}</td>
                         @endif
-                        <td><a class="btn btn-outline btn-sm" href="{{ route($rute.'.lamaran.show', $item) }}#interview">{{ $tahap === 'dinilai' ? 'Lihat hasil' : 'Isi hasil' }}</a></td>
+                        <td><a class="btn btn-outline btn-sm" href="{{ route($rute.'.lamaran.show', $item) }}#interview">{{ $tahap === 'dinilai' ? 'Lihat hasil' : 'Tinjau interview' }}</a></td>
                     </tr>
                 @empty
                     <tr><td colspan="{{ $tahap === 'dinilai' ? 7 : 4 }}" class="py-8 text-center text-gray-500">{{ $tahap === 'dinilai' ? 'Belum ada hasil interview.' : 'Tidak ada pelamar yang menunggu interview.' }}</td></tr>

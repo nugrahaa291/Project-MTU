@@ -4,9 +4,10 @@ namespace App\Services;
 
 use App\Enums\StatusLamaran;
 use App\Exceptions\RekrutmenException;
-use App\Models\Karyawan;
 use App\Models\Lamaran;
 use App\Models\Lowongan;
+use App\Models\Pelamar;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -47,7 +48,7 @@ class RekrutmenService
     {
         DB::transaction(function () use ($lamaran, $data, $petugas) {
             $lamaran = $this->kunci($lamaran);
-            if ($lamaran->status !== StatusLamaran::Seleksi || ! $lamaran->lolos_berkas_pada || $lamaran->dinilai_pada) {
+            if ($lamaran->status !== StatusLamaran::Seleksi || ! $lamaran->lolos_berkas_pada || $lamaran->dinilai_pada || $lamaran->kehadiran !== 'hadir') {
                 throw new RekrutmenException('Hasil interview hanya bisa dicatat untuk pelamar yang sudah lolos berkas dan menunggu interview.');
             }
             $lamaran->update([...$data, 'dinilai_oleh' => $petugas, 'dinilai_pada' => now()]);
@@ -59,7 +60,7 @@ class RekrutmenService
         DB::transaction(function () use ($lamaran, $catatan, $petugas) {
             $lamaran = $this->kunci($lamaran);
             $this->pindah($lamaran, StatusLamaran::Ditolak);
-            if ($lamaran->lolos_berkas_pada && ! $lamaran->dinilai_pada) {
+            if ($lamaran->lolos_berkas_pada && ! $lamaran->dinilai_pada && $lamaran->kehadiran !== 'absen') {
                 throw new RekrutmenException('Isi hasil interview sebelum mengambil keputusan akhir.');
             }
             $lamaran->update([
@@ -71,18 +72,9 @@ class RekrutmenService
         });
     }
 
-    /**
-     * seleksi -> diterima (Hired), sekaligus membuat akun karyawan.
-     *
-     * Aman dari "kuota jebol": baris lowongan dikunci selama proses berjalan,
-     * jadi dua HRD yang menekan tombol Terima bersamaan akan dilayani bergantian.
-     *
-     * @return array{0: Karyawan, 1: string} [karyawan, passwordSementara]
-     */
-    public function terima(Lamaran $lamaran, string $email, string $tanggalMasuk, string $catatan, int $petugas): array
+    public function terima(Lamaran $lamaran, array $data, int $petugas): void
     {
-        return DB::transaction(function () use ($lamaran, $email, $tanggalMasuk, $catatan, $petugas) {
-            // Ambil ulang dari database dengan kunci, supaya status yang dicek adalah yang terbaru
+        DB::transaction(function () use ($lamaran, $data, $petugas) {
             $lamaran = $this->kunci($lamaran);
             $this->pindah($lamaran, StatusLamaran::Diterima);
             if (! $lamaran->lolos_berkas_pada || ! $lamaran->dinilai_pada || $lamaran->rekomendasi_interview !== 'lanjut') {
@@ -94,17 +86,40 @@ class RekrutmenService
                 throw new RekrutmenException('Kuota lowongan "'.$lowongan->judul.'" sudah penuh ('.$lowongan->kuota.' orang).');
             }
 
-            [$karyawan, $password] = $this->karyawanService->buatDariLamaran($lamaran, $email, $tanggalMasuk);
-
-            $lamaran->update([
-                'status' => StatusLamaran::Diterima,
-                'diputuskan_oleh' => $petugas,
-                'catatan' => $catatan,
-                'diputuskan_pada' => now(),
-            ]);
-
-            return [$karyawan, $password];
+            $lamaran->update([...$data, 'status' => StatusLamaran::Diterima, 'diputuskan_oleh' => $petugas, 'diputuskan_pada' => now()]);
         });
+    }
+
+    public function aktivasi(Lamaran $lamaran, Pelamar $pemilik, ?string $password): void
+    {
+        DB::transaction(function () use ($lamaran, $pemilik, $password) {
+            $pelamar = Pelamar::lockForUpdate()->findOrFail($pemilik->id);
+            $lamaran = $this->kunci($lamaran);
+            abort_unless($lamaran->pelamar_id === $pelamar->id, 404);
+            if ($lamaran->status !== StatusLamaran::Diterima || ! $lamaran->mulai_kerja) {
+                throw new RekrutmenException('Lamaran belum tersedia untuk aktivasi.');
+            }
+            if ($lamaran->aktivasi_pada) {
+                return;
+            }
+            if ($pelamar->user_id) {
+                $pegawai = $pelamar->user->karyawan;
+                if (! $pelamar->sidikPasswordKaryawan() || $pegawai->nik !== $lamaran->nik) {
+                    throw new RekrutmenException('Profil karyawan tidak sesuai. Hubungi Admin.');
+                }
+            } else {
+                if (User::where('email', $pelamar->email)->exists()) {
+                    throw new RekrutmenException('Hubungkan akun karyawan yang sudah ada atau hubungi Admin.');
+                }
+                if (! $pelamar->password && ! $password) {
+                    throw new RekrutmenException('Buat password karyawan untuk melanjutkan.');
+                }
+                [$pegawai] = $this->karyawanService->buatDariLamaran($lamaran, $pelamar->email, $lamaran->mulai_kerja->toDateString());
+                $pegawai->user->forceFill(['password' => $pelamar->password ?? $password, 'must_change_password' => false])->save();
+                $pelamar->forceFill(['user_id' => $pegawai->user_id, 'password' => null])->save();
+            }
+            $lamaran->update(['aktivasi_pada' => now()]);
+        }, 3);
     }
 
     private function kunci(Lamaran $lamaran): Lamaran

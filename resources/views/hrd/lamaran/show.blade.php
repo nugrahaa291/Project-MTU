@@ -18,7 +18,7 @@
                         <h2 class="text-xl font-bold">{{ $lamaran->nama }}</h2>
                         <p class="font-mono text-xs text-gray-500">{{ $lamaran->kode }}</p>
                     </div>
-                    <x-badge :warna="$status->warna()">{{ $status->label() }}</x-badge>
+                    <x-badge :warna="$status->warna()">{{ $lamaran->statusPublik() }}</x-badge>
                 </div>
 
                 <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
@@ -45,7 +45,7 @@
 
             @if ($lamaran->catatan || $lamaran->diputuskan_pada)
                 <div class="card p-6 text-sm">
-                    <h3 class="mb-1 font-bold">Keputusan akhir · {{ $status->label() }}</h3>
+                    <h3 class="mb-1 font-bold">Keputusan akhir · {{ $lamaran->statusPublik() }}</h3>
                     <p class="text-gray-500">{{ $lamaran->pengambilKeputusan?->name }} {{ $lamaran->diputuskan_pada?->translatedFormat('d F Y, H:i') }}</p>
                     <p class="mt-1 whitespace-pre-line">{{ $lamaran->catatan ?: '-' }}</p>
                 </div>
@@ -60,18 +60,16 @@
             </div>
 
             @if ($status === \App\Enums\StatusLamaran::Seleksi && $lamaran->dinilai_pada && $lamaran->rekomendasi_interview === 'lanjut')
-                <form method="POST" action="{{ route($rute.'.lamaran.terima', $lamaran) }}" class="card space-y-3 border-green-200 p-5" data-konfirmasi="Terima pelamar ini dan buat akun karyawan?">
+                <form method="POST" action="{{ route($rute.'.lamaran.terima', $lamaran) }}" class="card space-y-3 border-green-200 p-5" data-konfirmasi="Terima pelamar dan kirim informasi mulai kerja?">
                     @csrf
                     <h3 class="font-bold text-green-700">Keputusan penerimaan</h3>
-                    <p class="text-xs text-gray-500">Sistem otomatis membuat akun karyawan dengan password sementara.</p>
-                    <x-field name="email" label="Email akun" type="email" :value="$lamaran->email" required />
-                    <x-field name="tanggal_masuk" label="Tanggal masuk kerja" type="date" :value="now()->toDateString()" required />
+                    @include('hrd.lamaran.mulai-kerja')
                     <x-field name="catatan" label="Alasan penerimaan" as="textarea" maxlength="1000" hint="Jelaskan bagaimana kualifikasi, berkas, dan hasil interview mendukung penerimaan." required />
-                    <button class="btn w-full bg-green-600 text-white hover:bg-green-700">Terima sebagai Karyawan</button>
+                    <button class="btn w-full bg-green-600 text-white hover:bg-green-700">Terima Pelamar</button>
                 </form>
             @endif
 
-            @if ($bisaPeriksa || ($status === \App\Enums\StatusLamaran::Seleksi && $lamaran->dinilai_pada))
+            @if ($bisaPeriksa || ($status === \App\Enums\StatusLamaran::Seleksi && ($lamaran->dinilai_pada || $lamaran->kehadiran === 'absen')))
                 <form method="POST" action="{{ route($rute.'.lamaran.tolak', $lamaran) }}" class="card space-y-3 p-5" data-konfirmasi="Tolak lamaran ini? Keputusan tidak dapat dibatalkan.">
                     @csrf
                     <h3 class="font-bold text-red-700">Tolak</h3>
@@ -80,6 +78,19 @@
                 </form>
             @endif
 
+            @if ($lamaran->mulai_kerja && ! $lamaran->aktivasi_pada)
+                <details class="card p-5">
+                    <summary>Informasi mulai kerja</summary>
+                    @if ($lamaran->lokasi_seragam)
+                        <p>Pengambilan seragam: {{ $lamaran->mulai_kerja->copy()->subDays(3)->format('d/m/Y') }} sampai {{ $lamaran->mulai_kerja->copy()->subDay()->format('d/m/Y') }} pukul 15.00 WIB.</p>
+                    @endif
+                    <form method="post" class="space-y-3" action="{{ route($rute.'.lamaran.mulai', $lamaran) }}">
+                        @csrf
+                        @include('hrd.lamaran.mulai-kerja')
+                        <button class="btn btn-outline">Perbarui jadwal masuk</button>
+                    </form>
+                </details>
+            @endif
             @if ($lamaran->karyawan)
                 <a href="{{ route($rute.'.karyawan.show', $lamaran->karyawan) }}" class="btn btn-outline w-full">Lihat Data Karyawan &rarr;</a>
             @endif

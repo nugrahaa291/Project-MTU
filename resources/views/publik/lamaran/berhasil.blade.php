@@ -6,7 +6,7 @@
         $langkahSelanjutnya = [
             ['Lamaran diterima', 'Data dan dokumen Anda sudah masuk ke sistem kami.', true],
             ['Diperiksa oleh HRD', 'Tim HRD memeriksa kelengkapan data dan dokumen Anda.', false],
-            ['Kami menghubungi Anda', 'Bila lolos ke tahap berikutnya, Anda dihubungi lewat WhatsApp atau email yang didaftarkan.', false],
+            ['Pantau Lamaran Saya', 'Undangan interview dan hasil seleksi tersedia di halaman Lamaran Saya.', false],
         ];
     @endphp
 

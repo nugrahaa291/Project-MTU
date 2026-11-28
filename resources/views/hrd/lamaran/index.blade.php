@@ -29,7 +29,7 @@
                         <td><p class="font-medium">{{ $l->nama }}</p><p class="text-xs text-gray-500">{{ $l->no_hp }}</p></td>
                         <td>{{ $l->lowongan->judul }}</td>
                         <td class="font-mono text-xs">{{ $l->kode }}</td>
-                        <td><x-badge :warna="$l->status->warna()">{{ $l->status->label() }}</x-badge></td>
+                        <td><x-badge :warna="$l->status->warna()">{{ $l->statusPublik() }}</x-badge></td>
                         <td class="whitespace-nowrap text-gray-500">{{ $l->created_at->format('d/m/Y H:i') }}</td>
                         <td class="text-right"><a href="{{ route($rute.'.lamaran.show', $l) }}" class="btn btn-outline btn-sm">Tinjau</a></td>
                     </tr>

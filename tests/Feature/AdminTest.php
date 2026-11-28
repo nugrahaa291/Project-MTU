@@ -346,6 +346,7 @@ class AdminTest extends TestCase
 
         $this->actingAs($admin)->post(route('admin.pengaturan.update'), [
             'nama_perusahaan' => 'PT MTU Indonesia',
+            'rekrutmen_minimal_usia' => 20,
             'email_kontak' => 'info@mtu.test',
             'telepon' => '021-998877',
             'alamat_kantor' => 'Jakarta Timur',

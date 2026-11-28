@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Jabatan;
 use App\Models\Lamaran;
+use App\Models\Lowongan;
 use App\Models\Pelamar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -18,7 +20,7 @@ class PortalPublikTest extends TestCase
         $this->actingAs(Pelamar::create(['nama' => 'Pelamar', 'email' => 'pelamar@example.test']), 'pelamar');
     }
 
-        public function test_beranda_menampilkan_profil_dan_lowongan_terbuka_saja(): void
+    public function test_beranda_menampilkan_profil_dan_lowongan_terbuka_saja(): void
     {
         $this->lowongan(['judul' => 'Lowongan Terbuka']);
         $this->lowongan(['judul' => 'Lowongan Ditutup', 'status' => 'ditutup']);
@@ -72,7 +74,7 @@ class PortalPublikTest extends TestCase
             ->assertDontSee('Lowongan Belum Buka');
     }
 
-        /** Data lamaran driver: tanpa CV, dengan dokumen paket driver. */
+    /** Data lamaran driver: tanpa CV, dengan dokumen paket driver. */
     private function dataDriver(array $override = []): array
     {
         $data = $this->dataLamaran();
@@ -174,10 +176,10 @@ class PortalPublikTest extends TestCase
             ->assertSee('Ijazah / Akte Lahir / Buku Nikah');
     }
 
-        public function test_hrd_memilih_unit_dan_paket_dokumen_mengikuti_unit(): void
+    public function test_hrd_memilih_unit_dan_paket_dokumen_mengikuti_unit(): void
     {
         $hrd = $this->hrd();
-        $jabatan = \App\Models\Jabatan::firstOrCreate(['nama' => 'Driver'], ['aktif' => true]);
+        $jabatan = Jabatan::firstOrCreate(['nama' => 'Driver'], ['aktif' => true]);
         $dasar = [
             'jabatan_id' => $jabatan->id,
             'lokasi' => 'Karawang',
@@ -187,17 +189,17 @@ class PortalPublikTest extends TestCase
             'status' => 'dibuka',
         ];
 
-            foreach (['Driver Trailer' => 'trailer', 'Driver Wingbox' => 'wingbox', 'Driver CDD' => 'cdd_fuso', 'Driver Fuso' => 'cdd_fuso'] as $unit => $paket) {
+        foreach (['Driver Trailer' => 'trailer', 'Driver Wingbox' => 'wingbox', 'Driver CDD' => 'cdd_fuso', 'Driver Fuso' => 'cdd_fuso'] as $unit => $paket) {
             $this->actingAs($hrd)->post(route('hrd.lowongan.store'), [...$dasar, 'judul' => $unit])
                 ->assertSessionHasNoErrors();
 
-            $this->assertSame($paket, \App\Models\Lowongan::where('judul', $unit)->value('paket_dokumen'));
+            $this->assertSame($paket, Lowongan::where('judul', $unit)->value('paket_dokumen'));
         }
     }
 
-    public function test_lowongan_baru_hanya_boleh_memakai_unit_yang_tersedia(): void
+    public function test_lowongan_baru_bisa_memakai_posisi_administrasi(): void
     {
-        $jabatan = \App\Models\Jabatan::firstOrCreate(['nama' => 'Driver'], ['aktif' => true]);
+        $jabatan = Jabatan::firstOrCreate(['nama' => 'Driver'], ['aktif' => true]);
 
         $this->actingAs($this->hrd())->post(route('hrd.lowongan.store'), [
             'judul' => 'Staff IT',
@@ -207,9 +209,10 @@ class PortalPublikTest extends TestCase
             'tanggal_buka' => today()->toDateString(),
             'tanggal_tutup' => today()->addDays(10)->toDateString(),
             'status' => 'dibuka',
-        ])->assertSessionHasErrors('judul');
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('lowongan', ['judul' => 'Staff IT', 'paket_dokumen' => 'umum']);
     }
-    
+
     public function test_kirim_lamaran_lewat_fetch_membalas_json_berisi_alamat_tujuan(): void
     {
         $this->masukSebagaiPelamar();
@@ -235,7 +238,7 @@ class PortalPublikTest extends TestCase
         $this->assertSame(0, Lamaran::count());
     }
 
-        public function test_halaman_lamaran_terkirim_menampilkan_kode_dan_langkah_selanjutnya(): void
+    public function test_halaman_lamaran_terkirim_menampilkan_kode_dan_langkah_selanjutnya(): void
     {
         $this->masukSebagaiPelamar();
         Storage::fake('local');
@@ -252,7 +255,7 @@ class PortalPublikTest extends TestCase
             ->assertSee(route('pelamar.riwayat'), false);
     }
 
-        public function test_halaman_detail_lowongan_hrd_punya_tombol_kembali_dan_aksi(): void
+    public function test_halaman_detail_lowongan_hrd_punya_tombol_kembali_dan_aksi(): void
     {
         $lowongan = $this->lowongan([
             'judul' => 'Driver Wingbox',
@@ -361,5 +364,3 @@ class PortalPublikTest extends TestCase
         $this->post(route('status.cek'), ['nama' => 'Siti Aminah'])->assertSessionHasErrors(['kode', 'no_hp']);
     }
 }
-
-

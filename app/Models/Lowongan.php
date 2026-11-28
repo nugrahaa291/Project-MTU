@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Table('lowongan')]
-#[Fillable(['judul', 'jabatan_id', 'lokasi', 'kuota', 'tanggal_buka', 'tanggal_tutup', 'status', 'deskripsi', 'persyaratan', 'paket_dokumen'])]
+#[Fillable(['judul', 'jabatan_id', 'lokasi', 'kuota', 'tanggal_buka', 'tanggal_tutup', 'status', 'deskripsi', 'persyaratan', 'paket_dokumen', 'berkas_tambahan'])]
 class Lowongan extends Model
 {
     protected function casts(): array
@@ -21,6 +21,7 @@ class Lowongan extends Model
             'tanggal_buka' => 'date',
             'tanggal_tutup' => 'date',
             'status' => StatusLowongan::class,
+            'berkas_tambahan' => 'array',
             'kuota' => 'integer',
         ];
     }
@@ -35,11 +36,13 @@ class Lowongan extends Model
         return $this->hasMany(Lamaran::class);
     }
 
-        /** Dokumen yang diminta lowongan ini: [kunci => wajib?]. */
+    /** Dokumen yang diminta lowongan ini: [kunci => wajib?]. */
     public function paketDokumen(): array
     {
-        return config('dokumen_lamaran.paket.'.($this->paket_dokumen ?: 'umum').'.berkas')
+        $dasar = config('dokumen_lamaran.paket.'.($this->paket_dokumen ?: 'umum').'.berkas')
             ?? config('dokumen_lamaran.paket.umum.berkas');
+
+        return array_replace($dasar, array_fill_keys($this->berkas_tambahan ?? [], true));
     }
 
     /** Daftar dokumen siap tampil untuk form lamaran dan halaman detail lowongan. */

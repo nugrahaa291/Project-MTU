@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'tanggal_lahir', 'alamat', 'pendidikan',
     'cv', 'pas_foto', 'ktp', 'sim', 'kk', 'skck', 'domisili', 'paklaring',
     'ijazah', 'akte_lahir', 'buku_nikah', 'surat_lamaran',
+    'jadwal_interview', 'lokasi_interview', 'kontak_interview', 'konfirmasi_pada', 'kehadiran',
+    'mulai_kerja', 'lokasi_kerja', 'kontak_kerja', 'lokasi_seragam', 'aktivasi_pada',
     'status', 'catatan', 'diputuskan_pada', 'diputuskan_oleh',
     'verifikasi_berkas', 'alasan_seleksi', 'diperiksa_oleh', 'lolos_berkas_pada',
     'tanggal_interview', 'pewawancara', 'hasil_interview', 'rekomendasi_interview', 'dinilai_oleh', 'dinilai_pada',
@@ -48,6 +50,8 @@ class Lamaran extends Model
     protected function casts(): array
     {
         return [
+            'mulai_kerja' => 'datetime',
+            'jadwal_interview' => 'datetime',
             'tanggal_lahir' => 'date',
             'status' => StatusLamaran::class,
             'diputuskan_pada' => 'datetime',
@@ -80,6 +84,9 @@ class Lamaran extends Model
 
     public function statusPublik(): string
     {
+        if ($this->status === StatusLamaran::Diterima && $this->mulai_kerja) {
+            return $this->aktivasi_pada ? 'Lolos Seleksi · Akun aktif' : 'Lolos Seleksi · Menunggu Aktivasi';
+        }
         if ($this->status === StatusLamaran::Seleksi && $this->lolos_berkas_pada) {
             return $this->dinilai_pada ? 'Menunggu keputusan akhir' : 'Lolos berkas · tahap interview';
         }

@@ -41,9 +41,6 @@ class AkunPelamarController extends Controller
             return back()->withErrors(['email' => 'Email sudah digunakan.']);
         }
         Auth::guard('pelamar')->login($pelamar);
-        
-        // Auto-link lamaran lama berdasarkan email
-        $this->autoLinkLamaran($pelamar);
 
         return $this->selesai($request);
     }
@@ -51,22 +48,22 @@ class AkunPelamarController extends Controller
     public function masuk(Request $request, LoginKaryawan $login): RedirectResponse
     {
         abort_if($request->user('pelamar'), 403);
-        
+
         $data = $request->validate([
             'identifier' => 'required|string|max:150',
-            'password' => 'required|string'
+            'password' => 'required|string',
         ]);
-        
+
         $identifier = trim($data['identifier']);
-        
+
         // Cek apakah input berupa email atau NIP
         $isEmail = filter_var($identifier, FILTER_VALIDATE_EMAIL);
-        
+
         if ($isEmail) {
             // Login dengan email (pelamar atau karyawan yang punya profil pelamar)
             $email = Str::lower($identifier);
             $profil = Pelamar::where('email', $email)->first();
-            
+
             if ($profil?->user_id) {
                 // Pelamar yang terhubung dengan karyawan
                 $nip = $profil->user?->karyawan?->nip;
@@ -92,17 +89,19 @@ class AkunPelamarController extends Controller
             } catch (ValidationException $e) {
                 return back()->withErrors(['identifier' => 'NIP atau password tidak cocok.'])->onlyInput('identifier');
             }
-            
+
             if ($user->must_change_password) {
                 return back()->withErrors(['identifier' => 'Masuk ke halaman Absen dengan NIP dan password saat ini, lalu buat password baru.']);
             }
-            
+
             try {
                 $pelamar = $login->profilPelamar($user, null);
+            } catch (ValidationException $e) {
+                return back()->withErrors(['identifier' => $e->getMessage()])->onlyInput('identifier');
             } catch (UniqueConstraintViolationException) {
                 return back()->withErrors(['identifier' => 'Profil sudah terdaftar. Silakan masuk kembali.']);
             }
-            
+
             Auth::guard('pelamar')->login($pelamar);
         }
 
@@ -147,27 +146,24 @@ class AkunPelamarController extends Controller
             $request->session()->put('pelamar.sidik', $sidik);
         }
         $request->session()->regenerate();
-        
-        // Auto-link lamaran lama berdasarkan email (untuk login pertama kali)
-        $this->autoLinkLamaran($pelamar);
-        
-        // Redirect ke halaman lowongan, bukan langsung ke form lamaran
-        return redirect()->route('lowongan.index');
+
+        $lowongan = $request->session()->pull('pelamar.lowongan');
+
+        return $lowongan ? redirect()->route('lamaran.create', $lowongan) : redirect()->route('pelamar.riwayat');
     }
 
-    /**
-     * Auto-link lamaran lama yang belum terhubung berdasarkan email
-     */
-    protected function autoLinkLamaran(Pelamar $pelamar): void
+    public function tautkanLamaran(Request $request): RedirectResponse
     {
+        $data = $request->validate(['kode' => 'required|string|max:20', 'no_hp' => 'required|string|max:20']);
         try {
-            Lamaran::whereNull('pelamar_id')
-                ->where('email', $pelamar->email)
-                ->update(['pelamar_id' => $pelamar->id]);
-        } catch (\Exception $e) {
-            // Silent fail - jangan ganggu proses login/daftar
-            // Log bisa ditambahkan di sini kalau perlu
+            $jumlah = Lamaran::whereNull('pelamar_id')->where('kode', strtoupper(trim($data['kode'])))
+                ->where('no_hp', Lamaran::normalisasiHp($data['no_hp']))
+                ->update(['pelamar_id' => $request->user('pelamar')->id]);
+        } catch (UniqueConstraintViolationException) {
+            $jumlah = 0;
         }
+
+        return back()->with($jumlah ? 'success' : 'error', $jumlah ? 'Lamaran berhasil ditautkan.' : 'Lamaran tidak dapat ditautkan. Periksa kode dan nomor HP.');
     }
 
     public function riwayat(Request $request): View

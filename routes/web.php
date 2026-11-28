@@ -32,6 +32,9 @@ Route::prefix('pelamar')->name('pelamar.')->group(function () {
 
 Route::middleware(RequirePelamar::class)->group(function () {
     Route::get('/pelamar/lamaran', [Publik\AkunPelamarController::class, 'riwayat'])->name('pelamar.riwayat');
+    Route::post('/pelamar/lamaran/tautkan', [Publik\AkunPelamarController::class, 'tautkanLamaran'])->middleware('throttle:5,1')->name('pelamar.tautkan');
+    Route::post('/pelamar/lamaran/{lamaran}/konfirmasi', [Publik\TindakLanjutController::class, 'konfirmasi'])->name('pelamar.konfirmasi');
+    Route::post('/pelamar/lamaran/{lamaran}/aktivasi', [Publik\TindakLanjutController::class, 'aktivasi'])->middleware('throttle:10,1')->name('pelamar.aktivasi');
     Route::post('/pelamar/hubungkan-karyawan', [Publik\AkunPelamarController::class, 'hubungkanKaryawan'])->middleware('throttle:10,1')->name('pelamar.hubungkan.karyawan');
     Route::post('/pelamar/keluar', [Publik\AkunPelamarController::class, 'keluar'])->name('pelamar.keluar');
     Route::get('/lowongan/{lowongan}/lamar', [Publik\LamaranController::class, 'create'])->name('lamaran.create');
@@ -85,12 +88,15 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
             // Lowongan & Lamaran Masuk (Akses Penuh)
             Route::resource('lowongan', Hrd\LowonganController::class);
             Route::get('interview', [Hrd\LamaranController::class, 'interview'])->name('interview.index');
+            Route::post('lamaran/{lamaran}/jadwal', [Hrd\LamaranController::class, 'jadwal'])->name('interview.jadwal');
+            Route::post('lamaran/{lamaran}/kehadiran', [Hrd\LamaranController::class, 'kehadiran'])->name('interview.kehadiran');
             Route::post('lamaran/{lamaran}/interview', [Hrd\LamaranController::class, 'simpanInterview'])->name('interview.store');
             Route::post('lamaran/{lamaran}/berkas', [Hrd\LamaranController::class, 'proses'])->name('lamaran.berkas');
             Route::get('lamaran', [Hrd\LamaranController::class, 'index'])->name('lamaran.index');
             Route::get('lamaran/{lamaran}', [Hrd\LamaranController::class, 'show'])->name('lamaran.show');
             Route::get('lamaran/{lamaran}/dokumen/{jenis}', [Hrd\LamaranController::class, 'dokumen'])->name('lamaran.dokumen');
             Route::post('lamaran/{lamaran}/proses', [Hrd\LamaranController::class, 'proses'])->name('lamaran.proses');
+            Route::post('lamaran/{lamaran}/mulai-kerja', [Hrd\LamaranController::class, 'ubahJadwalMasuk'])->name('lamaran.mulai');
             Route::post('lamaran/{lamaran}/terima', [Hrd\LamaranController::class, 'terima'])->name('lamaran.terima');
             Route::post('lamaran/{lamaran}/tolak', [Hrd\LamaranController::class, 'tolak'])->name('lamaran.tolak');
 
@@ -149,12 +155,15 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
             Route::resource('lowongan', Hrd\LowonganController::class);
 
             Route::get('interview', [Hrd\LamaranController::class, 'interview'])->name('interview.index');
+            Route::post('lamaran/{lamaran}/jadwal', [Hrd\LamaranController::class, 'jadwal'])->name('interview.jadwal');
+            Route::post('lamaran/{lamaran}/kehadiran', [Hrd\LamaranController::class, 'kehadiran'])->name('interview.kehadiran');
             Route::post('lamaran/{lamaran}/interview', [Hrd\LamaranController::class, 'simpanInterview'])->name('interview.store');
             Route::post('lamaran/{lamaran}/berkas', [Hrd\LamaranController::class, 'proses'])->name('lamaran.berkas');
             Route::get('lamaran', [Hrd\LamaranController::class, 'index'])->name('lamaran.index');
             Route::get('lamaran/{lamaran}', [Hrd\LamaranController::class, 'show'])->name('lamaran.show');
             Route::get('lamaran/{lamaran}/dokumen/{jenis}', [Hrd\LamaranController::class, 'dokumen'])->name('lamaran.dokumen');
             Route::post('lamaran/{lamaran}/proses', [Hrd\LamaranController::class, 'proses'])->name('lamaran.proses');
+            Route::post('lamaran/{lamaran}/mulai-kerja', [Hrd\LamaranController::class, 'ubahJadwalMasuk'])->name('lamaran.mulai');
             Route::post('lamaran/{lamaran}/terima', [Hrd\LamaranController::class, 'terima'])->name('lamaran.terima');
             Route::post('lamaran/{lamaran}/tolak', [Hrd\LamaranController::class, 'tolak'])->name('lamaran.tolak');
 
