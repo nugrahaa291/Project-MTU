@@ -1,3 +1,6 @@
+@if ($lamaran->status === \App\Enums\StatusLamaran::Ditutup)
+    <p class="mt-3 text-sm">Proses lamaran berakhir karena data pelamar sudah tercatat sebagai karyawan aktif saat itu.</p>
+@endif
 @if ($lamaran->status === \App\Enums\StatusLamaran::Seleksi && $lamaran->jadwal_interview && ! $lamaran->dinilai_pada)
     <section class="mt-4 space-y-2 text-sm">
         <h3 class="font-bold">Undangan Interview Tatap Muka</h3>
@@ -23,7 +26,6 @@
         <p>Narahubung: {{ $lamaran->kontak_kerja }}</p>
         @if ($lamaran->aktivasi_pada)
             <p>NIP: <strong>{{ $pelamar->user?->karyawan?->nip }}</strong></p>
-            <a class="btn btn-primary" href="{{ route('pwa') }}">Masuk ke Portal Karyawan</a>
         @else
             <form class="space-y-2" method="post" action="{{ route('pelamar.aktivasi', $lamaran) }}">
                 @csrf

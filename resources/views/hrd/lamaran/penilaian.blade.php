@@ -25,7 +25,7 @@
         @endif
     @elseif ($lamaran->kehadiran === 'absen')
         <p>Tidak hadir pada interview.</p>
-    @elseif ($lamaran->kehadiran === 'hadir')
+    @elseif ($lamaran->status === \App\Enums\StatusLamaran::Seleksi && $lamaran->kehadiran === 'hadir')
         <form method="POST" action="{{ route($rute.'.interview.store', $lamaran) }}" class="space-y-3" data-konfirmasi="Simpan penilaian interview ini sebagai dasar keputusan akhir?">
             @csrf
             <div class="grid gap-3 sm:grid-cols-2">

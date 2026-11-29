@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\StatusLamaran;
 use App\Exceptions\RekrutmenException;
+use App\Models\Karyawan;
 use App\Models\Lamaran;
 use App\Models\Lowongan;
 use App\Models\Pelamar;
@@ -93,6 +94,7 @@ class RekrutmenService
     public function aktivasi(Lamaran $lamaran, Pelamar $pemilik, ?string $password): void
     {
         DB::transaction(function () use ($lamaran, $pemilik, $password) {
+            KelayakanLamaran::kunciNik($lamaran->nik);
             $pelamar = Pelamar::lockForUpdate()->findOrFail($pemilik->id);
             $lamaran = $this->kunci($lamaran);
             abort_unless($lamaran->pelamar_id === $pelamar->id, 404);
@@ -100,15 +102,31 @@ class RekrutmenService
                 throw new RekrutmenException('Lamaran belum tersedia untuk aktivasi.');
             }
             if ($lamaran->aktivasi_pada) {
+                if (! $pelamar->karyawanAktif()) {
+                    throw new RekrutmenException('Lamaran ini sudah pernah diaktifkan. Lihat riwayat Anda di Lamaran Saya.');
+                }
+
                 return;
             }
+            if ($pelamar->karyawanAktif()) {
+                throw new RekrutmenException(KelayakanLamaran::PESAN_AKTIF);
+            }
             if ($pelamar->user_id) {
-                $pegawai = $pelamar->user->karyawan;
-                if (! $pelamar->sidikPasswordKaryawan() || $pegawai->nik !== $lamaran->nik) {
+                $pegawai = $pelamar->user->karyawan()->lockForUpdate()->first();
+                if (! $pelamar->sidikPasswordKaryawan() || $pegawai?->nik !== $lamaran->nik) {
                     throw new RekrutmenException('Profil karyawan tidak sesuai. Hubungi Admin.');
                 }
+                $pegawai->update([
+                    'lamaran_id' => $lamaran->id,
+                    'jabatan_id' => $lamaran->lowongan->jabatan_id,
+                    'tanggal_masuk' => $lamaran->mulai_kerja->toDateString(),
+                    'tanggal_keluar' => null,
+                    'proyek' => null,
+                    'aktif' => true,
+                ]);
+                KelayakanLamaran::tutupLamaranLain($pegawai->refresh());
             } else {
-                if (User::where('email', $pelamar->email)->exists()) {
+                if (User::where('email', $pelamar->email)->exists() || Karyawan::where('nik', $lamaran->nik)->exists()) {
                     throw new RekrutmenException('Hubungkan akun karyawan yang sudah ada atau hubungi Admin.');
                 }
                 if (! $pelamar->password && ! $password) {

@@ -112,9 +112,10 @@ class AkunPelamarTest extends TestCase
         $this->assertSame(1, Pelamar::count());
         app(KaryawanService::class)->setAktif($karyawan, false);
         $this->app['auth']->forgetGuards();
-        $this->get(route('pelamar.riwayat'))->assertRedirect(route('pelamar.login'));
-        $this->post(route('pelamar.login.store'), ['identifier' => $pegawai['nip'], ...$pegawai])->assertSessionHasErrors('identifier');
-        $this->assertGuest('pelamar');
+        $this->get(route('pelamar.riwayat'))->assertOk()->assertSee('Cari Lowongan');
+        $this->post(route('pelamar.keluar'));
+        $this->post(route('pelamar.login.store'), ['identifier' => $pelamar->email, ...$pegawai])->assertRedirect(route('pelamar.riwayat'));
+        $this->assertAuthenticatedAs($pelamar, 'pelamar');
     }
 
     public function test_password_diubah_di_absen_langsung_berlaku_untuk_profil_google_yang_ditautkan(): void

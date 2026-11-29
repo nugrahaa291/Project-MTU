@@ -247,7 +247,7 @@ class RekrutmenHrdTest extends TestCase
         $this->get(route('pelamar.riwayat'))->assertSee(Karyawan::sole()->nip);
     }
 
-    public function test_aktivasi_karyawan_internal_memakai_nip_yang_sama(): void
+    public function test_hanya_mantan_karyawan_bisa_bergabung_kembali_dengan_nip_yang_sama(): void
     {
         $pegawai = $this->karyawan();
         $pelamar = Pelamar::create(['nama' => $pegawai->nama, 'email' => $pegawai->user->email]);
@@ -255,8 +255,15 @@ class RekrutmenHrdTest extends TestCase
         $lamaran = $this->lamaran($this->lowongan(), ['nik' => $pegawai->nik, 'pelamar_id' => $pelamar->id,
             'status' => 'diterima', 'mulai_kerja' => now()->addWeek()]);
         $this->post(route('pelamar.login.store'), ['identifier' => $pegawai->nip, 'password' => self::PASSWORD_KARYAWAN])->assertRedirect(route('pelamar.riwayat'));
+        $this->post(route('pelamar.aktivasi', $lamaran), ['bersedia' => 1])->assertSessionHas('error');
+        $this->assertNull($lamaran->fresh()->aktivasi_pada);
+        app(\App\Services\KaryawanService::class)->setAktif($pegawai, false);
+        $this->app['auth']->forgetGuards();
         $this->post(route('pelamar.aktivasi', $lamaran), ['bersedia' => 1])->assertSessionHas('success');
         $this->assertSame($pegawai->nip, Karyawan::sole()->nip);
+        $this->assertTrue($pegawai->fresh()->aktif);
+        $this->assertNull($pegawai->fresh()->tanggal_keluar);
+        $this->assertSame($lamaran->id, $pegawai->fresh()->lamaran_id);
         $this->get(route('pelamar.riwayat'))->assertSee($pegawai->nip);
     }
 

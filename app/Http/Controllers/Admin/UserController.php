@@ -156,13 +156,9 @@ class UserController extends Controller
 
         $statusBaru = ! $user->is_active;
 
-        if ($user->karyawan) {
-            app(KaryawanService::class)->setAktif($user->karyawan, $statusBaru);
-        } else {
-            $user->forceFill(['is_active' => $statusBaru])->save();
-            if (! $statusBaru) {
-                $user->tokens()->delete();
-            }
+        $user->forceFill(['is_active' => $statusBaru])->save();
+        if (! $statusBaru) {
+            $user->tokens()->delete();
         }
 
         $aksiTeks = $statusBaru ? 'mengaktifkan' : 'menonaktifkan';

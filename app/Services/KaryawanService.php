@@ -21,16 +21,17 @@ class KaryawanService
      */
     public function buat(array $data): array
     {
-        if (Karyawan::where('nik', $data['nik'])->exists()) {
-            throw new RekrutmenException('NIK '.$data['nik'].' sudah terdaftar sebagai karyawan.');
-        }
-
         $nipManual = isset($data['nip']) ? trim((string) $data['nip']) : '';
         if ($nipManual !== '' && Karyawan::where('nip', $nipManual)->exists()) {
             throw new RekrutmenException('NIP '.$nipManual.' sudah dipakai karyawan lain.');
         }
 
         return DB::transaction(function () use ($data, $nipManual) {
+            KelayakanLamaran::kunciNik($data['nik']);
+            if (Karyawan::where('nik', $data['nik'])->exists()) {
+                throw new RekrutmenException('NIK '.$data['nik'].' sudah terdaftar sebagai karyawan.');
+            }
+
             // Karyawan login dengan NIP + password. Password sementara wajib diganti saat login pertama.
             $passwordSementara = self::passwordSementara();
 
@@ -64,8 +65,10 @@ class KaryawanService
                     : now()->format('ym').str_pad((string) $karyawan->id, 4, '0', STR_PAD_LEFT),
             ]);
 
+            KelayakanLamaran::tutupLamaranLain($karyawan);
+
             return [$karyawan, $passwordSementara];
-        });
+        }, 3);
     }
 
     /** Jembatan Lamaran (Hired) -> Karyawan. */
@@ -100,18 +103,19 @@ class KaryawanService
         return $password;
     }
 
-    /** Mengaktifkan / menonaktifkan karyawan beserta akun loginnya. */
+    /** Mengubah status kerja dan akses absensi. Akses akun dikelola terpisah oleh Admin. */
     public function setAktif(Karyawan $karyawan, bool $aktif): void
     {
         DB::transaction(function () use ($karyawan, $aktif) {
+            KelayakanLamaran::kunciNik($karyawan->nik);
             $karyawan->update([
                 'aktif' => $aktif,
                 'tanggal_keluar' => $aktif ? null : ($karyawan->tanggal_keluar ?? today()),
             ]);
 
-            $karyawan->user->forceFill(['is_active' => $aktif])->save();
-
-            if (! $aktif) {
+            if ($aktif) {
+                KelayakanLamaran::tutupLamaranLain($karyawan);
+            } else {
                 $karyawan->user->tokens()->delete(); // putus akses mobile seketika
             }
         });

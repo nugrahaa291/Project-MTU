@@ -40,10 +40,10 @@ Cek semuanya: `php artisan test` (50 pengujian PHP) dan `node --test tests/pwa/*
 |---|---|---|
 | 1 | `/lowongan`, `/lowongan/{id}`, `/lowongan/{id}/lamar`, `/cek-status` | Portal publik: daftar lowongan, form lamaran + upload CV/foto/KTP/ijazah, kode lamaran, cek status |
 | 2 | `/login`, `/hrd/...` | Dashboard HRD: CRUD lowongan & jabatan, tinjau lamaran, ubah status, lihat berkas, kalender libur, absensi & rekap |
-| 3 | tombol **Terima & Buat Akun** pada lamaran berstatus Seleksi | Status Diterima (Hired) otomatis membuat akun login + data karyawan + NIP, dengan password sementara (tampil sekali) |
+| 3 | HRD memilih **Terima Pelamar**, lalu pelamar memilih **Aktifkan Akun Karyawan** | Setelah aktivasi, pelamar mendapat akses absensi dan lamaran lain yang masih berjalan ditutup. Mantan karyawan yang bergabung kembali memakai NIP lama. |
 | 4 | `/api/...` | API mobile absensi GPS + selfie (Sanctum) |
 
-Status lamaran: `diajukan -> seleksi -> diterima | ditolak` (diterima/ditolak bersifat final).
+Karyawan aktif dapat melihat riwayat lamaran. Setelah masa kerja berakhir, ia dapat melamar kembali dengan akun pelamar yang sama. Admin mengelola status kerja di **Data Karyawan** dan akses login di **Manajemen Pengguna**. Untuk data lama dengan kedua status nonaktif, periksa alasan penonaktifan sebelum mengaktifkan kembali login.
 
 ## 3. Kontrak API mobile
 
@@ -119,7 +119,6 @@ Diperbaiki:
 - Status "penuh" diubah di database saat halaman form dibuka (GET) -> kini dihitung dari kuota dan dikunci saat menerima.
 - Status tersimpan ganda (`pelamar.status` dan `lamaran.status`) dan data pelamar saling menimpa -> satu status per lamaran.
 - Cek status hanya dengan nama (LIKE) -> kini kode lamaran + nomor HP.
-- Pelamar diterima tidak otomatis jadi karyawan -> kini otomatis.
 
 Dibuang (spesifik bisnis lain / belum bermakna): toko online (produk, order, Midtrans, RajaOngkir, login Google),
 jenis armada / no. lambung / status order-pool, 8 berkas wajib (SIM, SKCK, paklaring, ...), rekap HK berbasis order,

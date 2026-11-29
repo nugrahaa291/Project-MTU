@@ -8,7 +8,14 @@
             <form method="post" action="{{ route('pelamar.keluar') }}">@csrf<button class="btn btn-outline">Keluar</button></form>
         </div>
     </div>
-    <a class="btn btn-primary mb-4" href="{{ route('lowongan.index') }}">Cari Lowongan</a>
+    @if ($pelamar->karyawanAktif())
+        <div class="mb-4 space-y-2">
+            <p>{{ \App\Services\KelayakanLamaran::PESAN_AKTIF }}</p>
+            <a class="btn btn-primary" href="{{ route('pwa') }}">Masuk ke Portal Karyawan</a>
+        </div>
+    @else
+        <a class="btn btn-primary mb-4" href="{{ route('lowongan.index') }}">Cari Lowongan</a>
+    @endif
     <div class="grid gap-4 md:grid-cols-2">
         @forelse ($daftar as $lamaran)
             <article class="card min-w-0 p-5">

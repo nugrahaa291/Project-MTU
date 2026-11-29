@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Publik;
 use App\Http\Controllers\Controller;
 use App\Models\Lamaran;
 use App\Models\Pelamar;
+use App\Models\User;
+use App\Services\KelayakanLamaran;
 use App\Services\LoginKaryawan;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -71,12 +74,15 @@ class AkunPelamarController extends Controller
                     return back()->withErrors(['identifier' => 'Akun karyawan tidak aktif.']);
                 }
                 try {
-                    $user = $login->verifikasi($nip, $data['password'], $request->ip());
+                    $user = $login->verifikasi($nip, $data['password'], $request->ip(), untukPelamar: true);
                 } catch (ValidationException $e) {
                     return back()->withErrors(['identifier' => $e->errors()['nip'][0]])->onlyInput('identifier');
                 }
-                if ($user->id !== $profil->user_id || $user->must_change_password) {
-                    return back()->withErrors(['identifier' => 'Perbarui password melalui halaman Absen.']);
+                if ($user->id !== $profil->user_id) {
+                    return back()->withErrors(['identifier' => 'Periksa kembali akun Anda.']);
+                }
+                if ($user->must_change_password) {
+                    return $this->wajibGantiPassword($user, 'identifier');
                 }
                 Auth::guard('pelamar')->login($profil->setRelation('user', $user));
             } elseif (! Auth::guard('pelamar')->attempt(['email' => $email, 'password' => $data['password'], 'user_id' => null])) {
@@ -85,13 +91,13 @@ class AkunPelamarController extends Controller
         } else {
             // Login dengan NIP (karyawan)
             try {
-                $user = $login->verifikasi($identifier, $data['password'], $request->ip());
+                $user = $login->verifikasi($identifier, $data['password'], $request->ip(), untukPelamar: true);
             } catch (ValidationException $e) {
                 return back()->withErrors(['identifier' => 'NIP atau password tidak cocok.'])->onlyInput('identifier');
             }
 
             if ($user->must_change_password) {
-                return back()->withErrors(['identifier' => 'Masuk ke halaman Absen dengan NIP dan password saat ini, lalu buat password baru.']);
+                return $this->wajibGantiPassword($user, 'identifier');
             }
 
             try {
@@ -116,9 +122,9 @@ class AkunPelamarController extends Controller
     private function gunakanAkunKaryawan(Request $request, LoginKaryawan $login, ?Pelamar $pemilik): RedirectResponse
     {
         $data = $request->validate(['nip' => 'required|string|max:30', 'password' => 'required|string|max:255']);
-        $user = $login->verifikasi($data['nip'], $data['password'], $request->ip());
+        $user = $login->verifikasi($data['nip'], $data['password'], $request->ip(), untukPelamar: true);
         if ($user->must_change_password) {
-            return back()->withErrors(['nip' => 'Masuk ke halaman Absen dengan NIP dan password saat ini, lalu buat password baru.']);
+            return $this->wajibGantiPassword($user, 'nip');
         }
         try {
             $pelamar = $login->profilPelamar($user, $pemilik);
@@ -131,6 +137,15 @@ class AkunPelamarController extends Controller
         }
 
         return $this->selesai($request);
+    }
+
+    private function wajibGantiPassword(User $user, string $kolom): RedirectResponse
+    {
+        if (! $user->karyawan->aktif) {
+            return redirect()->route('pelamar.password-mantan')->with('nip_password', $user->karyawan->nip);
+        }
+
+        return back()->withErrors([$kolom => 'Masuk ke halaman Absen dengan NIP dan password saat ini, lalu buat password baru.']);
     }
 
     protected function selesai(Request $request): RedirectResponse
@@ -156,9 +171,19 @@ class AkunPelamarController extends Controller
     {
         $data = $request->validate(['kode' => 'required|string|max:20', 'no_hp' => 'required|string|max:20']);
         try {
-            $jumlah = Lamaran::whereNull('pelamar_id')->where('kode', strtoupper(trim($data['kode'])))
-                ->where('no_hp', Lamaran::normalisasiHp($data['no_hp']))
-                ->update(['pelamar_id' => $request->user('pelamar')->id]);
+            $jumlah = DB::transaction(function () use ($request, $data) {
+                $pelamar = Pelamar::lockForUpdate()->findOrFail($request->user('pelamar')->id);
+                $jumlah = Lamaran::whereNull('pelamar_id')->where('kode', strtoupper(trim($data['kode'])))
+                    ->where('no_hp', Lamaran::normalisasiHp($data['no_hp']))
+                    ->update(['pelamar_id' => $pelamar->id]);
+                if ($jumlah) {
+                    foreach ($pelamar->karyawanAktifTerkait()->get() as $pegawai) {
+                        KelayakanLamaran::tutupLamaranLain($pegawai);
+                    }
+                }
+
+                return $jumlah;
+            }, 3);
         } catch (UniqueConstraintViolationException) {
             $jumlah = 0;
         }

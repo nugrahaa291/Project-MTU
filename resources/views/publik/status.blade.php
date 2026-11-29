@@ -18,7 +18,7 @@
                 $tahap = [
                     ['Diajukan', true],
                     ['Seleksi', $lamaran->lolos_berkas_pada || in_array($lamaran->status->value, ['seleksi', 'diterima'])],
-                    [$lamaran->status->value === 'ditolak' ? 'Ditolak' : 'Diterima', in_array($lamaran->status->value, ['diterima', 'ditolak'])],
+                    [in_array($lamaran->status->value, ['ditutup', 'ditolak']) ? $lamaran->status->label() : 'Diterima', in_array($lamaran->status->value, ['diterima', 'ditolak', 'ditutup'])],
                 ];
             @endphp
             <div class="card mt-6 p-6">
@@ -44,7 +44,7 @@
                 </ol>
 
                 <p class="mt-6 text-xs text-gray-500">Dikirim pada {{ $lamaran->created_at->translatedFormat('d F Y, H:i') }}</p>
-                @if ($lamaran->mulai_kerja)
+                @if ($lamaran->status->value === 'diterima' && $lamaran->mulai_kerja)
                     <p class="mt-3"><a class="underline" href="{{ route('pelamar.riwayat') }}">Buka Lamaran Saya</a> untuk melihat informasi mulai kerja.</p>
                 @elseif ($lamaran->status->value === 'diterima')
                     <p class="mt-3 rounded-md bg-green-50 p-3 text-sm text-green-800">Selamat! HRD akan menghubungi Anda melalui email/WhatsApp untuk informasi akun dan jadwal masuk.</p>

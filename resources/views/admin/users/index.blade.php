@@ -65,7 +65,7 @@
                         <td class="text-xs text-gray-600">
                             @if ($u->karyawan)
                                 <span class="font-medium">NIP: {{ $u->karyawan->nip }}</span>
-                                <p class="text-[11px] text-gray-400">Pegawai Terdaftar</p>
+                                <p class="text-[11px] text-gray-400">{{ $u->karyawan->aktif ? 'Karyawan aktif' : 'Masa kerja berakhir' }}</p>
                             @else
                                 <span class="text-gray-400">Akun Sistem</span>
                             @endif

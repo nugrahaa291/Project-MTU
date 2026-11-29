@@ -24,6 +24,9 @@ Route::get('/lowongan/{lowongan}', [Publik\LowonganController::class, 'show'])->
 Route::prefix('pelamar')->name('pelamar.')->group(function () {
     Route::get('masuk', [Publik\AkunPelamarController::class, 'form'])->name('login');
     Route::post('masuk', [Publik\AkunPelamarController::class, 'masuk'])->middleware('throttle:10,1')->name('login.store');
+    Route::view('password-mantan', 'pelamar.password-mantan')->name('password-mantan');
+    Route::post('password-mantan', [Publik\PasswordMantanKaryawanController::class, 'update'])
+        ->middleware('throttle:10,1')->name('password-mantan.update');
     Route::get('daftar', [Publik\AkunPelamarController::class, 'form'])->name('daftar');
     Route::post('daftar', [Publik\AkunPelamarController::class, 'daftar'])->middleware('throttle:5,1')->name('daftar.store');
     Route::get('google', [Publik\GooglePelamarController::class, 'mulai'])->middleware('throttle:20,1')->name('google');

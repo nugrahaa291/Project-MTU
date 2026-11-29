@@ -121,7 +121,7 @@ class KaryawanController extends Controller
         $karyawan->update($data);
         $karyawan->user->update(['name' => $data['nama']]);
 
-        // Status aktif ditangani lewat service karena ikut mengubah akun login & token
+        // Status aktif ditangani lewat service untuk menyesuaikan akses absensi dan kelayakan melamar
         $aktif = $request->boolean('aktif');
         if ($aktif !== $karyawan->aktif) {
             $this->service->setAktif($karyawan, $aktif);

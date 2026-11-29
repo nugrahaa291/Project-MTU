@@ -53,7 +53,9 @@
             <div class="flex justify-between"><span class="text-gray-500">Ditutup</span><span class="font-medium">{{ $lowongan->tanggal_tutup->translatedFormat('d M Y') }}</span></div>
             <div class="flex justify-between"><span class="text-gray-500">Sisa kuota</span><span class="font-medium">{{ $lowongan->sisaKuota() }} dari {{ $lowongan->kuota }}</span></div>
 
-            @if ($lowongan->bisaDilamar())
+            @if (auth('pelamar')->user()?->karyawanAktif())
+                <a href="{{ route('pelamar.riwayat') }}" class="btn btn-outline w-full">Lamaran Saya</a>
+            @elseif ($lowongan->bisaDilamar())
                 <a href="{{ route('lamaran.create', $lowongan) }}" class="btn btn-primary w-full py-3 text-base">Lamar Sekarang</a>
                 <p class="text-center text-xs text-gray-500">Isi data diri, lalu unggah dokumen.</p>
             @else

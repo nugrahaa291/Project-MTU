@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Models\Lamaran;
+use App\Services\KelayakanLamaran;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -10,7 +12,14 @@ class StoreLamaranRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user('pelamar') !== null;
+        return $this->user('pelamar') && ! $this->user('pelamar')->karyawanAktif();
+    }
+
+    protected function failedAuthorization(): void
+    {
+        throw new HttpResponseException($this->expectsJson()
+            ? response()->json(['message' => KelayakanLamaran::PESAN_AKTIF], 403)
+            : redirect()->route('pelamar.riwayat'));
     }
 
     /** Bersihkan spasi/strip di NIK & nomor HP sebelum divalidasi. */

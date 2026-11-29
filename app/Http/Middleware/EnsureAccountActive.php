@@ -14,6 +14,15 @@ class EnsureAccountActive
     {
         $user = $request->user();
 
+        if ($request->is('api/*') && $user?->is_active && $user->isKaryawan() && ! $user->karyawan?->aktif) {
+            $user->tokens()->delete();
+
+            return response()->json([
+                'message' => 'Akun karyawan tidak aktif untuk absensi.',
+                'kode' => 'karyawan_tidak_aktif',
+            ], 403);
+        }
+
         if ($user && ! $user->is_active) {
             if ($request->expectsJson()) {
                 $user->tokens()->delete();

@@ -85,7 +85,7 @@ class Lamaran extends Model
     public function statusPublik(): string
     {
         if ($this->status === StatusLamaran::Diterima && $this->mulai_kerja) {
-            return $this->aktivasi_pada ? 'Lolos Seleksi · Akun aktif' : 'Lolos Seleksi · Menunggu Aktivasi';
+            return $this->aktivasi_pada ? 'Lolos Seleksi · Sudah bergabung' : 'Lolos Seleksi · Menunggu Aktivasi';
         }
         if ($this->status === StatusLamaran::Seleksi && $this->lolos_berkas_pada) {
             return $this->dinilai_pada ? 'Menunggu keputusan akhir' : 'Lolos berkas · tahap interview';

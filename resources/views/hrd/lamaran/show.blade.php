@@ -43,9 +43,12 @@
                 @include('hrd.lamaran.penilaian')
             @endif
 
+            @if ($status === \App\Enums\StatusLamaran::Ditutup)
+                <p class="card p-5 text-sm">Sistem menutup lamaran ini karena pelamar sudah menjadi karyawan aktif.</p>
+            @endif
             @if ($lamaran->catatan || $lamaran->diputuskan_pada)
                 <div class="card p-6 text-sm">
-                    <h3 class="mb-1 font-bold">Keputusan akhir · {{ $lamaran->statusPublik() }}</h3>
+                    <h3 class="mb-1 font-bold">Keputusan HRD · {{ $lamaran->status_sebelum_ditutup ? \App\Enums\StatusLamaran::from($lamaran->status_sebelum_ditutup)->label() : $lamaran->statusPublik() }}</h3>
                     <p class="text-gray-500">{{ $lamaran->pengambilKeputusan?->name }} {{ $lamaran->diputuskan_pada?->translatedFormat('d F Y, H:i') }}</p>
                     <p class="mt-1 whitespace-pre-line">{{ $lamaran->catatan ?: '-' }}</p>
                 </div>
@@ -78,7 +81,7 @@
                 </form>
             @endif
 
-            @if ($lamaran->mulai_kerja && ! $lamaran->aktivasi_pada)
+            @if ($status === \App\Enums\StatusLamaran::Diterima && $lamaran->mulai_kerja && ! $lamaran->aktivasi_pada)
                 <details class="card p-5">
                     <summary>Informasi mulai kerja</summary>
                     @if ($lamaran->lokasi_seragam)

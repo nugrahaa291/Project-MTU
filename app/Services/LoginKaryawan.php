@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 class LoginKaryawan
 {
-    public function verifikasi(string $nip, string $password, string $ip): User
+    public function verifikasi(string $nip, string $password, string $ip, bool $untukPelamar = false): User
     {
         $nip = trim($nip);
         $kunciNip = 'login-nip:'.mb_strtolower($nip);
@@ -27,7 +27,7 @@ class LoginKaryawan
         $user = $karyawan?->user;
         static $hashPalsu;
         $cocok = strlen($password) <= 72 && ! str_contains($password, "\0") && Hash::check($password, $user?->password ?? ($hashPalsu ??= Hash::make('tidak-pernah-cocok')));
-        if (! $cocok || ! $user?->isKaryawan() || ! $user->is_active || ! $karyawan->aktif) {
+        if (! $cocok || ! $user?->isKaryawan() || ! $user->is_active || (! $untukPelamar && ! $karyawan->aktif)) {
             RateLimiter::hit($kunciIp, 300);
             RateLimiter::hit($kunciNip, 3600);
             throw ValidationException::withMessages(['nip' => 'NIP atau password salah, atau akun dinonaktifkan.'])->status(401);
@@ -47,7 +47,7 @@ class LoginKaryawan
     {
         return DB::transaction(function () use ($user, $pemilik) {
             $akun = User::lockForUpdate()->findOrFail($user->id);
-            if (! hash_equals($akun->password, $user->password) || ! $akun->is_active || $akun->must_change_password || ! $akun->isKaryawan() || ! $akun->karyawan?->aktif) {
+            if (! hash_equals($akun->password, $user->password) || ! $akun->is_active || $akun->must_change_password || ! $akun->isKaryawan() || ! $akun->karyawan) {
                 throw ValidationException::withMessages(['nip' => 'Akun berubah. Silakan masuk kembali.']);
             }
             $terhubung = Pelamar::where('user_id', $akun->id)->first();
@@ -74,6 +74,9 @@ class LoginKaryawan
             }
 
             $pelamar->forceFill(['user_id' => $akun->id, 'password' => null])->save();
+            if ($akun->karyawan->aktif) {
+                KelayakanLamaran::tutupLamaranLain($akun->karyawan);
+            }
 
             return $pelamar->setRelation('user', $akun);
         });

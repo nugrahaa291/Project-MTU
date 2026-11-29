@@ -7,10 +7,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreLamaranRequest;
 use App\Models\Lamaran;
 use App\Models\Lowongan;
+use App\Models\Pelamar;
 use App\Models\Pengaturan;
+use App\Services\KelayakanLamaran;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +24,10 @@ class LamaranController extends Controller
 {
     public function create(Lowongan $lowongan): View|RedirectResponse
     {
+        if (auth('pelamar')->user()->karyawanAktif()) {
+            return redirect()->route('pelamar.riwayat');
+        }
+
         if ($sudah = auth('pelamar')->user()->lamaran()->where('lowongan_id', $lowongan->id)->first()) {
             return redirect()->route('lamaran.berhasil', $sudah);
         }
@@ -69,15 +76,22 @@ class LamaranController extends Controller
                 $path[$kolom] = $file->storeAs($folder, $kolom.'.'.$file->extension(), 'local');
             }
 
-            $lamaran = Lamaran::create([
-                ...$request->safe()->only(Lamaran::DATA_DIRI),
-                ...$path,
-                'no_hp' => Lamaran::normalisasiHp($request->validated('no_hp')),
-                'pelamar_id' => $request->user('pelamar')->id,
-                'kode' => $kode,
-                'lowongan_id' => $lowongan->id,
-                'status' => StatusLamaran::Diajukan,
-            ]);
+            $lamaran = DB::transaction(function () use ($request, $lowongan, $path, $kode) {
+                $nik = $request->validated('nik');
+                KelayakanLamaran::kunciNik($nik);
+                $pelamar = Pelamar::lockForUpdate()->findOrFail($request->user('pelamar')->id);
+                KelayakanLamaran::periksa($pelamar, $nik);
+
+                return Lamaran::create([
+                    ...$request->safe()->only(Lamaran::DATA_DIRI),
+                    ...$path,
+                    'no_hp' => Lamaran::normalisasiHp($request->validated('no_hp')),
+                    'pelamar_id' => $pelamar->id,
+                    'kode' => $kode,
+                    'lowongan_id' => $lowongan->id,
+                    'status' => StatusLamaran::Diajukan,
+                ]);
+            }, 3);
         } catch (Throwable $e) {
             // Jangan tinggalkan berkas yatim bila penyimpanan database gagal
             Storage::disk('local')->deleteDirectory($folder);

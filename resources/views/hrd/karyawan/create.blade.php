@@ -6,7 +6,7 @@
     <form method="POST" action="{{ route($rute.'.karyawan.store') }}" class="card max-w-3xl space-y-4 p-6">
         @csrf
         <p class="rounded-md bg-gray-50 p-3 text-sm text-gray-600">
-            Untuk pegawai lama yang tidak melalui portal lamaran. Karyawan baru dari lamaran dibuat otomatis saat pelamar diterima.
+            Untuk pegawai lama yang tidak melalui portal lamaran. Karyawan baru dari lamaran dibuat saat pelamar yang lolos mengaktifkan akun karyawan.
         </p>
         <div class="grid gap-4 sm:grid-cols-2">
             <x-field name="nama" label="Nama Lengkap" required />
