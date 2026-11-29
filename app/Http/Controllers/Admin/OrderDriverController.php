@@ -17,8 +17,44 @@ class OrderDriverController extends Controller
     {
         return view('admin.order-driver', [
             'driver' => Karyawan::aktif()->orderBy('nama')->get(),
-            'daftar' => OrderDriver::with('karyawan')->latest('berangkat')->latest('id')->paginate(25),
+            'daftar' => OrderDriver::with(['karyawan', 'bukti'])->latest('berangkat')->latest('id')->paginate(25),
         ]);
+    }
+
+    public function pemeriksaan(Request $request): View
+    {
+        $daftar = OrderDriver::with(['karyawan', 'bukti.catatanBukti.petugas'])
+            ->when($request->filled('order_id'), fn ($q) => $q->whereKey($request->integer('order_id')))
+            ->whereHas('bukti', function ($query) use ($request) {
+                if (! $request->filled('order_id') && ! $request->boolean('semua')) {
+                    $query->whereIn('status', ['menunggu', 'klarifikasi']);
+                }
+            })
+            ->latest('berangkat')->latest('id')->paginate(15);
+
+        return view('admin.pemeriksaan-order', compact('daftar'));
+    }
+
+    public function putuskan(Request $request, OrderDriver $order, \App\Services\PemeriksaanOrder $service): RedirectResponse
+    {
+        $data = $request->validate([
+            'revisi' => ['required', 'integer', 'min:0'],
+            'tahap' => ['required', 'in:berangkat,selesai'],
+            'aksi' => ['required', 'in:setujui,klarifikasi,tolak'],
+            'gabungan' => ['sometimes', 'boolean'],
+            'alasan' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $service->putuskan($order, $request->user(), $data);
+
+        return back()->with('success', 'Keputusan pemeriksaan tersimpan.');
+    }
+
+    public function lampiran(\App\Models\CatatanBuktiOrder $catatan)
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($catatan->lampiran && $disk->exists($catatan->lampiran), 404);
+
+        return $disk->response($catatan->lampiran, null, ['X-Content-Type-Options' => 'nosniff']);
     }
 
     public function store(Request $request): RedirectResponse

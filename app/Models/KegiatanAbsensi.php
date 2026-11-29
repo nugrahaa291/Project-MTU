@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Table('kegiatan_absensi')]
 #[Fillable([
     'karyawan_id', 'kunci', 'jenis', 'kategori_izin', 'tanggal', 'dicatat_pada', 'status',
-    'tujuan', 'lat_aktual', 'lng_aktual', 'akurasi_meter', 'nama_lokasi', 'jarak_kantor_meter', 'foto',
+    'order_driver_id', 'tahap_order', 'tujuan', 'lat_aktual', 'lng_aktual', 'akurasi_meter', 'nama_lokasi', 'jarak_kantor_meter', 'foto',
     'alasan', 'lampiran', 'pengganti_id', 'diputuskan_oleh', 'diputuskan_pada', 'alasan_penolakan',
 ])]
 class KegiatanAbsensi extends Model
@@ -44,6 +44,11 @@ class KegiatanAbsensi extends Model
     public function pengganti(): BelongsTo
     {
         return $this->belongsTo(Karyawan::class, 'pengganti_id');
+    }
+
+    public function catatanBukti(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CatatanBuktiOrder::class, 'kegiatan_id')->orderBy('id');
     }
 
     public function pemutus(): BelongsTo

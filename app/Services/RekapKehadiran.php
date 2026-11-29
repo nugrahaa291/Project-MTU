@@ -46,7 +46,19 @@ class RekapKehadiran
                     }
                 } else {
                     $jenis = $row->jenis->value;
-                    $hari[$id][$tgl]['log'][] = $row->waktuWib()->format('H:i').' '.$row->jenis->label().' '.($row->tujuan ?? $row->kategori_izin?->label()).' ('.$row->status->label().')';
+                    $hari[$id][$tgl]['log'][] = $row->waktuWib()->format('H:i').' '.$row->jenis->label().' '.($row->tahap_order ?? '').' '.($row->tujuan ?? $row->kategori_izin?->label()).' ('.$row->status->label().')';
+                    if ($row->tahap_order) {
+                        if ($row->status->value === 'disetujui') {
+                            if ($row->tahap_order === 'berangkat') {
+                                $hari[$id][$tgl]['kerja'] = true;
+                            } else {
+                                $hari[$id][$tgl]['order'] = ($hari[$id][$tgl]['order'] ?? 0) + 1;
+                            }
+                        } elseif ($row->status->value !== 'ditolak') {
+                            $hari[$id][$tgl]['bukti_menunggu'] = true;
+                        }
+                        continue;
+                    }
                     if ($row->pengganti_id && $row->status->value === 'disetujui') {
                         $hari[$row->pengganti_id][$tgl]['pengganti'] = true;
                     }
@@ -88,13 +100,15 @@ class RekapKehadiran
                     isset($izin['lainnya']) => 'izin',
                     $jadwal === 'libur' => 'libur_terjadwal',
                     isset($izin['libur']) => 'izin', // Libur yang dilaporkan melalui aplikasi versi lama.
-                    isset($data['menunggu']) => 'menunggu',
+                    isset($data['menunggu']) || isset($data['bukti_menunggu']) => 'menunggu',
                     $jadwal === 'kerja' && $tgl <= $hariIni && $tgl >= $k->tanggal_masuk->toDateString()
                         && (! $k->tanggal_keluar || $tgl <= $k->tanggal_keluar->toDateString()) => 'belum',
                     default => null,
                 };
-                if ($status !== null) {
-                    $hasil[$status]++;
+                if ($status !== null || ! empty($data['order'])) {
+                    if ($status !== null) {
+                        $hasil[$status]++;
+                    }
                     $hasil['periksa'] += (int) $periksa;
                     $log = $data['log'] ?? [];
                     if ($lama) {
@@ -103,7 +117,7 @@ class RekapKehadiran
                     if (isset($data['pengganti'])) {
                         $log[] = 'Penugasan pengganti';
                     }
-                    $hasil['rincian'][] = ['tanggal' => $tgl, 'status' => $status, 'periksa' => $periksa, 'log' => $log];
+                    $hasil['rincian'][] = ['tanggal' => $tgl, 'status' => $status ?? 'order selesai', 'periksa' => $periksa, 'log' => $log];
                 }
             }
             return ['karyawan' => $k, 'proyek' => $k->proyek ?? config('absensi.proyek_default'), ...$hasil];

@@ -47,6 +47,7 @@
                         <td><p class="font-medium">{{ $g->karyawan->nama }}</p><p class="text-xs text-gray-500">{{ $g->karyawan->nip }} &middot; {{ $g->karyawan->jabatan->nama }}</p></td>
                         <td>
                             <x-badge :warna="match($g->jenis->value) { 'standby' => 'blue', 'order' => 'brand', default => 'slate' }">{{ $g->jenis->label() }}</x-badge>
+                            @if ($g->tahap_order)<a class="block text-xs underline" href="{{ route('admin.order.pemeriksaan', ['order_id' => $g->order_driver_id]) }}">{{ ucfirst($g->tahap_order) }} · Periksa order</a>@endif
                             @if ($g->kategori_izin)<p class="mt-1 text-xs text-gray-500">{{ $g->kategori_izin->label() }}</p>@endif
                         </td>
                         <td class="max-w-sm text-sm">

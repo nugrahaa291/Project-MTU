@@ -362,12 +362,21 @@ class KegiatanAbsensiTest extends TestCase
         }
         $this->getJson('/api/aktivitas/ringkasan', $header)->assertJsonPath('jadwal', 'kerja');
         $this->kirim('standby', $header, ['kunci' => $this->kunci()])->assertCreated();
-        $this->kirim('order', $header, $this->dataOrder())->assertCreated();
-        $this->kirim('order', $header, $this->dataOrder())->assertCreated();
+        $keputusan = [];
+        foreach (range(1, 2) as $i) {
+            $awal = $this->dataOrder();
+            $this->kirim('order', $header, $awal)->assertCreated();
+            $this->kirim('order', $header, [...$awal, 'kunci' => $this->kunci(), 'tahap' => 'selesai'])->assertCreated();
+            $keputusan[] = route('admin.order.putuskan', $awal['order_id']);
+        }
         Absensi::create(['karyawan_id' => $driver->id, 'tanggal' => '2026-11-14', 'status' => 'hadir']);
         \App\Models\Pengaturan::simpan('wajib_skd', '0', 'absensi');
         $this->kirim('izin', $header, ['kunci' => $this->kunci(), 'kategori' => 'sakit'])->assertCreated();
         $this->app['auth']->forgetGuards();
+        $this->actingAs($this->admin());
+        foreach ($keputusan as $tujuan) {
+            $this->post($tujuan, ['revisi' => 2, 'tahap' => 'selesai', 'aksi' => 'setujui', 'gabungan' => 1])->assertSessionHasNoErrors();
+        }
         $url = route('admin.absensi.rekap', ['dari' => '2026-11-13', 'sampai' => '2026-11-15']);
         $baris = $this->actingAs($this->admin())->get($url)->assertOk()->assertSee('Perlu diperiksa')->viewData('baris')->first();
         $this->assertSame(1, $baris['hadir']);
@@ -378,6 +387,93 @@ class KegiatanAbsensiTest extends TestCase
         $csv = $this->get($url.'&export=csv')->assertOk()->streamedContent();
         $rows = array_map(fn ($line) => str_getcsv($line, ';', '"', ''), explode("\n", trim($csv)));
         $this->assertSame('2', $rows[5][14]);
+    }
+
+    public function test_order_lintas_hari_dan_persetujuan_gabungan(): void
+    {
+        $driver = $this->karyawan();
+        $header = $this->masukApi($driver);
+        $awal = $this->dataOrder();
+        $akhir = [...$awal, 'kunci' => $this->kunci(), 'tahap' => 'selesai'];
+        $this->kirim('order', $header, $akhir)->assertConflict();
+        $this->kirim('order', $header, $awal)->assertCreated();
+        $this->travelTo(CarbonImmutable::parse('2026-11-15 01:00', 'Asia/Jakarta'));
+        $this->kirim('order', $header, $akhir)->assertCreated();
+        $this->kirim('order', $header, $akhir)->assertOk()->assertJsonPath('duplikat', true);
+        $this->getJson('/api/aktivitas', $header)->assertJsonCount(0, 'data');
+        $this->getJson('/api/aktivitas/ringkasan', $header)->assertJsonCount(2, 'pemeriksaan_order.0.bukti');
+        $url = route('admin.order.putuskan', $awal['order_id']);
+        $data = ['revisi' => 2, 'tahap' => 'selesai', 'aksi' => 'setujui', 'gabungan' => 1];
+        $this->actingAs($this->hrd())->post($url, $data)->assertForbidden();
+        $this->actingAs($this->admin())->get(route('admin.order.pemeriksaan'))->assertOk()->assertSee('Setujui Berangkat & Selesai');
+        $this->post($url, [...$data, 'revisi' => 1])->assertSessionHasErrors('aksi');
+        $this->post($url, [...$data, 'gabungan' => 0])->assertSessionHasErrors('aksi');
+        $this->assertDatabaseCount('catatan_bukti_order', 0);
+        $this->post($url, $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('catatan_bukti_order', 2);
+        $this->assertSame(2, KegiatanAbsensi::where('status', 'disetujui')->count());
+        $this->get(route('admin.order.pemeriksaan'))->assertDontSee($awal['tujuan']);
+        $rekap = $this->get(route('admin.absensi.rekap', ['dari' => '2026-11-14', 'sampai' => '2026-11-15']))->viewData('baris')->first();
+        $this->assertSame(1, $rekap['hadir']);
+        $this->assertSame(1, $rekap['order']);
+        $this->actingAs($driver->user);
+        $this->getJson('/api/aktivitas')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.tahap_order', 'selesai')->assertJsonPath('ringkasan.order', 1);
+    }
+
+    public function test_penolakan_dan_klarifikasi_berangkat_mengunci_persetujuan_selesai(): void
+    {
+        $driver = $this->karyawan();
+        $header = $this->masukApi($driver);
+        $awal = $this->dataOrder();
+        $this->kirim('order', $header, $awal)->assertCreated();
+        $this->kirim('order', $header, [...$awal, 'kunci' => $this->kunci(), 'tahap' => 'selesai'])->assertCreated();
+        $order = $awal['order_id'];
+        $url = route('admin.order.putuskan', $order);
+        $admin = $this->admin();
+        $this->actingAs($admin);
+        $keputusan = ['revisi' => 2, 'tahap' => 'berangkat', 'aksi' => 'tolak'];
+        $this->post($url, $keputusan)->assertSessionHasErrors('alasan');
+        $this->post($url, [...$keputusan, 'alasan' => 'Tujuan foto berbeda'])->assertSessionHasNoErrors();
+        $selesai = ['tahap' => 'selesai', 'aksi' => 'setujui', 'gabungan' => 1];
+        $this->post($url, [...$selesai, 'revisi' => 3])->assertSessionHasErrors('aksi');
+        $this->get(route('admin.order.pemeriksaan'))->assertSee('Tinjau Bukti Berangkat')->assertDontSee('Setujui Berangkat & Selesai');
+        $this->post($url, [...$keputusan, 'aksi' => 'klarifikasi', 'revisi' => 3, 'alasan' => 'Jelaskan lokasi foto'])->assertSessionHasNoErrors();
+        $jawaban = ['revisi' => 4, 'jawaban' => 'Mengikuti instruksi pindah lokasi', 'lampiran' => $this->pdf()];
+        $balas = "/api/aktivitas/order/$order/berangkat/klarifikasi";
+        $this->actingAs($this->karyawan()->user)->postJson($balas, $jawaban)->assertNotFound();
+        $this->actingAs($driver->user)->postJson($balas, $jawaban)->assertOk();
+        $this->postJson($balas, [...$jawaban, 'revisi' => 5])->assertConflict();
+        $this->getJson('/api/aktivitas/ringkasan')->assertJsonPath('pemeriksaan_order.0.bukti.0.aksi_terakhir', 'jawaban');
+        $this->actingAs($admin)->post($url, [...$selesai, 'revisi' => 5])->assertSessionHasErrors('aksi');
+        $this->post($url, [...$keputusan, 'aksi' => 'setujui', 'revisi' => 5])->assertSessionHasErrors('alasan');
+        $this->post($url, [...$keputusan, 'aksi' => 'setujui', 'revisi' => 5, 'alasan' => 'PT membenarkan perubahan lokasi'])->assertSessionHasNoErrors();
+        $this->get(route('admin.order.pemeriksaan'))->assertSee('Setujui Selesai')->assertSee($jawaban['jawaban']);
+        $this->post($url, [...$selesai, 'revisi' => 6, 'gabungan' => 0])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('catatan_bukti_order', 5);
+        $this->assertCount(3, Storage::disk('local')->allFiles());
+    }
+
+    public function test_hadir_tetap_satu_saat_bukti_selesai_ditolak(): void
+    {
+        $driver = $this->karyawan();
+        $header = $this->masukApi($driver);
+        $awal = $this->dataOrder();
+        $this->kirim('order', $header, $awal)->assertCreated();
+        $this->kirim('order', $header, [...$awal, 'kunci' => $this->kunci(), 'tahap' => 'selesai'])->assertCreated();
+        $url = route('admin.order.putuskan', $awal['order_id']);
+        $rekap = route('admin.absensi.rekap', ['quick' => 'hari_ini']);
+        $this->actingAs($this->admin());
+        $baris = $this->get($rekap)->viewData('baris')->first();
+        $this->assertSame(0, $baris['hadir']);
+        $this->assertSame(0, $baris['order']);
+        $this->post($url, ['tahap' => 'berangkat', 'aksi' => 'setujui', 'revisi' => 2])->assertSessionHasNoErrors();
+        $this->post($url, ['tahap' => 'selesai', 'aksi' => 'tolak', 'alasan' => 'Foto di tujuan tidak jelas', 'revisi' => 3])->assertSessionHasNoErrors();
+        $baris = $this->get($rekap)->viewData('baris')->first();
+        $this->assertSame(1, $baris['hadir']);
+        $this->assertSame(0, $baris['order']);
+        $this->assertSame(0, $baris['alpa']);
+        $this->actingAs($driver->user)->getJson('/api/aktivitas')->assertJsonCount(1, 'data')->assertJsonPath('data.0.tahap_order', 'berangkat');
+        $this->getJson('/api/aktivitas/ringkasan')->assertJsonPath('pemeriksaan_order.0.bukti.1.alasan_penolakan', 'Foto di tujuan tidak jelas');
     }
 
     public function test_libur_dibaca_dari_jadwal(): void

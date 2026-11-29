@@ -11,6 +11,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['karyawan_id', 'dibuat_oleh', 'pemberi_instruksi', 'instruksi', 'tujuan', 'berangkat'])]
 class OrderDriver extends Model
 {
+    public function bukti(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(KegiatanAbsensi::class)->orderBy('id');
+    }
+
     public function karyawan(): BelongsTo
     {
         return $this->belongsTo(Karyawan::class);

@@ -177,14 +177,14 @@ test('login NIP + Password langsung ke halaman Absen dengan satu tombol utama', 
     d.w.close();
 });
 
-test('tombol Absen menampilkan tiga pilihan: Standby, Order, Izin', { skip: lewati }, async () => {
+test('tombol Absen menampilkan pilihan Standby, Berangkat, Selesai order dan Izin', { skip: lewati }, async () => {
     const d = buatDunia();
     await keBeranda(d);
     $(d, '#tombol-absen').click();
     await tunggu(() => $(d, '#sheet'), 'sheet pilihan');
 
     const pilihan = [...d.doc.querySelectorAll('#sheet .pilihan strong')].map((e) => e.textContent);
-    assert.deepEqual(pilihan, ['Standby', 'Order', 'Izin']);
+    assert.deepEqual(pilihan, ['Standby', 'Berangkat', 'Selesai order', 'Izin']);
     d.w.close();
 });
 
@@ -308,13 +308,33 @@ test('Order lengkap dikirim dari luar radius kantor: tujuan, lokasi aktual, self
     const f = d.server.order;
     assert.equal(f.get('tujuan'), 'Gudang PT Maju Jaya, Cikarang'); // spasi dirapikan
     assert.equal(f.get('order_id'), '1');
+    assert.equal(f.get('tahap'), 'berangkat');
     assert.equal(f.get('latitude'), '-6');
     assert.equal(f.get('longitude'), '106.5');
     assert.equal(f.get('akurasi'), '15');
     assert.equal(f.get('foto').type, 'image/jpeg');
     assert.match(f.get('kunci'), /^[A-Za-z0-9_-]{16,64}$/);
-    assert.deepEqual([...f.keys()].sort(), ['akurasi', 'foto', 'kunci', 'latitude', 'longitude', 'order_id', 'tujuan'], 'tidak ada jam/waktu dari HP');
+    assert.deepEqual([...f.keys()].sort(), ['akurasi', 'foto', 'kunci', 'latitude', 'longitude', 'order_id', 'tahap', 'tujuan'], 'tidak ada jam/waktu dari HP');
     assert.match($(d, '#kartu-hari-ini').textContent, /Order ke Gudang PT Maju Jaya, Cikarang/);
+    d.w.close();
+});
+
+test('Driver bisa menyelesaikan order kemarin ketika berangkat masih menunggu Admin', { skip: lewati }, async () => {
+    const order = { id: 7, tujuan: 'Gudang', instruksi: 'Antar', berangkat: '2026-11-13 23:00:00', bukti: [{ tahap_order: 'berangkat', status: 'menunggu' }] };
+    const d = buatDunia({ ringkasan: { pemeriksaan_order: [order] } });
+    await keBeranda(d);
+    assert.match(d.doc.body.textContent, /Berangkat · Menunggu pemeriksaan/);
+    await bukaJenis(d, 'pilih-selesai');
+    await tunggu(() => $(d, '#tujuan'));
+    $(d, '#tujuan').value = '7';
+    $(d, '#lanjut-tujuan').click();
+    await tunggu(() => $(d, '#ambil-foto'));
+    $(d, '#ambil-foto').click();
+    await tunggu(() => $(d, '#kirim-order') && !$(d, '#kirim-order').disabled);
+    $(d, '#kirim-order').click();
+    await tunggu(() => d.server.order && !$(d, '#sheet'));
+    assert.equal(d.server.order.get('order_id'), '7');
+    assert.equal(d.server.order.get('tahap'), 'selesai');
     d.w.close();
 });
 

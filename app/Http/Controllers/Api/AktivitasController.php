@@ -10,6 +10,11 @@ use App\Models\Absensi;
 use App\Models\KegiatanAbsensi;
 use App\Services\AbsensiService;
 use App\Services\KegiatanAbsensiService;
+use App\Models\OrderDriver;
+use App\Models\CatatanBuktiOrder;
+use App\Enums\StatusKegiatan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,7 +49,7 @@ class AktivitasController extends Controller
                 ->whereDate('tanggal', $sekarang->toDateString())->with('karyawan')->get()->pluck('karyawan.nama'))->unique()->values();
         $jadwal = $karyawan->jadwalDriver()->whereDate('tanggal', $sekarang->toDateString())->value('status_jadwal');
 
-        $orderDriver = \App\Models\OrderDriver::where('karyawan_id', $karyawan->id)
+        $orderDriver = OrderDriver::where('karyawan_id', $karyawan->id)
                 ->whereNull('dibatalkan_pada')->whereNull('kegiatan_id')->whereDate('berangkat', '>=', $sekarang->toDateString())
                 ->orderBy('berangkat')->get(['id', 'berangkat', 'tujuan', 'instruksi', 'pemberi_instruksi']);
         $adaOrderHariIni = $orderDriver->contains(fn ($tugas) => substr($tugas->berangkat, 0, 10) === $sekarang->toDateString());
@@ -52,6 +57,11 @@ class AktivitasController extends Controller
         return response()->json([
             'tanggal' => $sekarang->toDateString(),
             'waktu_server' => $sekarang->toIso8601String(),
+            'pemeriksaan_order' => OrderDriver::where('karyawan_id', $karyawan->id)->whereHas('bukti')
+                ->whereDoesntHave('bukti', fn ($q) => $q->where('tahap_order', 'selesai')->where('status', 'disetujui'))
+                ->with(['bukti' => fn ($q) => $q->select('id', 'order_driver_id', 'status', 'tahap_order', 'alasan_penolakan')
+                    ->addSelect(['aksi_terakhir' => CatatanBuktiOrder::select('aksi')->whereColumn('kegiatan_id', 'kegiatan_absensi.id')->latest('id')->limit(1)])])
+                ->latest('berangkat')->get(['id', 'revisi', 'berangkat', 'tujuan', 'instruksi']),
             'order_driver' => $orderDriver,
             'jadwal' => $jadwal ?? (($adaOrderHariIni || $menggantikan->isNotEmpty() || $hariIni->contains(fn ($k) => $k->jenis === \App\Enums\JenisKegiatan::Order)) ? 'kerja' : null),
             'menggantikan' => $menggantikan,
@@ -76,6 +86,7 @@ class AktivitasController extends Controller
     {
         $data = $request->validate([
             ...$this->aturanKunci(),
+            'tahap' => ['sometimes', 'required', 'in:berangkat,selesai'],
             'order_id' => ['required', 'integer', 'min:1'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
@@ -96,9 +107,41 @@ class AktivitasController extends Controller
             (float) $data['longitude'],
             isset($data['akurasi']) ? (float) $data['akurasi'] : null,
             $request->file('foto'),
+            $data['tahap'] ?? 'berangkat',
         );
 
-        return $this->balasan($catatan, $baru, 'Order tercatat.');
+        return $this->balasan($catatan, $baru, 'Bukti dikirim untuk pemeriksaan Admin.');
+    }
+
+    public function klarifikasi(Request $request, OrderDriver $order, string $tahap): JsonResponse
+    {
+        abort_unless($order->karyawan_id === $request->user()->karyawan->id, 404);
+        $data = $request->validate([
+            'revisi' => ['required', 'integer'], 'jawaban' => ['required', 'string', 'max:1000'],
+            'lampiran' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ]);
+        $path = null;
+        try {
+            DB::transaction(function () use ($order, $tahap, $request, $data, &$path) {
+                $order = $order->newQuery()->lockForUpdate()->findOrFail($order->id);
+                $bukti = $order->bukti()->where('tahap_order', $tahap)->firstOrFail();
+                abort_unless($bukti->status === StatusKegiatan::Klarifikasi && $order->revisi == $data['revisi'], 409, 'Status berubah. Muat kembali pemeriksaan.');
+                abort_if($bukti->catatanBukti()->reorder('id', 'desc')->value('aksi') === 'jawaban', 409, 'Jawaban sebelumnya sedang diperiksa.');
+                $path = $request->file('lampiran')?->store('order/klarifikasi', 'local');
+                if ($path === false) {
+                    throw new \RuntimeException('Lampiran gagal disimpan.');
+                }
+                $bukti->catatanBukti()->create(['user_id' => $request->user()->id, 'aksi' => 'jawaban', 'pesan' => $data['jawaban'], 'lampiran' => $path]);
+                $order->increment('revisi');
+            });
+        } catch (\Throwable $e) {
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $e;
+        }
+
+        return response()->json(['message' => 'Jawaban diterima untuk ditinjau Admin.']);
     }
 
     public function izin(Request $request): JsonResponse
@@ -141,6 +184,7 @@ class AktivitasController extends Controller
         $karyawan = $request->user()->karyawan;
 
         $baru = KegiatanAbsensi::with('pengganti')
+            ->where(fn ($q) => $q->whereNull('tahap_order')->orWhere('status', StatusKegiatan::Disetujui->value))
             ->where('karyawan_id', $karyawan->id)
             ->whereDate('tanggal', '>=', $rentang[0])->whereDate('tanggal', '<=', $rentang[1])
             ->orderByDesc('dicatat_pada')->orderByDesc('id')->get();
@@ -151,7 +195,7 @@ class AktivitasController extends Controller
 
         return response()->json([
             'bulan' => $bulan,
-            'ringkasan' => $baru->groupBy(fn ($k) => $k->jenis->value)->map->count(),
+            'ringkasan' => $baru->reject(fn ($bukti) => $bukti->tahap_order === 'berangkat')->groupBy(fn ($k) => $k->jenis->value)->map->count(),
             'data' => KegiatanResource::collection($baru),
             'absensi_lama' => AbsensiResource::collection($lama),
         ]);

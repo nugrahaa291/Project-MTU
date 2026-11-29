@@ -178,10 +178,11 @@ export function bangunFormStandby() {
     return null; // Standby hanya butuh kunci (JSON); tidak ada lokasi, selfie, atau keterangan
 }
 
-export function bangunFormOrder({ kunci, orderId, tujuan, foto, latitude, longitude, akurasi }) {
+export function bangunFormOrder({ tahap, kunci, orderId, tujuan, foto, latitude, longitude, akurasi }) {
     const form = new FormData();
     form.append('kunci', kunci);
     form.append('order_id', String(orderId));
+    if (tahap) form.append('tahap', tahap);
     form.append('tujuan', tujuan);
     form.append('foto', foto, 'selfie.jpg');
     form.append('latitude', String(latitude));
@@ -207,7 +208,7 @@ export function ringkasKegiatan(k) {
     if (k.jenis === 'order') {
         const lokasi = k.nama_lokasi
             || (k.lokasi_aktual ? formatKoordinat(k.lokasi_aktual.latitude, k.lokasi_aktual.longitude) : '');
-        return { judul: `Order ke ${k.tujuan}`, rinci: lokasi ? `Lokasi HP: ${lokasi}` : '', warna };
+        return { judul: k.tahap_order ? `${k.tahap_order === 'selesai' ? 'Selesai' : 'Berangkat'} · ${k.tujuan}` : `Order ke ${k.tujuan}`, rinci: lokasi ? `Lokasi HP: ${lokasi}` : '', warna };
     }
 
     const kategori = k.kategori_label || 'Izin';

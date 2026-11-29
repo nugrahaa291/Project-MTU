@@ -115,6 +115,9 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
             Route::post('izin/{kegiatan}/setujui', [Hrd\IzinController::class, 'setujui'])->name('izin.setujui');
             Route::post('izin/{kegiatan}/tolak', [Hrd\IzinController::class, 'tolak'])->name('izin.tolak');
 
+            Route::get('pemeriksaan-order', [Admin\OrderDriverController::class, 'pemeriksaan'])->name('order.pemeriksaan');
+            Route::post('pemeriksaan-order/{order}', [Admin\OrderDriverController::class, 'putuskan'])->name('order.putuskan');
+            Route::get('pemeriksaan-order/lampiran/{catatan}', [Admin\OrderDriverController::class, 'lampiran'])->name('order.lampiran');
             Route::get('order-driver', [Admin\OrderDriverController::class, 'index'])->name('order.index');
             Route::post('order-driver', [Admin\OrderDriverController::class, 'store'])->name('order.store');
             Route::post('order-driver/{order}/batal', [Admin\OrderDriverController::class, 'batalkan'])->name('order.batal');

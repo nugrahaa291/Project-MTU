@@ -20,7 +20,9 @@
 @forelse ($daftar as $order)
 <tr><td>{{ $order->berangkat }}</td><td>{{ $order->karyawan->nama }}</td><td>{{ $order->tujuan }}</td>
 <td>{{ $order->pemberi_instruksi }} · {{ $order->instruksi }}</td><td>
-@if ($order->kegiatan_id) Keberangkatan tercatat
+@if ($order->bukti->isNotEmpty())
+    <a class="underline" href="{{ route('admin.order.pemeriksaan', ['order_id' => $order->id]) }}">{{ $order->bukti->contains(fn ($b) => $b->tahap_order === 'selesai' && $b->status->value === 'disetujui') ? 'Order selesai' : 'Lihat pemeriksaan' }}</a>
+@elseif ($order->kegiatan_id) Keberangkatan tercatat (arsip)
 @elseif ($order->dibatalkan_pada) Dibatalkan
 @else Dijadwalkan
 <form method="post" action="{{ route('admin.order.batal', $order) }}" data-konfirmasi="Batalkan order ini?">@csrf<button class="btn btn-outline">Batalkan</button></form>

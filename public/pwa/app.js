@@ -256,6 +256,7 @@ function tabBeranda() {
             h('div', { class: 'muted' }, 'Waktu server · ' + (r?.zona_waktu ?? 'Asia/Jakarta'))),
         r?.order_driver?.length ? h('div', { class: 'kartu' }, h('h2', {}, 'Jadwal order saya'),
             r.order_driver.map(t => h('p', {}, t.berangkat.slice(0, 16) + ' · ' + t.tujuan + ' · ' + t.pemberi_instruksi + ' · ' + t.instruksi))) : null,
+        (r?.pemeriksaan_order ?? []).map(kartuPemeriksaan),
         r ? h('div', { class: 'kartu' },
             h('strong', {}, ({ kerja: 'Hari ini dijadwalkan kerja', libur: 'Libur terjadwal' })[r.jadwal] ?? 'Jadwal belum tersedia'),
             r.jadwal === 'libur' ? h('p', {}, 'Libur sudah tercatat di jadwal.') : null,
@@ -273,6 +274,40 @@ function tabBeranda() {
             : null,
 
     );
+}
+
+function kartuPemeriksaan(order) {
+    const label = { menunggu: 'Menunggu pemeriksaan', disetujui: 'Disetujui', ditolak: 'Ditolak', klarifikasi: 'Perlu klarifikasi' };
+    return h('section', { class: 'kartu' },
+        h('h2', {}, 'Pemeriksaan order · ' + order.tujuan),
+        h('p', { class: 'muted' }, order.berangkat.slice(0, 16)),
+        ['berangkat', 'selesai'].map(tahap => {
+            const b = order.bukti.find(item => item.tahap_order === tahap);
+            const nama = tahap === 'berangkat' ? 'Berangkat' : 'Selesai';
+            return h('div', { class: 'item-riwayat' }, h('div', {},
+                h('strong', {}, nama + ' · ' + (b ? label[b.status] : 'Belum dikirim')),
+                b?.alasan_penolakan ? h('p', {}, b.alasan_penolakan) : null,
+                b?.status === 'klarifikasi' && (b.aksi_terakhir === 'jawaban'
+                    ? h('p', {}, 'Jawaban sudah dikirim ke Admin.')
+                    : h('button', { class: 'tombol garis', type: 'button', onclick: () => jawabKlarifikasi(order, b) }, 'Jawab klarifikasi'))));
+        }));
+}
+
+function jawabKlarifikasi(order, bukti) {
+    bukaSheet('Klarifikasi bukti ' + bukti.tahap_order);
+    const galat = kotakGalat();
+    const pesan = h('textarea', { id: 'jawaban-order', maxlength: 1000 });
+    const file = h('input', { id: 'lampiran-order', type: 'file', accept: 'image/jpeg,image/png,application/pdf' });
+    const tombol = h('button', { class: 'tombol', type: 'button' }, 'Kirim jawaban');
+    tombol.onclick = () => kirim({ tombol, galat, jalankan: () => {
+        const form = new FormData();
+        form.append('jawaban', pesan.value.trim());
+        form.append('revisi', String(order.revisi));
+        if (file.files[0]) form.append('lampiran', file.files[0]);
+        return api.klarifikasi(order.id, bukti.tahap_order, form);
+    } });
+    isiSheet(h('p', {}, bukti.alasan_penolakan), h('label', { for: pesan.id }, 'Penjelasan Anda'), pesan,
+        h('label', { for: file.id }, 'Lampiran tambahan (opsional, JPG/PNG/PDF, maks. 5 MB)'), file, galat, tombol);
 }
 
 function tabRiwayat() {
@@ -424,7 +459,8 @@ function bukaPilihan() {
     isiSheet(
         h('div', { class: 'pilihan-daftar' },
             S.ringkasan?.hari_ini?.some(k => k.jenis === 'standby') ? null : pilihan('pilih-standby', 'standby', 'Standby', 'Catat bahwa Anda siap bertugas.', alurStandby),
-            pilihan('pilih-order', 'order', 'Order', 'Catat tujuan dan pengantaran Anda.', alurOrder),
+            pilihan('pilih-order', 'order', 'Berangkat', 'Kirim bukti sebelum berangkat.', () => alurOrder('berangkat')),
+            pilihan('pilih-selesai', 'order', 'Selesai order', 'Kirim bukti setelah tiba di tujuan.', () => alurOrder('selesai')),
             pilihan('pilih-izin', 'izin', 'Izin', 'Sakit atau keperluan mendadak.', alurIzin)),
     );
 }
@@ -458,14 +494,16 @@ function ambilPosisi({ umurMaks = 0, batas = 20000 } = {}) {
     });
 }
 
-async function alurOrder() {
+async function alurOrder(tahap) {
     try {
         await muatRingkasan();
     } catch {
         return toast('Jadwal belum bisa dimuat. Periksa koneksi lalu coba lagi.', 'err');
     }
     if (S.layar !== 'utama') return;
-    const s = bukaSheet('Order');
+    const selesai = tahap === 'selesai';
+    const judul = selesai ? 'Selesai order' : 'Berangkat';
+    const s = bukaSheet(judul);
     const o = { kunci: buatKunci(), tujuan: '', posisi: null, janjiPosisi: null, posisiSelfie: null, galatPosisiSelfie: null, stream: null, blob: null, url: null, percobaan: 0 };
 
     const matikanKamera = () => { o.stream?.getTracks().forEach((t) => t.stop()); o.stream = null; };
@@ -478,11 +516,13 @@ async function alurOrder() {
     /* Tahap 1: tujuan pengantaran */
     function tahapTujuan() {
         o.percobaan++;
-        s.judul.textContent = 'Tujuan pengantaran';
+        s.judul.textContent = judul;
         const galat = kotakGalat();
-        const tugas = (S.ringkasan?.order_driver ?? []).filter(t => t.berangkat.slice(0, 10) === S.ringkasan.tanggal);
+        const tugas = selesai
+            ? (S.ringkasan.pemeriksaan_order ?? []).filter(t => t.bukti.some(b => b.tahap_order === 'berangkat') && !t.bukti.some(b => b.tahap_order === 'selesai'))
+            : (S.ringkasan?.order_driver ?? []).filter(t => t.berangkat.slice(0, 10) === S.ringkasan.tanggal);
         const input = h('select', { id: 'tujuan' }, h('option', { value: '' }, 'Pilih order dari Admin'),
-            tugas.map(t => h('option', { value: t.id }, t.berangkat.slice(11, 16) + ' · ' + t.tujuan + ' · ' + t.instruksi)));
+            tugas.map(t => h('option', { value: t.id }, t.berangkat.slice(selesai ? 0 : 11, 16) + ' · ' + t.tujuan + ' · ' + t.instruksi)));
         input.value = o.orderId ?? '';
         const lanjut = h('button', { class: 'tombol', id: 'lanjut-tujuan', type: 'button', disabled: !tugas.length }, 'Lanjut ke lokasi');
         lanjut.onclick = () => {
@@ -495,13 +535,13 @@ async function alurOrder() {
             o.tujuan = terpilih.tujuan;
             tahapLokasi();
         };
-        isiSheet(langkah(0), h('label', { for: 'tujuan' }, tugas.length ? 'Order hari ini' : 'Belum ada order untuk hari ini'), input, h('p', { class: 'petunjuk' }, 'Catat sebelum berangkat, saat kendaraan masih berhenti. Lokasi HP diperiksa sebelum kamera dibuka.'), galat,
+        isiSheet(langkah(0), h('label', { for: 'tujuan' }, tugas.length ? 'Pilih order' : (selesai ? 'Belum ada order yang bisa diselesaikan' : 'Belum ada order untuk hari ini')), input, h('p', { class: 'petunjuk' }, selesai ? 'Setelah kendaraan berhenti di tujuan, ambil selfie dan kirim lokasi.' : 'Catat sebelum berangkat, saat kendaraan masih berhenti. Lokasi HP diperiksa sebelum kamera dibuka.'), galat,
             h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: bukaPilihan }, 'Kembali'), lanjut));
     }
 
     /* Tahap 2: lokasi terkini HP. Selama belum terbaca, kamera TERKUNCI. */
     function tahapLokasi() {
-        s.judul.textContent = 'Order: lokasi HP';
+        s.judul.textContent = judul + ' · Lokasi HP';
         const nomor = ++o.percobaan;
         o.posisi = null;
 
@@ -528,7 +568,7 @@ async function alurOrder() {
 
     /* Tahap 3: kamera selfie (kamera yang sudah ada) */
     async function tahapKamera() {
-        s.judul.textContent = 'Order: selfie';
+        s.judul.textContent = judul + ' · Selfie';
         o.blob = null;
         if (o.url) { URL.revokeObjectURL(o.url); o.url = null; }
         const area = h('div', { class: 'pratinjau' });
@@ -597,13 +637,13 @@ async function alurOrder() {
 
     /* Tahap 4: pratinjau + kirim */
     function tahapHasil() {
-        s.judul.textContent = 'Order: periksa & kirim';
+        s.judul.textContent = judul + ' · Periksa dan kirim';
         o.posisiSelfie = null;
         o.galatPosisiSelfie = null;
 
         const galat = kotakGalat();
         const info = h('div', { class: 'info-order', id: 'info-order', role: 'status' });
-        const kirimBtn = h('button', { class: 'tombol', id: 'kirim-order', type: 'button', disabled: true }, 'Kirim Order');
+        const kirimBtn = h('button', { class: 'tombol', id: 'kirim-order', type: 'button', disabled: true }, 'Kirim bukti ' + tahap);
         const ulangi = h('button', { class: 'tombol garis', id: 'ulangi-foto', type: 'button', onclick: tahapKamera }, 'Ulangi Foto');
         const cobaLokasi = h('button', { class: 'tombol garis hidden', id: 'coba-lagi-selfie', type: 'button' }, 'Coba Lagi Lokasi');
 
@@ -643,7 +683,7 @@ async function alurOrder() {
             tombol: kirimBtn,
             galat,
             jalankan: () => api.order(bangunFormOrder({
-                kunci: o.kunci, orderId: o.orderId, tujuan: o.tujuan, foto: o.blob,
+                tahap, kunci: o.kunci, orderId: o.orderId, tujuan: o.tujuan, foto: o.blob,
                 latitude: o.posisiSelfie.latitude, longitude: o.posisiSelfie.longitude, akurasi: o.posisiSelfie.akurasi,
             })),
         });

@@ -15,6 +15,7 @@ class KegiatanResource extends JsonResource
         return [
             'id' => $this->id,
             'jenis' => $this->jenis->value,
+            'tahap_order' => $this->tahap_order,
             'jenis_label' => $this->jenis->label(),
             'kategori_izin' => $this->kategori_izin?->value,
             'kategori_label' => $this->kategori_izin?->label(),

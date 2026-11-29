@@ -96,7 +96,9 @@ Batasan jujur versi web:
 
 ## 4. Absensi driver
 
-Driver melihat jadwal di halaman Absen. Standby berarti siap bertugas dan tercatat satu kali per hari. Admin mencatat pemberi instruksi PT, isi instruksi atau referensi surat jalan, tujuan, driver, dan waktu keberangkatan melalui Jadwal Order Driver. Driver melihat tugas di HP, memilih order hari ini, lalu merekam lokasi aktual dan selfie sebelum berangkat ketika kendaraan berhenti. Admin dapat membatalkan order yang belum dijalankan dan membuat jadwal penggantinya. Order boleh dicatat di luar kantor. Admin dapat memeriksa bukti melalui menu kegiatan.
+Driver melihat jadwal di halaman Absen. Standby berarti siap bertugas dan tercatat satu kali per hari. Admin mencatat pemberi instruksi PT, isi instruksi atau referensi surat jalan, tujuan, driver, dan waktu keberangkatan melalui Jadwal Order Driver. Driver melihat tugas di HP, memilih order hari ini, lalu merekam lokasi aktual dan selfie sebelum berangkat ketika kendaraan berhenti. Admin dapat membatalkan order yang belum dijalankan dan membuat jadwal penggantinya. Order boleh dicatat di luar kantor. Saat tiba, driver memilih **Selesai order** dan mengirim selfie serta lokasi baru. Driver dapat mengirim bukti selesai meskipun Admin baru memeriksa keberangkatan nanti.
+
+Di **Pemeriksaan Order**, Admin melihat kedua foto, waktu server, lokasi, dan catatan driver. Jika kedua bukti sesuai, klik **Setujui Berangkat & Selesai**. Jika keberangkatan sudah disetujui, cukup klik **Setujui Selesai**. Untuk bukti yang meragukan, Admin dapat meminta klarifikasi atau menolak dengan alasan. Driver dapat menjawab permintaan klarifikasi dari beranda. Persetujuan selesai terkunci selama bukti berangkat masih ditolak atau perlu klarifikasi. Riwayat pemeriksaan menyimpan semua keputusan. Catatan order dari sebelum pembaruan tetap memakai perhitungan lama.
 
 Admin mengelola jadwal kerja dan libur. Driver melaporkan sakit atau mengajukan izin lain-lain. Admin memutuskan izin lain-lain. Syarat surat dokter dan pengganti tersedia di Pengaturan. Jika pengganti opsional, Admin dapat menugaskannya kemudian melalui riwayat keputusan. Perubahan petugas tercatat di log. Keputusan Admin yang memuat pengganti tampil pada jadwal Admin dan beranda pengganti pada tanggal tugasnya.
 
@@ -104,7 +106,7 @@ Klik nama driver di Rekap Absensi untuk melihat dasar hasil hariannya. Hari kerj
 
 ### Demo pameran
 
-Gunakan akun dan data contoh di instalasi demo. Admin mencatat dua instruksi order untuk driver contoh hari ini dengan jam keberangkatan berbeda. Dari HP, driver mencatat Standby dan dua Order. Buka rekap hari ini dari panel dan klik nama driver. Hasil yang diharapkan adalah satu hari hadir, dua order, dan tiga aktivitas. Pada perangkat pameran gunakan HTTPS agar kamera dan lokasi bisa diakses. Atur nama perusahaan di Pengaturan, serta `ABSENSI_PROYEK_DEFAULT` dan `ABSENSI_TIMEZONE` di lingkungan instalasi.
+Gunakan akun dan data contoh di instalasi demo. Admin menjadwalkan satu order. Dari HP, driver mengirim bukti berangkat lalu bukti selesai. Buka antrean Admin dan setujui kedua bukti. Rekap menunjukkan satu hari hadir dan satu order selesai. Standby tambahan di tanggal yang sama tetap menghasilkan satu hari hadir. Pada perangkat pameran gunakan HTTPS agar kamera dan lokasi bisa diakses. Atur nama perusahaan di Pengaturan, serta `ABSENSI_PROYEK_DEFAULT` dan `ABSENSI_TIMEZONE` di lingkungan instalasi.
 
 Batasan jujur: server tidak bisa membuktikan GPS asli. Flag `lokasi_palsu` dikirim oleh aplikasi
 (bisa dilewati perangkat yang di-root). Selfie + jarak tersimpan agar Admin bisa mengaudit.

@@ -71,12 +71,12 @@ class KegiatanAbsensiService
      *
      * @return array{0: KegiatanAbsensi, 1: bool}
      */
-    public function order(Karyawan $karyawan, string $kunci, int $orderId, float $lat, float $lng, ?float $akurasi, UploadedFile $foto): array
+    public function order(Karyawan $karyawan, string $kunci, int $orderId, float $lat, float $lng, ?float $akurasi, UploadedFile $foto, string $tahap = 'berangkat'): array
     {
         $this->pastikanAktif($karyawan);
         $tugas = OrderDriver::where('karyawan_id', $karyawan->id)->findOrFail($orderId);
-        if ($tugas->kegiatan_id || $tugas->dibatalkan_pada || substr($tugas->berangkat, 0, 10) !== $this->waktu->sekarang()->toDateString()) {
-            return $this->kirimanSebelumnya($tugas, $karyawan, $kunci);
+        if ($ada = $this->periksaTahap($tugas, $tahap, $kunci)) {
+            return [$ada, false];
         }
         if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
             throw new AbsensiException('Koordinat lokasi tidak valid.', 422, 'lokasi_tidak_valid');
@@ -97,26 +97,30 @@ class KegiatanAbsensiService
 
         $path = 'kegiatan/order/'.$karyawan->id.'/'.$sekarang->format('Y-m-d').'/'
             .$sekarang->format('His').'-'.Str::lower(Str::random(8)).'.jpg';
-        Storage::disk('local')->put($path, $isiFoto);
+        if (! Storage::disk('local')->put($path, $isiFoto)) {
+            throw new AbsensiException('Foto gagal disimpan. Silakan kirim ulang.', 503, 'foto_gagal_disimpan');
+        }
 
         $kantor = config('absensi.kantor', []);
 
         try {
-            $hasil = DB::transaction(function () use ($karyawan, $kunci, $orderId, $lat, $lng, $akurasi, $nama, $kantor, $path) {
+            $hasil = DB::transaction(function () use ($karyawan, $kunci, $orderId, $lat, $lng, $akurasi, $nama, $kantor, $path, $tahap) {
                 $pegawai = Karyawan::lockForUpdate()->findOrFail($karyawan->id);
                 $this->pastikanAktif($pegawai);
                 $tugas = OrderDriver::where('karyawan_id', $karyawan->id)->lockForUpdate()->findOrFail($orderId);
-                if ($tugas->kegiatan_id || $tugas->dibatalkan_pada || substr($tugas->berangkat, 0, 10) !== $this->waktu->sekarang()->toDateString()) {
-                    return $this->kirimanSebelumnya($tugas, $karyawan, $kunci);
+                if ($ada = $this->periksaTahap($tugas, $tahap, $kunci)) {
+                    return [$ada, false];
                 }
                 $tanggal = $this->waktu->sekarang()->toDateString();
-                if ($pegawai->jadwalLibur()->whereDate('tanggal', $tanggal)->exists() ||
-                    $pegawai->kegiatan()->where('jenis', 'izin')->whereDate('tanggal', $tanggal)->whereIn('status', ['tercatat', 'disetujui'])->exists()) {
+                if ($tahap === 'berangkat' && ($pegawai->jadwalLibur()->whereDate('tanggal', $tanggal)->exists() ||
+                    $pegawai->kegiatan()->where('jenis', 'izin')->whereDate('tanggal', $tanggal)->whereIn('status', ['tercatat', 'disetujui'])->exists())) {
                     throw new AbsensiException('Driver tercatat libur atau izin. Hubungi Admin untuk menyesuaikan order.', 409, 'driver_tidak_tersedia');
                 }
                 [$catatan, $baru] = $this->simpan($karyawan, $kunci, [
                     'jenis' => JenisKegiatan::Order,
-                    'status' => StatusKegiatan::Tercatat,
+                    'status' => StatusKegiatan::Menunggu,
+                    'order_driver_id' => $orderId,
+                    'tahap_order' => $tahap,
                     'tujuan' => $tugas->tujuan,
                     'lat_aktual' => $lat,
                     'lng_aktual' => $lng,
@@ -130,7 +134,11 @@ class KegiatanAbsensiService
                 if (! $baru) {
                     throw new AbsensiException('Kunci sudah digunakan untuk kegiatan lain.', 409, 'kunci_bentrok');
                 }
-                $tugas->forceFill(['kegiatan_id' => $catatan->id])->save();
+                if ($tahap === 'berangkat') {
+                    $tugas->kegiatan_id = $catatan->id;
+                }
+                $tugas->revisi++;
+                $tugas->save();
 
                 return [$catatan, true];
             });
@@ -145,14 +153,23 @@ class KegiatanAbsensiService
         }
     }
 
-    private function kirimanSebelumnya(OrderDriver $tugas, Karyawan $karyawan, string $kunci): array
+    private function periksaTahap(OrderDriver $tugas, string $tahap, string $kunci): ?KegiatanAbsensi
     {
-        $ada = $this->sudahAda($karyawan, $kunci, JenisKegiatan::Order);
-        if ($ada && $ada->id === $tugas->kegiatan_id) {
-            return [$ada, false];
+        $ada = $tugas->bukti()->where('tahap_order', $tahap)->first();
+        if (! $ada && $tahap === 'berangkat' && $tugas->kegiatan_id) {
+            $ada = KegiatanAbsensi::whereNull('tahap_order')->find($tugas->kegiatan_id);
+        }
+        if ($ada && $ada->kunci === $kunci) {
+            return $ada;
+        }
+        $tersedia = $tahap === 'selesai'
+            ? $tugas->bukti()->where('tahap_order', 'berangkat')->exists()
+            : ! $tugas->kegiatan_id && substr($tugas->berangkat, 0, 10) === $this->waktu->sekarang()->toDateString();
+        if ($ada || $tugas->dibatalkan_pada || ! $tersedia) {
+            throw new AbsensiException('Tahap order ini sudah dikirim atau belum tersedia.', 409, 'order_tidak_tersedia');
         }
 
-        throw new AbsensiException('Periksa jadwal terbaru. Order hanya bisa dicatat sekali pada tanggal tugas.', 409, 'order_tidak_tersedia');
+        return null;
     }
 
     /**
