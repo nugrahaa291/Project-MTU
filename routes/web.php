@@ -120,6 +120,7 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
             Route::get('pemeriksaan-order/lampiran/{catatan}', [Admin\OrderDriverController::class, 'lampiran'])->name('order.lampiran');
             Route::get('order-driver', [Admin\OrderDriverController::class, 'index'])->name('order.index');
             Route::post('order-driver', [Admin\OrderDriverController::class, 'store'])->name('order.store');
+            Route::get('order-driver/{order}/surat', [Admin\OrderDriverController::class, 'surat'])->name('order.surat');
             Route::post('order-driver/{order}/batal', [Admin\OrderDriverController::class, 'batalkan'])->name('order.batal');
 
             // Absensi & Rekap

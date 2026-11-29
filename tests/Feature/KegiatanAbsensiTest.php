@@ -173,9 +173,12 @@ class KegiatanAbsensiTest extends TestCase
         $this->actingAs($this->hrd())->post(route('admin.order.store'), $data)->assertForbidden();
         $this->actingAs($admin)->get(route('admin.order.index'))->assertOk();
         $this->post(route('admin.order.store'), [...$data, 'instruksi' => ''])->assertSessionHasErrors('instruksi');
-        $this->post(route('admin.order.store'), $data)->assertSessionHas('success');
+        $this->post(route('admin.order.store'), [...$data, 'nomor_surat' => 'SJ-17', 'surat_jalan' => $this->pdf()])->assertSessionHas('success');
         $this->post(route('admin.order.store'), $data)->assertSessionHasErrors('berangkat');
         $tugas = \App\Models\OrderDriver::sole();
+        $this->assertSame('SJ-17', $tugas->nomor_surat);
+        Storage::disk('local')->assertExists($tugas->surat_jalan);
+        $this->get(route('admin.order.surat', $tugas))->assertDownload('surat-jalan-'.$tugas->id.'.pdf');
         $this->post(route('admin.order.store'), [...$data, 'berangkat' => '2026-11-15T09:00'])->assertSessionHas('success');
         $besok = \App\Models\OrderDriver::latest('id')->first();
         $lain = $this->masukApi();
