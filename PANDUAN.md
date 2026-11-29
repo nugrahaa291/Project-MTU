@@ -1,6 +1,6 @@
 # Portal PT - Rekrutmen & Absensi (Fase 1-4)
 
-Dibangun di atas template Laravel 13 milikmu. Tampilan (font Hind, koral `#f8694a`, gelap `#30323a`, latar `#f5f6f8`)
+Dibangun di atas template Laravel 13 milikmu. Tampilan (font Hind, koral `#f8694a`, gelap `#303139`, latar `#f5f6f8`)
 mengikuti proyek MTU. Logika yang dipakai hanya yang masuk akal; yang bermasalah diperbaiki (lihat bagian akhir).
 
 ## 1. Pasang (urutan penting)
@@ -39,8 +39,8 @@ Cek semuanya: `php artisan test` (50 pengujian PHP) dan `node --test tests/pwa/*
 | Fase | Halaman / endpoint | Isi |
 |---|---|---|
 | 1 | `/lowongan`, `/lowongan/{id}`, `/lowongan/{id}/lamar`, `/cek-status` | Portal publik: daftar lowongan, form lamaran + upload CV/foto/KTP/ijazah, kode lamaran, cek status |
-| 2 | `/login`, `/hrd/...` | Dashboard HRD: CRUD lowongan & jabatan, tinjau lamaran, ubah status, lihat berkas, kalender libur, absensi & rekap |
-| 3 | HRD memilih **Terima Pelamar**, lalu pelamar memilih **Aktifkan Akun Karyawan** | Setelah aktivasi, pelamar mendapat akses absensi dan lamaran lain yang masih berjalan ditutup. Mantan karyawan yang bergabung kembali memakai NIP lama. |
+| 2 | `/login`, `/hrd/...` | Admin/HRD memeriksa berkas, mengirim undangan interview, mencatat hasil interview, lalu dapat langsung memproses penerimaan bagi pelamar yang lolos. Lamaran yang tidak lolos masuk riwayat pelamar. |
+| 3 | HRD menetapkan jadwal kerja dan memilih **Terima Pelamar**, lalu pelamar menyetujui jadwal dan memilih **Buat Akun Karyawan** | Setelah aktivasi, data tersinkron ke menu Karyawan dan lamaran lain yang masih berjalan ditutup. Mantan karyawan yang bergabung kembali memakai NIP lama. |
 | 4 | `/api/...` | API mobile absensi GPS + selfie (Sanctum) |
 
 Karyawan aktif dapat melihat riwayat lamaran. Setelah masa kerja berakhir, ia dapat melamar kembali dengan akun pelamar yang sama. Admin mengelola status kerja di **Data Karyawan** dan akses login di **Manajemen Pengguna**. Untuk data lama dengan kedua status nonaktif, periksa alasan penonaktifan sebelum mengaktifkan kembali login.

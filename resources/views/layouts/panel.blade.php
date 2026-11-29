@@ -15,8 +15,7 @@
     $menuAdmin = [
         ['admin.dashboard', 'Dashboard', 'admin.dashboard'],
         ['admin.lowongan.index', 'Lowongan', 'admin.lowongan.*'],
-        ['admin.lamaran.index', 'Lamaran Masuk', 'admin.lamaran.*'],
-        ['admin.interview.index', 'Hasil Interview', 'admin.interview.*'],
+        ['admin.seleksi.index', 'Seleksi', 'admin.seleksi.*'],
         ['admin.karyawan.index', 'Karyawan', 'admin.karyawan.*'],
         ['admin.absensi.index', 'Absensi', 'admin.absensi.index'],
         ['admin.absensi.rekap', 'Rekap Absensi', 'admin.absensi.rekap'],
@@ -30,8 +29,7 @@
         ['hrd.kegiatan.index', 'Aktivitas Absensi', 'hrd.kegiatan.*'],
         ['hrd.izin.index', 'Pengajuan Izin', 'hrd.izin.*'],
         ['hrd.lowongan.index', 'Lowongan', 'hrd.lowongan.*'],
-        ['hrd.lamaran.index', 'Lamaran Masuk', 'hrd.lamaran.*'],
-        ['hrd.interview.index', 'Hasil Interview', 'hrd.interview.*'],
+        ['hrd.seleksi.index', 'Seleksi', 'hrd.seleksi.*'],
         ['hrd.karyawan.index', 'Karyawan', 'hrd.karyawan.*'],
     ];
     $menuKaryawan = [['karyawan.beranda', 'Absensi Saya', 'karyawan.*']];
@@ -40,10 +38,10 @@
 
 <div class="min-h-screen lg:flex">
     {{-- SIDEBAR --}}
-    <aside id="sidebar" class="hidden w-full shrink-0 bg-ink text-gray-300 lg:block lg:min-h-screen lg:w-64">
+    <aside id="sidebar" class="hidden w-full shrink-0 bg-ink text-gray-300 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:h-screen lg:w-64 lg:flex-col">
         <div class="px-6 py-5 text-2xl font-bold text-white">{{ config('app.name') }}<span class="text-brand">.</span></div>
         <p class="px-6 pb-2 text-[11px] font-semibold tracking-widest text-gray-400 uppercase">Menu</p>
-        <nav class="space-y-1 px-3 pb-6">
+        <nav class="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-6">
             @foreach ($menu as [$rute, $label, $pola])
                 <a href="{{ route($rute) }}"
                    class="block rounded-md px-3 py-2 text-sm font-medium {{ request()->routeIs($pola) ? 'bg-brand text-white' : 'hover:bg-ink-soft hover:text-white' }}">
@@ -56,7 +54,7 @@
     </aside>
 
     {{-- KONTEN --}}
-    <div class="min-w-0 flex-1">
+    <div class="min-w-0 flex-1 lg:ml-64">
         <header class="flex items-center justify-between border-b border-line bg-white px-4 py-3 lg:px-8">
             <button type="button" data-toggle-sidebar class="btn btn-outline btn-sm lg:hidden">&#9776; Menu</button>
             <h1 class="hidden text-lg font-bold lg:block">@yield('judul', 'Dashboard')</h1>

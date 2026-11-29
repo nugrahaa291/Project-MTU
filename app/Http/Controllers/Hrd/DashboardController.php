@@ -17,7 +17,11 @@ class DashboardController extends Controller
         $statistik = [
             'lowongan_dibuka' => Lowongan::terbuka()->count(),
             'lamaran_baru' => Lamaran::where('status', StatusLamaran::Diajukan->value)->count(),
-            'lamaran_seleksi' => Lamaran::where('status', StatusLamaran::Seleksi->value)->count(),
+            'lamaran_seleksi' => Lamaran::whereIn('status', [
+                StatusLamaran::Seleksi,
+                StatusLamaran::LolosInterview,
+                StatusLamaran::LolosPemberkasan,
+            ])->count(),
             'karyawan_aktif' => Karyawan::aktif()->count(),
             'absen_hari_ini' => KegiatanAbsensi::whereDate('tanggal', now(config('absensi.timezone'))->toDateString())->distinct('karyawan_id')->count('karyawan_id'),
             'izin_menunggu' => KegiatanAbsensi::izinMenunggu()->count(),

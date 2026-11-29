@@ -56,7 +56,11 @@ class PortalPublikTest extends TestCase
             ->assertSee('Beranda')
             ->assertSee('Tentang Kami')
             ->assertSee('Lowongan Kerja')
-            ->assertSee('Cek Status');
+            ->assertSee('Cek Status')
+            ->assertSee('href="'.route('pelamar.login').'"', false)
+            ->assertSee('Login')
+            ->assertDontSee('Login Panel')
+            ->assertDontSee('Masuk Pelamar');
     }
 
     public function test_halaman_lowongan_hanya_menampilkan_yang_terbuka(): void
@@ -283,6 +287,7 @@ class PortalPublikTest extends TestCase
         $lamaran = Lamaran::firstOrFail();
         $response->assertRedirect(route('lamaran.berhasil', $lamaran));
 
+        $this->assertSame(auth('pelamar')->id(), $lamaran->pelamar_id);
         $this->assertMatchesRegularExpression('/^LMR-[A-Z0-9]{8}$/', $lamaran->kode);
         $this->assertSame('diajukan', $lamaran->status->value);
         $this->assertSame('081234567890', $lamaran->no_hp); // dinormalisasi
@@ -290,6 +295,8 @@ class PortalPublikTest extends TestCase
         Storage::disk('local')->assertExists($lamaran->ktp);
 
         $this->get(route('lamaran.berhasil', $lamaran))->assertOk()->assertSee($lamaran->kode);
+        $this->get(route('pelamar.riwayat'))->assertOk()->assertSee($lamaran->kode);
+        $this->actingAs($this->hrd())->get(route('hrd.lamaran.index'))->assertOk()->assertSee($lamaran->kode);
     }
 
     public function test_nik_yang_sama_tidak_bisa_melamar_dua_kali_di_lowongan_yang_sama(): void

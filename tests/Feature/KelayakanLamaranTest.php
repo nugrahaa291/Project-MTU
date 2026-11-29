@@ -25,6 +25,7 @@ class KelayakanLamaranTest extends TestCase
         $penuh = $this->lowongan(['kuota' => 1]);
         $cadangan = $this->lamaran($penuh, [...$data, ...$diterima, 'catatan' => 'Keputusan HRD semula']);
         $seleksi = $this->lamaran($this->lowongan(), [...$data, 'status' => 'seleksi']);
+        $lolosInterview = $this->lamaran($this->lowongan(), [...$data, 'status' => 'lolos_interview']);
         $diajukan = $this->lamaran($this->lowongan(), $data);
         $riwayat = $this->lamaran($this->lowongan(), [...$data, 'status' => 'ditolak']);
         $lain = $this->lamaran($penuh);
@@ -41,9 +42,9 @@ class KelayakanLamaranTest extends TestCase
         $this->get(route('lowongan.show', $baru))->assertDontSee('Lamar Sekarang');
         $this->get($url)->assertRedirect(route('pelamar.riwayat'));
         $this->postJson($url, [])->assertForbidden();
-        $this->assertSame(6, Lamaran::count());
+        $this->assertSame(7, Lamaran::count());
         $this->assertSame(1, $penuh->sisaKuota());
-        foreach ([$cadangan, $seleksi, $diajukan] as $ditutup) {
+        foreach ([$cadangan, $seleksi, $lolosInterview, $diajukan] as $ditutup) {
             $this->assertSame(StatusLamaran::Ditutup, $ditutup->fresh()->status);
             $this->assertSame($ditutup->status->value, $ditutup->fresh()->status_sebelum_ditutup);
         }

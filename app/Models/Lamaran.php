@@ -15,8 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'tanggal_lahir', 'alamat', 'pendidikan',
     'cv', 'pas_foto', 'ktp', 'sim', 'kk', 'skck', 'domisili', 'paklaring',
     'ijazah', 'akte_lahir', 'buku_nikah', 'surat_lamaran',
-    'jadwal_interview', 'lokasi_interview', 'kontak_interview', 'konfirmasi_pada', 'kehadiran',
-    'mulai_kerja', 'lokasi_kerja', 'kontak_kerja', 'lokasi_seragam', 'aktivasi_pada',
+    'jadwal_interview', 'undangan_interview_pada', 'lokasi_interview', 'kontak_interview', 'kehadiran',
+    'mulai_kerja', 'lokasi_kerja', 'kontak_kerja', 'aktivasi_pada',
     'status', 'catatan', 'diputuskan_pada', 'diputuskan_oleh',
     'verifikasi_berkas', 'alasan_seleksi', 'diperiksa_oleh', 'lolos_berkas_pada',
     'tanggal_interview', 'pewawancara', 'hasil_interview', 'rekomendasi_interview', 'dinilai_oleh', 'dinilai_pada',
@@ -52,6 +52,7 @@ class Lamaran extends Model
         return [
             'mulai_kerja' => 'datetime',
             'jadwal_interview' => 'datetime',
+            'undangan_interview_pada' => 'datetime',
             'tanggal_lahir' => 'date',
             'status' => StatusLamaran::class,
             'diputuskan_pada' => 'datetime',
@@ -65,6 +66,11 @@ class Lamaran extends Model
     public function lowongan(): BelongsTo
     {
         return $this->belongsTo(Lowongan::class);
+    }
+
+    public function pelamar(): BelongsTo
+    {
+        return $this->belongsTo(Pelamar::class);
     }
 
     public function pemeriksa(): BelongsTo
@@ -92,6 +98,18 @@ class Lamaran extends Model
         }
 
         return $this->status->label();
+    }
+
+    public function warnaPublik(): string
+    {
+        if ($this->status === StatusLamaran::Seleksi && $this->lolos_berkas_pada) {
+            return 'green';
+        }
+        if ($this->status === StatusLamaran::Diajukan || $this->status === StatusLamaran::Seleksi) {
+            return 'amber';
+        }
+
+        return $this->status->warna();
     }
 
     public function karyawan(): HasOne

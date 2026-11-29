@@ -7,7 +7,7 @@
 
 /*
  * Identitas visual diambil dari proyek MTU sebelumnya:
- * font Hind, aksen koral #f8694a, gelap #30323a, latar #f5f6f8.
+ * font Hind, aksen koral #f8694a, gelap #303139, latar #f5f6f8.
  */
 @theme {
     --font-sans: 'Hind', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
@@ -16,7 +16,7 @@
     --color-brand: #f8694a;
     --color-brand-dark: #e85b3e;
     --color-brand-soft: #fff3ef;
-    --color-ink: #30323a;
+    --color-ink: #303139;
     --color-ink-soft: #3d414b;
     --color-canvas: #f5f6f8;
     --color-line: #eeeeee;

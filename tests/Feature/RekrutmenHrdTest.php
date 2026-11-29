@@ -7,8 +7,11 @@ use App\Enums\StatusLamaran;
 use App\Models\Karyawan;
 use App\Models\Pelamar;
 use App\Models\User;
+use App\Notifications\NotifikasiRekrutmen;
+use App\Services\KaryawanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\SiapkanData;
 use Tests\TestCase;
@@ -32,7 +35,7 @@ class RekrutmenHrdTest extends TestCase
 
     private function penerimaan(): array
     {
-        return ['mulai_kerja' => now()->addWeek()->format('Y-m-d H:i'), 'lokasi_kerja' => 'Kantor', 'kontak_kerja' => 'Admin', 'lokasi_seragam' => 'Administrasi'];
+        return ['mulai_kerja' => now()->addWeek()->format('Y-m-d H:i'), 'lokasi_kerja' => 'Kantor', 'kontak_kerja' => 'Admin'];
     }
 
     private function hadir($lamaran, string $role): void
@@ -42,13 +45,9 @@ class RekrutmenHrdTest extends TestCase
         $this->post(route($role.'.interview.kehadiran', $lamaran), ['kehadiran' => 'hadir'])->assertSessionHas('success');
     }
 
-    private function penilaian(string $rekomendasi = 'lanjut'): array
+    private function penilaian(): array
     {
-        return [
-            'tanggal_interview' => today()->toDateString(), 'pewawancara' => 'Ibu Dewi',
-            'hasil_interview' => 'Dapat menjelaskan langkah penanganan gangguan.',
-            'rekomendasi_interview' => $rekomendasi,
-        ];
+        return ['lolos_interview' => '1'];
     }
 
     public function test_tamu_dan_karyawan_tidak_bisa_membuka_area_hrd(): void
@@ -56,13 +55,56 @@ class RekrutmenHrdTest extends TestCase
         $lamaran = $this->lamaran($this->lowongan());
 
         $this->get('/hrd')->assertRedirect('/login');
+        $this->get(route('hrd.seleksi.index'))->assertRedirect('/login');
         $this->post(route('hrd.lamaran.terima', $lamaran))->assertRedirect('/login');
-        $this->post(route('hrd.lamaran.tolak', $lamaran))->assertRedirect('/login');
+        $this->post(route('hrd.interview.tolak', $lamaran))->assertRedirect('/login');
 
         $karyawan = $this->karyawan();
         $this->actingAs($karyawan->user)->get('/hrd')->assertForbidden();
-        $this->actingAs($karyawan->user)->post(route('hrd.lamaran.tolak', $lamaran))->assertForbidden();
+        $this->actingAs($karyawan->user)->get(route('hrd.seleksi.index'))->assertForbidden();
+        $this->actingAs($karyawan->user)->post(route('hrd.interview.tolak', $lamaran))->assertForbidden();
         $this->assertSame(StatusLamaran::Diajukan, $lamaran->fresh()->status);
+    }
+
+    public function test_halaman_seleksi_memisahkan_lamaran_menurut_tahapnya(): void
+    {
+        $hrd = $this->hrd();
+        $lowongan = $this->lowongan();
+        $lamaranMasuk = $this->lamaran($lowongan);
+        $interview = $this->lamaran($lowongan, ['status' => 'seleksi', 'lolos_berkas_pada' => now()]);
+        $lolosInterview = $this->lamaran($lowongan, [
+            'status' => 'lolos_interview',
+            'lolos_berkas_pada' => now(),
+            'dinilai_pada' => now(),
+        ]);
+        $riwayat = $this->lamaran($lowongan, ['status' => 'gagal_pemberkasan']);
+
+        foreach ([
+            'lamaran' => [[$lamaranMasuk], [$interview, $lolosInterview, $riwayat]],
+            'interview' => [[$interview, $lolosInterview], [$lamaranMasuk, $riwayat]],
+            'riwayat' => [$riwayat, [$lamaranMasuk, $interview, $lolosInterview]],
+        ] as $tab => [$terlihat, $tidakTerlihat]) {
+            $response = $this->actingAs($hrd)->get(route('hrd.seleksi.index', ['tab' => $tab]));
+            $response->assertOk();
+            foreach (is_array($terlihat) ? $terlihat : [$terlihat] as $lamaranTerlihat) {
+                $response->assertSee($lamaranTerlihat->kode);
+            }
+
+            foreach ($tidakTerlihat as $lamaranLain) {
+                $response->assertDontSee($lamaranLain->kode);
+            }
+        }
+
+        $this->get(route('hrd.seleksi.index', ['tab' => 'lamaran', 'status' => 'seleksi']))
+            ->assertSee($lamaranMasuk->kode)
+            ->assertSee('Tinjau')
+            ->assertDontSee($interview->kode);
+        $this->get(route('hrd.lamaran.show', $lamaranMasuk))
+            ->assertSee('Pemeriksaan kualifikasi dan berkas')
+            ->assertSee('data-berkas-check', false)
+            ->assertSee('data-autosave-pemeriksaan', false)
+            ->assertSee('Catatan seleksi berkas')
+            ->assertSee(route('hrd.lamaran.dokumen', [$lamaranMasuk, 'cv']));
     }
 
     public function test_alur_lengkap_diajukan_seleksi_diterima_membuat_akun_karyawan(): void
@@ -74,34 +116,43 @@ class RekrutmenHrdTest extends TestCase
 
         // Langsung terima dari "diajukan" ditolak: harus lewat seleksi dulu
         $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $lamaran), [
-            'email' => 'dewi@example.com', ...$this->penerimaan(), 'catatan' => 'Memenuhi kualifikasi.',
+            ...$this->penerimaan(),
         ])->assertSessionHas('error');
         $this->assertSame(0, Karyawan::count());
 
+        $this->post('/hrd/lamaran/'.$lamaran->id.'/tolak')->assertNotFound();
+        $this->get(route('hrd.lamaran.show', $lamaran))
+            ->assertSee('data-autosave-pemeriksaan', false)
+            ->assertDontSee('Simpan pemeriksaan');
         $this->actingAs($hrd)->post(route('hrd.lamaran.proses', $lamaran), $this->berkasValid())->assertSessionHas('success');
         $this->assertSame(StatusLamaran::Seleksi, $lamaran->fresh()->status);
 
         $this->get(route('hrd.interview.index'))->assertOk()->assertSee($lamaran->kode);
-        $this->get(route('hrd.lamaran.show', $lamaran))->assertOk()->assertSee('Simpan undangan')->assertDontSee('Terima Pelamar');
+        $this->get(route('hrd.lamaran.show', $lamaran))->assertOk()->assertSee('Kirim Undangan')->assertDontSee('Terima Pelamar');
         $this->hadir($lamaran, 'hrd');
         $this->post(route('hrd.interview.store', $lamaran), $this->penilaian())->assertSessionHas('success');
+        $this->assertSame(StatusLamaran::LolosInterview, $lamaran->fresh()->status);
         $this->get(route('hrd.interview.index', ['tahap' => 'dinilai']))->assertOk()->assertSee($lamaran->kode);
-        $this->get(route('hrd.interview.index'))->assertDontSee($lamaran->kode);
+        $this->get(route('hrd.seleksi.index', ['tab' => 'interview']))
+            ->assertOk()
+            ->assertSee($lamaran->kode)
+            ->assertDontSee('Keputusan Pemberkasan');
+        $this->assertSame(0, Karyawan::count());
         $this->get(route('hrd.lamaran.show', $lamaran))->assertOk()->assertSee('Terima Pelamar');
-        $this->assertSame(0, Karyawan::count());
-
-        $this->post(route('hrd.lamaran.terima', $lamaran), [
-            'email' => $lamaran->email, ...$this->penerimaan(), 'catatan' => '  ',
-        ])->assertSessionHasErrors('catatan');
-        $this->assertSame(0, Karyawan::count());
 
         $response = $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $lamaran), [
-            'email' => 'dewi@example.com', ...$this->penerimaan(), 'catatan' => 'Cocok',
+            ...$this->penerimaan(),
         ]);
 
         $response->assertSessionHas('success');
         $this->assertSame(0, Karyawan::count());
-        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))->assertSee('Aktifkan Akun Karyawan');
+        $this->get(route('hrd.lamaran.show', $lamaran))
+            ->assertDontSee('Terima Pelamar')
+            ->assertDontSee('Tolak Lamaran');
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))
+            ->assertSee('Buat Akun Karyawan')
+            ->assertSee('name="bersedia"', false)
+            ->assertSee('data-persetujuan-aktivasi-submit disabled', false);
         $aktivasi = ['bersedia' => 1, 'password' => 'TestKerja123', 'password_confirmation' => 'TestKerja123'];
         $this->post(route('pelamar.aktivasi', $lamaran), $aktivasi)->assertSessionHas('success');
         $this->post(route('pelamar.aktivasi', $lamaran), $aktivasi)->assertSessionHas('success');
@@ -139,14 +190,30 @@ class RekrutmenHrdTest extends TestCase
             $this->hadir($lamaran, 'hrd');
             $this->post(route('hrd.interview.store', $lamaran), $this->penilaian())->assertSessionHas('success');
         }
-        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $a), ['email' => 'a@example.com', ...$this->penerimaan(), 'catatan' => 'Lolos penilaian.']);
-        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $b), ['email' => 'b@example.com', ...$this->penerimaan(), 'catatan' => 'Lolos penilaian.'])
+        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $a), $this->penerimaan());
+        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $b), $this->penerimaan())
             ->assertSessionHas('error');
 
         $this->assertSame(0, Karyawan::count());
-        $this->assertSame(StatusLamaran::Seleksi, $b->fresh()->status);
+        $this->assertSame(StatusLamaran::LolosInterview, $b->fresh()->status);
         $this->assertSame(0, User::where('email', 'b@example.com')->count());
         $this->assertTrue($lowongan->fresh()->isPenuh());
+    }
+
+    public function test_lamaran_lolos_pemberkasan_lama_tetap_dapat_diterima(): void
+    {
+        $hrd = $this->hrd();
+        $lamaran = $this->lamaran($this->lowongan(), [
+            'status' => 'lolos_pemberkasan',
+            'dinilai_pada' => now(),
+            'diputuskan_pada' => now(),
+            'rekomendasi_interview' => 'lanjut',
+        ]);
+
+        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $lamaran), $this->penerimaan())
+            ->assertSessionHas('success');
+
+        $this->assertSame(StatusLamaran::Diterima, $lamaran->fresh()->status);
     }
 
     public function test_jadwal_masuk_wajib_diisi_sebelum_menerima(): void
@@ -154,9 +221,8 @@ class RekrutmenHrdTest extends TestCase
         $hrd = $this->hrd();
         $lamaran = $this->lamaran($this->lowongan(), ['status' => 'seleksi']);
 
-        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $lamaran), [
-            'email' => $hrd->email, 'catatan' => 'Memenuhi kualifikasi.',
-        ])->assertSessionHasErrors('mulai_kerja');
+        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $lamaran), [])
+            ->assertSessionHasErrors('mulai_kerja');
 
         $this->assertSame(0, Karyawan::count());
         $this->assertSame(StatusLamaran::Seleksi, $lamaran->fresh()->status);
@@ -170,8 +236,8 @@ class RekrutmenHrdTest extends TestCase
         $diterima = $this->lamaran($lowongan, ['status' => 'diterima']);
 
         $this->actingAs($hrd)->post(route('hrd.lamaran.proses', $ditolak), $this->berkasValid())->assertSessionHas('error');
-        $this->actingAs($hrd)->post(route('hrd.lamaran.tolak', $diterima), ['catatan' => 'Sudah final'])->assertSessionHas('error');
-        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $ditolak), ['email' => 'x@example.com', ...$this->penerimaan(), 'catatan' => 'Lolos penilaian.'])
+        $this->actingAs($hrd)->post(route('hrd.interview.tolak', $diterima))->assertSessionHas('error');
+        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $ditolak), $this->penerimaan())
             ->assertSessionHas('error');
 
         $this->assertSame(StatusLamaran::Ditolak, $ditolak->fresh()->status);
@@ -183,64 +249,92 @@ class RekrutmenHrdTest extends TestCase
         $lamaran = $this->lamaran($this->lowongan(), ['status' => 'seleksi']);
         $this->actingAs($this->admin());
         $berkas = $this->berkasValid();
-        $terima = ['email' => $lamaran->email, ...$this->penerimaan(), 'catatan' => 'Sesuai persyaratan.'];
-        $this->post(route('admin.interview.store', $lamaran), $this->penilaian())->assertSessionHas('error');
+        $terima = $this->penerimaan();
+        $this->post(route('admin.interview.store', $lamaran))->assertSessionHasErrors('lolos_interview');
         $this->post(route('admin.lamaran.terima', $lamaran), $terima)->assertSessionHas('error');
         $this->post(route('admin.lamaran.proses', $lamaran), [...$berkas, 'alasan_seleksi' => '   '])->assertSessionHasErrors('alasan_seleksi');
-        $parsial = ['verifikasi' => ['ktp' => 'perbaikan'], 'alasan_seleksi' => 'Periksa ulang scan KTP.'];
-        $this->post(route('admin.lamaran.berkas', $lamaran), $parsial)->assertSessionHas('success');
+        $parsial = ['verifikasi' => [], 'alasan_seleksi' => 'Periksa ulang scan KTP.'];
+        $this->postJson(route('admin.lamaran.berkas', $lamaran), [
+            'dokumen' => 'ktp',
+            'sesuai' => false,
+            'alasan_seleksi' => $parsial['alasan_seleksi'],
+        ])->assertOk();
         $this->post(route('admin.lamaran.proses', $lamaran), $parsial)->assertSessionHas('error');
         $this->assertNull($lamaran->fresh()->lolos_berkas_pada);
-        $this->assertSame('perbaikan', $lamaran->fresh()->verifikasi_berkas['ktp']);
+        $this->assertSame('belum', $lamaran->fresh()->verifikasi_berkas['ktp']);
         Storage::disk('local')->delete('x/k.png');
         $this->post(route('admin.lamaran.proses', $lamaran), $berkas)->assertSessionHas('error');
         Storage::disk('local')->put('x/k.png', 'berkas');
         $this->post(route('admin.lamaran.proses', $lamaran), $berkas)->assertSessionHas('success');
+        $this->assertSame('green', $lamaran->fresh()->warnaPublik());
+        $this->get(route('admin.lamaran.show', $lamaran))
+            ->assertSee('Pemeriksaan Berkas Lamaran Sudah Selesai')
+            ->assertDontSee('Lanjut Interview');
         $this->post(route('admin.lamaran.terima', $lamaran), $terima)->assertSessionHas('error');
-        $this->post(route('admin.interview.store', $lamaran), ['hasil_interview' => ' '])->assertSessionHasErrors(['hasil_interview', 'tanggal_interview', 'pewawancara', 'rekomendasi_interview']);
+        $this->post(route('admin.lamaran.proses', $lamaran), $berkas)->assertSessionHas('error');
+        $this->postJson(route('admin.lamaran.berkas', $lamaran), ['dokumen' => 'cv', 'sesuai' => false])->assertStatus(409);
+        $this->assertSame(StatusLamaran::Seleksi, $lamaran->fresh()->status);
+        $this->post(route('admin.interview.store', $lamaran))->assertSessionHasErrors('lolos_interview');
         $this->hadir($lamaran, 'admin');
-        $this->post(route('admin.interview.store', $lamaran), $this->penilaian('tidak_lanjut'))->assertSessionHas('success');
+        $this->post(route('admin.interview.store', $lamaran))->assertSessionHasErrors('lolos_interview');
+        $this->post(route('admin.interview.store', $lamaran), $this->penilaian())->assertSessionHas('success');
+        $this->assertSame(StatusLamaran::LolosInterview, $lamaran->fresh()->status);
         $this->post(route('admin.interview.store', $lamaran), $this->penilaian())->assertSessionHas('error');
-        $this->post(route('admin.lamaran.terima', $lamaran), [...$terima, 'catatan' => '  '])->assertSessionHasErrors('catatan');
-        $this->post(route('admin.lamaran.terima', $lamaran), $terima)->assertSessionHas('error');
-        $this->post(route('admin.lamaran.tolak', $lamaran), ['alasan_penolakan' => '  '])->assertSessionHasErrors('alasan_penolakan');
-        $this->post(route('admin.lamaran.tolak', $lamaran), ['alasan_penolakan' => 'Belum menguasai prosedur.'])->assertSessionHas('success');
+        $this->post(route('admin.lamaran.terima', $lamaran), $terima)->assertSessionHas('success');
+        $this->assertSame(StatusLamaran::Diterima, $lamaran->fresh()->status);
+        $this->post(route('admin.interview.tolak', $lamaran))->assertSessionHas('error');
         $this->assertSame(0, Karyawan::count());
-        $this->get(route('admin.interview.index', ['tahap' => 'dinilai']))->assertOk()->assertSee($lamaran->kode);
+        $this->get(route('admin.seleksi.index', ['tab' => 'riwayat']))->assertOk()->assertSee($lamaran->kode);
         $this->post(route('status.cek'), ['kode' => $lamaran->kode, 'no_hp' => $lamaran->no_hp])
-            ->assertOk()->assertSee('Ditolak')->assertDontSee('Belum menguasai prosedur.')->assertDontSee($berkas['alasan_seleksi'])->assertDontSee($this->penilaian()['hasil_interview']);
+            ->assertOk()->assertSee('Lolos Seleksi')->assertDontSee($berkas['alasan_seleksi']);
     }
 
-    public function test_undangan_konfirmasi_dan_tidak_hadir_terpisah(): void
+    public function test_pelamar_tidak_mengonfirmasi_kehadiran_dan_status_absen_masuk_riwayat(): void
     {
         $hrd = $this->hrd();
         $pelamar = Pelamar::create(['nama' => 'Rani', 'email' => 'rani@example.test']);
         $lain = Pelamar::create(['nama' => 'Ali', 'email' => 'ali@example.test']);
         $lamaran = $this->lamaran($this->lowongan(), ['pelamar_id' => $pelamar->id, 'status' => 'seleksi', 'lolos_berkas_pada' => now()]);
         $jadwal = ['jadwal_interview' => now()->addDay()->format('Y-m-d H:i'), 'lokasi_interview' => 'Kantor Karawang', 'kontak_interview' => '0812345678 (Admin)'];
+        Notification::fake([NotifikasiRekrutmen::class]);
         $this->actingAs($hrd)->post(route('hrd.interview.jadwal', $lamaran), $jadwal)->assertSessionHas('success');
         $this->post(route('hrd.interview.kehadiran', $lamaran), ['kehadiran' => 'hadir'])->assertSessionHas('error');
-        $this->actingAs($lain, 'pelamar')->post(route('pelamar.konfirmasi', $lamaran))->assertNotFound();
-        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))->assertSee('Konfirmasi Kehadiran')->assertSee($jadwal['lokasi_interview']);
-        $this->post(route('pelamar.konfirmasi', $lamaran))->assertSessionHas('success');
+        $this->actingAs($lain, 'pelamar')->post('/pelamar/lamaran/'.$lamaran->id.'/konfirmasi')->assertNotFound();
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))
+            ->assertSee($jadwal['lokasi_interview'])->assertDontSee('Konfirmasi Kehadiran');
+        $this->assertNull($lamaran->fresh()->konfirmasi_pada);
         $this->assertNull($lamaran->fresh()->kehadiran);
         $this->travel(2)->days();
         $this->actingAs($hrd)->post(route('hrd.interview.kehadiran', $lamaran), ['kehadiran' => 'absen'])->assertSessionHas('success');
         $this->post(route('hrd.interview.store', $lamaran), $this->penilaian())->assertSessionHas('error');
-        $this->post(route('hrd.lamaran.tolak', $lamaran), ['alasan_penolakan' => 'Tidak hadir'])->assertSessionHas('success');
+        $this->post(route('hrd.interview.tolak', $lamaran))->assertSessionHas('error');
+        $this->assertSame(StatusLamaran::TidakLolosInterview, $lamaran->fresh()->status);
+        $this->get(route('hrd.lamaran.index'))->assertDontSee($lamaran->kode);
+        $this->get(route('hrd.seleksi.index', ['tab' => 'riwayat']))
+            ->assertSee($lamaran->kode)
+            ->assertSee('Tidak Lolos Interview');
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))->assertSee('Tidak Lolos Interview');
+        Notification::assertSentToTimes($pelamar, NotifikasiRekrutmen::class, 2);
+        Notification::assertSentTo($pelamar, NotifikasiRekrutmen::class, fn ($notification, $channels) => $notification->judul === 'Tidak Lolos Interview'
+            && $notification->data['warna'] === 'red');
     }
 
-    public function test_aktivasi_hanya_oleh_pemilik_password_email_dan_deadline_mengikuti_jadwal(): void
+    public function test_pelamar_yang_diterima_menyetujui_jadwal_dan_membuat_akun_karyawan(): void
     {
         $pelamar = Pelamar::create(['nama' => 'Budi', 'email' => 'budi@example.test', 'password' => 'Awal12345']);
         $lain = Pelamar::create(['nama' => 'Ade', 'email' => 'ade@example.test']);
-        $lamaran = $this->lamaran($this->lowongan(), ['pelamar_id' => $pelamar->id, 'status' => 'diterima',
-            'mulai_kerja' => now()->addWeek(), 'lokasi_seragam' => 'Ruang administrasi']);
+        $lamaran = $this->lamaran($this->lowongan(), [
+            'pelamar_id' => $pelamar->id,
+            'status' => 'diterima',
+            'mulai_kerja' => now()->addWeek(),
+        ]);
         $jadwal = now()->addWeeks(2);
         $this->actingAs($this->hrd())->post(route('hrd.lamaran.mulai', $lamaran),
             [...$this->penerimaan(), 'mulai_kerja' => $jadwal->format('Y-m-d H:i')])->assertSessionHas('success');
         $this->actingAs($lain, 'pelamar')->post(route('pelamar.aktivasi', $lamaran), ['bersedia' => 1])->assertNotFound();
-        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))->assertSee($jadwal->copy()->subDay()->translatedFormat('d F Y').' pukul 15.00 WIB');
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))
+            ->assertSee($jadwal->translatedFormat('l, d F Y, H.i').' WIB')
+            ->assertDontSee('seragam');
         $this->post(route('pelamar.aktivasi', $lamaran))->assertSessionHasErrors('bersedia');
         $this->post(route('pelamar.aktivasi', $lamaran), ['bersedia' => 1])->assertSessionHas('success');
         $this->assertTrue(Hash::check('Awal12345', $pelamar->fresh()->user->password));
@@ -257,7 +351,7 @@ class RekrutmenHrdTest extends TestCase
         $this->post(route('pelamar.login.store'), ['identifier' => $pegawai->nip, 'password' => self::PASSWORD_KARYAWAN])->assertRedirect(route('pelamar.riwayat'));
         $this->post(route('pelamar.aktivasi', $lamaran), ['bersedia' => 1])->assertSessionHas('error');
         $this->assertNull($lamaran->fresh()->aktivasi_pada);
-        app(\App\Services\KaryawanService::class)->setAktif($pegawai, false);
+        app(KaryawanService::class)->setAktif($pegawai, false);
         $this->app['auth']->forgetGuards();
         $this->post(route('pelamar.aktivasi', $lamaran), ['bersedia' => 1])->assertSessionHas('success');
         $this->assertSame($pegawai->nip, Karyawan::sole()->nip);
@@ -286,17 +380,256 @@ class RekrutmenHrdTest extends TestCase
         $this->assertNotNull($lamaran->fresh()->lolos_berkas_pada);
     }
 
-    public function test_tolak_menyimpan_catatan(): void
+    public function test_pelamar_yang_hadir_tetapi_tidak_lolos_interview_masuk_riwayat(): void
     {
-        $lamaran = $this->lamaran($this->lowongan());
+        $pelamar = Pelamar::create(['nama' => 'Dina', 'email' => 'dina@example.test']);
+        $lamaran = $this->lamaran($this->lowongan(), [
+            'pelamar_id' => $pelamar->id,
+            'status' => 'seleksi',
+            'lolos_berkas_pada' => now(),
+            'jadwal_interview' => now()->subHour(),
+            'kehadiran' => 'hadir',
+        ]);
+        Notification::fake([NotifikasiRekrutmen::class]);
 
-        $this->actingAs($this->hrd())->post(route('hrd.lamaran.tolak', $lamaran), ['catatan' => 'Kualifikasi kurang'])
-            ->assertSessionHas('success');
+        $this->actingAs($this->hrd())->post(route('hrd.interview.tolak', $lamaran))->assertSessionHas('success');
 
         $lamaran->refresh();
-        $this->assertSame(StatusLamaran::Ditolak, $lamaran->status);
-        $this->assertSame('Kualifikasi kurang', $lamaran->catatan);
-        $this->assertNotNull($lamaran->diputuskan_pada);
+        $this->assertSame(StatusLamaran::TidakLolosInterview, $lamaran->status);
+        $this->assertSame('Tidak memenuhi kualifikasi interview.', $lamaran->catatan);
+        $this->assertNotNull($lamaran->dinilai_pada);
+        $this->get(route('hrd.lamaran.index'))->assertDontSee($lamaran->kode);
+        $this->get(route('hrd.seleksi.index', ['tab' => 'riwayat']))
+            ->assertSee($lamaran->kode)
+            ->assertSee('Tidak Lolos Interview');
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))->assertSee('Tidak Lolos Interview');
+        $this->actingAs($this->hrd())->post(route('hrd.interview.tolak', $lamaran))->assertSessionHas('error');
+        Notification::assertSentToTimes($pelamar, NotifikasiRekrutmen::class, 1);
+        Notification::assertSentTo($pelamar, NotifikasiRekrutmen::class, fn ($notification, $channels) => $notification->judul === 'Tidak Lolos Interview'
+            && $notification->data['warna'] === 'red');
+    }
+
+    public function test_checkbox_berkas_disimpan_dan_penolakan_berkas_mengirim_notifikasi(): void
+    {
+        Storage::fake('local');
+        foreach (['x/cv.pdf', 'x/f.png', 'x/k.png'] as $path) {
+            Storage::disk('local')->put($path, 'berkas uji');
+        }
+        $pelamar = Pelamar::create(['nama' => 'Rani', 'email' => 'rani@example.test']);
+        $lamaran = $this->lamaran($this->lowongan(), ['pelamar_id' => $pelamar->id]);
+        $data = ['verifikasi' => ['cv' => 'valid'], 'alasan_seleksi' => 'Dokumen belum memenuhi kualifikasi.'];
+        Notification::fake([NotifikasiRekrutmen::class]);
+
+        $this->actingAs($this->hrd())->postJson(route('hrd.lamaran.berkas', $lamaran), [
+            'dokumen' => 'cv',
+            'sesuai' => true,
+            'alasan_seleksi' => $data['alasan_seleksi'],
+        ])->assertOk();
+        $this->assertSame('valid', $lamaran->fresh()->verifikasi_berkas['cv']);
+        $this->assertSame(StatusLamaran::Diajukan, $lamaran->fresh()->status);
+        $this->assertSame($data['alasan_seleksi'], $lamaran->fresh()->alasan_seleksi);
+        $this->postJson(route('hrd.lamaran.berkas', $lamaran), [
+            'dokumen' => 'cv',
+            'sesuai' => false,
+            'alasan_seleksi' => $data['alasan_seleksi'],
+        ])->assertOk();
+        $this->assertSame('belum', $lamaran->fresh()->verifikasi_berkas['cv']);
+        $this->postJson(route('hrd.lamaran.berkas', $lamaran), [
+            'dokumen' => 'cv',
+            'sesuai' => true,
+            'alasan_seleksi' => $data['alasan_seleksi'],
+        ])->assertOk();
+
+        $this->post(route('hrd.lamaran.tolak-berkas', $lamaran), $data)->assertSessionHas('success');
+        $this->assertSame(StatusLamaran::DitolakBerkas, $lamaran->fresh()->status);
+        $this->assertSame('valid', $lamaran->fresh()->verifikasi_berkas['cv']);
+        $this->get(route('hrd.seleksi.index', ['tab' => 'riwayat']))
+            ->assertSee($lamaran->kode)
+            ->assertSee('Tidak Lolos Seleksi Berkas');
+        $this->post(route('hrd.lamaran.tolak-berkas', $lamaran), $data)->assertSessionHas('error');
+        Notification::assertSentToTimes($pelamar, NotifikasiRekrutmen::class, 1);
+        Notification::assertSentTo($pelamar, NotifikasiRekrutmen::class, fn ($notification, $channels) => $notification->judul === 'Tidak Lolos Seleksi Berkas' && in_array('mail', $channels, true));
+
+        $this->post(route('hrd.lamaran.proses', $lamaran), $this->berkasValid())->assertSessionHas('error');
+        $this->assertSame(StatusLamaran::DitolakBerkas, $lamaran->fresh()->status);
+    }
+
+    public function test_jadwal_undangan_tidak_mengirim_email_duplikat_dan_hasil_interview_mengubah_status(): void
+    {
+        $hrd = $this->hrd();
+        $pelamar = Pelamar::create(['nama' => 'Sari', 'email' => 'sari@example.test']);
+        $lamaran = $this->lamaran($this->lowongan(), [
+            'pelamar_id' => $pelamar->id,
+            'status' => 'seleksi',
+            'lolos_berkas_pada' => now(),
+        ]);
+        $jadwal = [
+            'jadwal_interview' => now()->addDay()->startOfMinute()->format('Y-m-d\TH:i'),
+            'lokasi_interview' => 'Kantor Karawang',
+            'kontak_interview' => 'Admin HRD',
+        ];
+        Notification::fake([NotifikasiRekrutmen::class]);
+
+        $this->actingAs($hrd)->post(route('hrd.interview.jadwal', $lamaran), $jadwal)->assertSessionHas('success');
+        $this->get(route('hrd.lamaran.show', $lamaran))
+            ->assertSee('Waktu ACC Admin')
+            ->assertSee($jadwal['lokasi_interview'])
+            ->assertDontSee('Kirim Undangan');
+        Notification::assertSentToTimes($pelamar, NotifikasiRekrutmen::class, 1);
+        Notification::assertSentTo($pelamar, NotifikasiRekrutmen::class, fn ($notification, $channels) => $notification->judul === 'Lolos Seleksi Berkas - Undangan Interview'
+            && $notification->data['jadwal'] === now()->addDay()->startOfMinute()->translatedFormat('l, d F Y, H.i').' WIB'
+            && $notification->data['alamat'] === 'Kantor Karawang'
+            && in_array('mail', $channels, true));
+
+        $this->actingAs($hrd)->post(route('hrd.interview.jadwal', $lamaran), $jadwal)
+            ->assertSessionHas('error', 'Jadwal interview sudah ditutup.');
+        $this->assertNull($lamaran->fresh()->konfirmasi_pada);
+        Notification::assertSentToTimes($pelamar, NotifikasiRekrutmen::class, 1);
+        $this->travel(2)->days();
+        $this->actingAs($hrd)->post(route('hrd.interview.kehadiran', $lamaran), ['kehadiran' => 'hadir'])->assertSessionHas('success');
+        $this->post(route('hrd.interview.store', $lamaran), $this->penilaian())->assertSessionHas('success');
+        $this->assertSame(StatusLamaran::LolosInterview, $lamaran->fresh()->status);
+        Notification::assertSentToTimes($pelamar, NotifikasiRekrutmen::class, 2);
+        Notification::assertSentTo($pelamar, NotifikasiRekrutmen::class, fn ($notification, $channels) => $notification->judul === 'Lolos Interview'
+            && $notification->data['warna'] === 'green');
+    }
+
+    public function test_lolos_interview_langsung_ke_penerimaan_dengan_notifikasi_hijau(): void
+    {
+        $hrd = $this->hrd();
+        $pelamar = Pelamar::create(['nama' => 'Sari', 'email' => 'sari@example.test']);
+        $lamaran = $this->lamaran($this->lowongan(), [
+            'pelamar_id' => $pelamar->id,
+            'status' => 'seleksi',
+            'lolos_berkas_pada' => now(),
+        ]);
+        Notification::fake([NotifikasiRekrutmen::class]);
+
+        $jadwal = [
+            'jadwal_interview' => now()->addHour()->startOfMinute()->format('Y-m-d\TH:i'),
+            'lokasi_interview' => 'Kantor Karawang',
+            'kontak_interview' => 'Admin HRD',
+        ];
+        $this->actingAs($hrd)->post(route('hrd.interview.jadwal', $lamaran), $jadwal)->assertSessionHas('success');
+
+        $this->get(route('hrd.interview.index'))
+            ->assertOk()
+            ->assertSee($lamaran->nama)
+            ->assertSee($lamaran->kode)
+            ->assertSee($lamaran->lowongan->judul)
+            ->assertSee('Waktu ACC Admin')
+            ->assertSee('Hadir')
+            ->assertSee('Tidak Hadir')
+            ->assertSee('data-kirim-info hidden', false);
+
+        $this->travel(2)->hours();
+        $this->post(route('hrd.interview.kehadiran', $lamaran), ['kehadiran' => 'hadir'])->assertSessionHas('success');
+        $this->get(route('hrd.interview.index'))->assertSee('Tidak Lolos Interview');
+        $this->post(route('hrd.interview.store', $lamaran), $this->penilaian())->assertSessionHas('success');
+        $this->assertSame(StatusLamaran::LolosInterview, $lamaran->fresh()->status);
+        $this->get(route('hrd.interview.index', ['tahap' => 'pemberkasan']))
+            ->assertOk()
+            ->assertSee('proses penerimaan')
+            ->assertDontSee('Pemberkasan')
+            ->assertDontSee('Tidak Hadir');
+        $this->actingAs($pelamar, 'pelamar')->post(route('status.cek'), ['kode' => $lamaran->kode, 'no_hp' => $lamaran->no_hp])
+            ->assertOk()
+            ->assertSee('Menunggu Penerimaan')
+            ->assertDontSee('Pemberkasan');
+
+        $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $lamaran), $this->penerimaan())->assertSessionHas('success');
+        $this->assertSame(StatusLamaran::Diterima, $lamaran->fresh()->status);
+        $this->assertSame('green', $lamaran->fresh()->warnaPublik());
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))->assertSee('Lolos Seleksi');
+        $this->actingAs($hrd);
+        $this->post(route('hrd.lamaran.terima', $lamaran), $this->penerimaan())->assertSessionHas('error');
+        Notification::assertSentToTimes($pelamar, NotifikasiRekrutmen::class, 3);
+        Notification::assertSentTo($pelamar, NotifikasiRekrutmen::class, fn ($notification, $channels) => $notification->judul === 'Lamaran Diterima'
+            && $notification->data['warna'] === 'green'
+            && in_array('mail', $channels, true));
+    }
+
+    public function test_status_tidak_lolos_pemberkasan_lama_tetap_terlihat_di_riwayat(): void
+    {
+        $hrd = $this->hrd();
+        $lamaran = $this->lamaran($this->lowongan(), [
+            'status' => 'gagal_pemberkasan',
+            'diputuskan_pada' => now(),
+            'lolos_berkas_pada' => now(),
+            'dinilai_pada' => now(),
+        ]);
+
+        $response = $this->actingAs($hrd)->get(route('hrd.seleksi.index', ['tab' => 'riwayat']));
+        $response->assertOk()->assertSee($lamaran->kode)->assertSee('Tidak Lolos Pemberkasan');
+        $this->assertSame('red', $lamaran->fresh()->warnaPublik());
+        $this->get(route('hrd.seleksi.index', ['tab' => 'interview']))->assertDontSee($lamaran->kode);
+    }
+
+    public function test_undangan_menggunakan_email_akun_pelamar_dan_notifikasi_hijau(): void
+    {
+        $pelamar = Pelamar::create(['nama' => 'Sari', 'email' => 'akun-sari@example.test']);
+        $lamaran = $this->lamaran($this->lowongan(), [
+            'pelamar_id' => $pelamar->id,
+            'email' => 'email-lamaran@example.test',
+            'status' => 'seleksi',
+            'lolos_berkas_pada' => now(),
+        ]);
+        $jadwal = [
+            'jadwal_interview' => now()->addDay()->startOfMinute()->format('Y-m-d\TH:i'),
+            'lokasi_interview' => 'Kantor Karawang',
+            'kontak_interview' => 'Admin HRD',
+        ];
+        Notification::fake([NotifikasiRekrutmen::class]);
+
+        $this->actingAs($this->hrd())->post(route('hrd.interview.jadwal', $lamaran), $jadwal)
+            ->assertSessionHas('success');
+
+        Notification::assertSentTo($pelamar, NotifikasiRekrutmen::class, fn ($notification, $channels) => in_array('mail', $channels, true)
+            && $notification->data['warna'] === 'green'
+            && $notification->data['alamat'] === 'Kantor Karawang');
+    }
+
+    public function test_mailer_log_tidak_dilaporkan_terkirim_dan_notifikasi_akun_tetap_tersimpan(): void
+    {
+        $pelamar = Pelamar::create(['nama' => 'Nisa', 'email' => 'nisa@example.test']);
+        $lamaran = $this->lamaran($this->lowongan(), [
+            'pelamar_id' => $pelamar->id,
+            'status' => 'seleksi',
+            'lolos_berkas_pada' => now(),
+        ]);
+        $jadwal = [
+            'jadwal_interview' => now()->addDay()->startOfMinute()->format('Y-m-d\TH:i'),
+            'lokasi_interview' => 'Kantor Karawang',
+            'kontak_interview' => 'Admin HRD',
+        ];
+        config(['mail.default' => 'log']);
+
+        $response = $this->actingAs($this->hrd())->post(route('hrd.interview.jadwal', $lamaran), $jadwal);
+
+        $response->assertSessionHas('error', 'Status lamaran tersimpan dan notifikasi akun dibuat, tetapi email tidak terkirim. Konfigurasi MAIL_MAILER untuk SMTP terlebih dahulu.')
+            ->assertSessionMissing('success');
+        $this->assertSame(StatusLamaran::Seleksi, $lamaran->fresh()->status);
+        $this->assertDatabaseCount('notifications', 1);
+        $this->assertSame('green', $pelamar->notifications()->sole()->data['warna']);
+    }
+
+    public function test_notifikasi_disimpan_dan_hanya_pemilik_dapat_menandainya_dibaca(): void
+    {
+        $pelamar = Pelamar::create(['nama' => 'Dina', 'email' => 'dina@example.test']);
+        $lain = Pelamar::create(['nama' => 'Orang lain', 'email' => 'lain@example.test']);
+        $pelamar->notify(new NotifikasiRekrutmen('Lolos Interview', 'Selamat, Anda lolos interview.', ['lamaran_id' => 99]));
+        $notifikasi = $pelamar->notifications()->sole();
+
+        $this->assertDatabaseHas('notifications', [
+            'id' => $notifikasi->id,
+            'notifiable_id' => $pelamar->id,
+            'notifiable_type' => $pelamar->getMorphClass(),
+            'read_at' => null,
+        ]);
+        $this->actingAs($lain, 'pelamar')->post(route('pelamar.notifikasi.baca', $notifikasi->id))->assertNotFound();
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.notifikasi'))->assertOk()->assertSee('Lolos Interview');
+        $this->post(route('pelamar.notifikasi.baca', $notifikasi->id))->assertSessionHas('success');
+        $this->assertNotNull($notifikasi->fresh()->read_at);
     }
 
     public function test_berkas_pelamar_hanya_bisa_diunduh_hrd(): void
@@ -337,15 +670,26 @@ class RekrutmenHrdTest extends TestCase
         $lamaran = $this->lamaran($lowongan, ['status' => 'seleksi']);
         $karyawan = $this->karyawan();
 
-        // Halaman yang diizinkan untuk HRD (Dashboard, Lowongan, Lamaran Masuk, Karyawan View Only, Publik)
+        // Halaman yang diizinkan untuk HRD (Dashboard, Lowongan, Seleksi, Karyawan View Only, Publik)
         foreach ([
             route('hrd.dashboard'), route('hrd.lowongan.index'), route('hrd.lowongan.create'), route('hrd.lowongan.show', $lowongan),
-            route('hrd.lowongan.edit', $lowongan), route('hrd.lamaran.index'), route('hrd.lamaran.show', $lamaran),
+            route('hrd.lowongan.edit', $lowongan), route('hrd.seleksi.index'), route('hrd.lamaran.index'), route('hrd.lamaran.show', $lamaran),
             route('hrd.karyawan.index'), route('hrd.karyawan.show', $karyawan),
             route('lowongan.index'), route('lowongan.show', $lowongan), route('status.form'),
         ] as $url) {
             $this->actingAs($hrd)->get($url)->assertOk();
         }
+        $this->actingAs($hrd)->get(route('hrd.lamaran.index'))
+            ->assertOk()
+            ->assertSee('Seleksi')
+            ->assertSee('Lamaran Masuk')
+            ->assertSee('Interview')
+            ->assertSee('Riwayat')
+            ->assertDontSee('Pemberkasan')
+            ->assertDontSee('Interview &amp; Pemberkasan')
+            ->assertSeeInOrder(['Lowongan', 'Seleksi', 'Karyawan'])
+            ->assertSee('lg:fixed', false)
+            ->assertSee('lg:h-screen', false);
 
         // HRD dilarang mengakses form create dan edit karyawan (View Only)
         $this->actingAs($hrd)->get(route('hrd.karyawan.create'))->assertForbidden();
@@ -353,7 +697,7 @@ class RekrutmenHrdTest extends TestCase
 
         // Halaman Admin (Akses Penuh termasuk Karyawan CRUD, Absensi, Kalender, Jabatan)
         foreach ([
-            route('admin.dashboard'), route('admin.lowongan.index'), route('admin.lamaran.index'),
+            route('admin.dashboard'), route('admin.lowongan.index'), route('admin.seleksi.index'), route('admin.lamaran.index'),
             route('admin.karyawan.index'), route('admin.karyawan.create'), route('admin.karyawan.show', $karyawan),
             route('admin.karyawan.edit', $karyawan), route('admin.absensi.index'), route('admin.absensi.rekap'),
             route('admin.kalender.index'), route('admin.jabatan.index'), route('admin.jabatan.create'),

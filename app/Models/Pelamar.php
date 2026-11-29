@@ -8,11 +8,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 
 #[Table('pelamar')]
 #[Fillable(['nama', 'email', 'password'])]
 class Pelamar extends Authenticatable
 {
+    use Notifiable;
+
     protected $hidden = ['password', 'google_id'];
 
     protected function casts(): array

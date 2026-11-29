@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Lamaran;
 use App\Models\Pelamar;
+use App\Notifications\NotifikasiRekrutmen;
 use App\Services\KaryawanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\SiapkanData;
@@ -21,12 +23,120 @@ class AkunPelamarTest extends TestCase
         $this->actingAs($this->admin(), 'web')->actingAs($pelamar, 'pelamar');
         $this->get(route('pelamar.riwayat'))->assertOk()
             ->assertSee('Lamaran Saya')->assertSee('Cari Lowongan')
-            ->assertDontSee('Sudah menjadi karyawan dan punya NIP?')->assertDontSee('Aktifkan Akun Karyawan')
+            ->assertDontSee('Sudah menjadi karyawan dan punya NIP?')->assertDontSee('Buat Akun Karyawan')
             ->assertSee('href="'.route('lowongan.index').'"', false)
             ->assertDontSee('Dashboard')->assertDontSee('Login Panel')
-            ->assertDontSee('Tentang Kami')->assertDontSee('Cek Status')->assertDontSee('Lowongan Kerja')
-            ->assertDontSee('href="'.route('beranda').'"', false);
-        $this->get(route('lowongan.index'))->assertOk()->assertSee('Lamaran Saya');
+            ->assertSee('Tentang Kami')->assertSee('Cek Status')->assertSee('Lowongan Kerja')
+            ->assertSee('href="'.route('beranda').'"', false)
+            ->assertSee('href="'.route('pelamar.profil').'"', false)
+            ->assertSee('Riwayat Lowongan')->assertSee('Logout')
+            ->assertSee('aria-label="Notifikasi"', false);
+        $this->get(route('lowongan.index'))->assertOk()->assertSee('Riwayat Lowongan');
+    }
+
+    public function test_pelamar_dapat_melihat_profil_dan_mengubah_password(): void
+    {
+        $pelamar = Pelamar::create(['nama' => 'Akun Profil', 'email' => 'profil@example.test', 'password' => 'Awal12345']);
+        $this->actingAs($pelamar, 'pelamar');
+
+        $this->get(route('pelamar.profil'))->assertOk()->assertSee('Akun Profil')->assertSee('profil@example.test');
+        $this->put(route('pelamar.password.update'), [
+            'current_password' => 'Awal12345',
+            'password' => 'Baru12345',
+            'password_confirmation' => 'Baru12345',
+        ])->assertRedirectBack()->assertSessionHas('success', 'Password berhasil diperbarui.');
+
+        $this->assertTrue(Hash::check('Baru12345', $pelamar->fresh()->password));
+        $this->post(route('pelamar.keluar'));
+        $this->post(route('pelamar.login.store'), [
+            'identifier' => $pelamar->email,
+            'password' => 'Baru12345',
+        ])->assertRedirect(route('pelamar.riwayat'));
+    }
+
+    public function test_password_pelamar_tidak_berubah_jika_password_lama_salah(): void
+    {
+        $pelamar = Pelamar::create(['nama' => 'Akun Profil', 'email' => 'profil-lama@example.test', 'password' => 'Awal12345']);
+        $this->actingAs($pelamar, 'pelamar');
+
+        $this->put(route('pelamar.password.update'), [
+            'current_password' => 'PasswordSalah',
+            'password' => 'Baru12345',
+            'password_confirmation' => 'Baru12345',
+        ])->assertInvalid(['current_password' => 'Password saat ini tidak sesuai.']);
+
+        $this->assertTrue(Hash::check('Awal12345', $pelamar->fresh()->password));
+    }
+
+    public function test_pelamar_terhubung_mengubah_password_akun_karyawan_dan_sesi_tetap_aktif(): void
+    {
+        $karyawan = $this->karyawan();
+        $token = $karyawan->user->createToken('app');
+        $pelamar = Pelamar::create(['nama' => $karyawan->nama, 'email' => $karyawan->user->email]);
+        $pelamar->forceFill(['user_id' => $karyawan->user_id])->save();
+        $this->post(route('pelamar.login.store'), [
+            'identifier' => $karyawan->nip,
+            'password' => self::PASSWORD_KARYAWAN,
+        ])->assertRedirect(route('pelamar.riwayat'));
+
+        $this->put(route('pelamar.password.update'), [
+            'current_password' => self::PASSWORD_KARYAWAN,
+            'password' => 'PasswordBaru123',
+            'password_confirmation' => 'PasswordBaru123',
+        ])->assertRedirectBack();
+
+        $this->assertTrue(Hash::check('PasswordBaru123', $karyawan->user->fresh()->password));
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $token->accessToken->id]);
+        $this->get(route('pelamar.profil'))->assertOk();
+    }
+
+    public function test_pelamar_tanpa_password_dapat_menetapkannya_dari_profil(): void
+    {
+        $pelamar = Pelamar::create(['nama' => 'Akun Google', 'email' => 'google@example.test']);
+        $this->actingAs($pelamar, 'pelamar');
+
+        $this->put(route('pelamar.password.update'), [
+            'password' => 'Baru12345',
+            'password_confirmation' => 'Baru12345',
+        ])->assertRedirectBack();
+
+        $this->assertTrue(Hash::check('Baru12345', $pelamar->fresh()->password));
+    }
+
+    public function test_profil_pelamar_hanya_dapat_diakses_setelah_login(): void
+    {
+        $this->get(route('pelamar.profil'))->assertRedirect(route('pelamar.login'));
+        $this->put(route('pelamar.password.update'), [])->assertRedirect(route('pelamar.login'));
+    }
+
+    public function test_navbar_menampilkan_jumlah_notifikasi_dan_status_lolos_berwarna_hijau(): void
+    {
+        $pelamar = Pelamar::create(['nama' => 'Dina', 'email' => 'dina-badge@example.test']);
+        $lamaran = $this->lamaran($this->lowongan(), [
+            'pelamar_id' => $pelamar->id,
+            'status' => 'seleksi',
+            'lolos_berkas_pada' => now(),
+            'jadwal_interview' => now()->addDay(),
+        ]);
+        $pelamar->notify(new NotifikasiRekrutmen('Undangan Interview', 'Silakan hadir.', [
+            'lamaran_id' => $lamaran->id,
+            'status' => $lamaran->statusPublik(),
+            'warna' => 'green',
+        ], ['database']));
+        $pelamar->notify(new NotifikasiRekrutmen('Pembaruan', 'Menunggu pemeriksaan.', [
+            'lamaran_id' => $lamaran->id,
+            'status' => $lamaran->statusPublik(),
+            'warna' => 'amber',
+        ], ['database']));
+
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))
+            ->assertOk()
+            ->assertSee('2 notifikasi belum dibaca')
+            ->assertSee('bg-green-100 text-green-700')
+            ->assertSee('Lolos berkas · tahap interview');
+        $this->get(route('pelamar.notifikasi'))
+            ->assertOk()
+            ->assertSee('bg-green-100 text-green-700');
     }
 
     public function test_daftar_dari_lowongan_dan_riwayat_setelah_login_ulang(): void

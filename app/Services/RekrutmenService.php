@@ -16,59 +16,141 @@ class RekrutmenService
 {
     public function __construct(private KaryawanService $karyawanService) {}
 
-    public function periksa(Lamaran $lamaran, array $verifikasi, ?string $alasan, int $petugas, bool $lanjut): void
-    {
-        DB::transaction(function () use ($lamaran, $verifikasi, $alasan, $petugas, $lanjut) {
+    public function autosimpanPemeriksaan(
+        Lamaran $lamaran,
+        ?string $dokumen,
+        ?bool $sesuai,
+        ?string $alasan,
+        bool $simpanAlasan,
+        int $petugas,
+    ): void {
+        DB::transaction(function () use ($lamaran, $dokumen, $sesuai, $alasan, $simpanAlasan, $petugas) {
             $lamaran = $this->kunci($lamaran);
-            if ($lamaran->lolos_berkas_pada || ! $lamaran->status->bisaPindahKe(StatusLamaran::Ditolak)) {
+            if (! $this->pemeriksaanBerkasTerbuka($lamaran)) {
+                throw new RekrutmenException('Pemeriksaan berkas untuk lamaran ini sudah ditutup.');
+            }
+
+            $updates = ['diperiksa_oleh' => $petugas];
+            if ($dokumen !== null) {
+                if (! array_key_exists($dokumen, $lamaran->berkasTampil()) || $sesuai === null) {
+                    throw new RekrutmenException('Berkas yang dipilih tidak dapat diperiksa.');
+                }
+                if ($sesuai && (blank($lamaran->{$dokumen}) || ! Storage::disk('local')->exists($lamaran->{$dokumen}))) {
+                    throw new RekrutmenException('Berkas '.Lamaran::DOKUMEN[$dokumen].' belum tersedia untuk diverifikasi.');
+                }
+
+                $verifikasi = $lamaran->verifikasi_berkas ?? [];
+                $verifikasi[$dokumen] = $sesuai ? 'valid' : 'belum';
+                $updates['verifikasi_berkas'] = $verifikasi;
+            }
+            if ($simpanAlasan) {
+                $updates['alasan_seleksi'] = $alasan;
+            }
+
+            $lamaran->update($updates);
+        });
+    }
+
+    public function periksa(Lamaran $lamaran, array $verifikasi, string $alasan, int $petugas): void
+    {
+        DB::transaction(function () use ($lamaran, $verifikasi, $alasan, $petugas) {
+            $lamaran = $this->kunci($lamaran);
+            if (! $this->pemeriksaanBerkasTerbuka($lamaran)) {
                 throw new RekrutmenException('Pemeriksaan berkas untuk lamaran ini sudah selesai.');
             }
 
-            foreach ($verifikasi as $kolom => $nilai) {
-                if ($nilai === 'valid' && (blank($lamaran->{$kolom}) || ! Storage::disk('local')->exists($lamaran->{$kolom}))) {
-                    throw new RekrutmenException('Berkas '.Lamaran::DOKUMEN[$kolom].' belum tersedia untuk diverifikasi.');
+            $hasil = $this->normalisasiVerifikasi($lamaran, $verifikasi);
+            foreach ($lamaran->lowongan->daftarDokumen() as $dokumen) {
+                $pilihan = isset($dokumen['pilihan']) ? array_keys($dokumen['pilihan']) : [$dokumen['kunci']];
+                if ($dokumen['wajib'] && ! in_array('valid', array_intersect_key($hasil, array_flip($pilihan)), true)) {
+                    throw new RekrutmenException('Periksa berkas wajib sebelum lanjut ke interview: '.$dokumen['label'].'.');
                 }
             }
-
-            if ($lanjut) {
-                foreach ($lamaran->lowongan->daftarDokumen() as $dokumen) {
-                    $pilihan = isset($dokumen['pilihan']) ? array_keys($dokumen['pilihan']) : [$dokumen['kunci']];
-                    if ($dokumen['wajib'] && ! in_array('valid', array_intersect_key($verifikasi, array_flip($pilihan)), true)) {
-                        throw new RekrutmenException('Periksa berkas wajib sebelum lanjut ke interview: '.$dokumen['label'].'.');
-                    }
-                }
-                $lamaran->status = StatusLamaran::Seleksi;
-                $lamaran->lolos_berkas_pada = now();
+            if ($lamaran->status === StatusLamaran::Diajukan && ! $lamaran->status->bisaPindahKe(StatusLamaran::Seleksi)) {
+                throw new RekrutmenException('Lamaran tidak dapat dilanjutkan ke seleksi interview.');
             }
 
-            $lamaran->update(['verifikasi_berkas' => $verifikasi, 'alasan_seleksi' => $alasan, 'diperiksa_oleh' => $petugas]);
-        });
-    }
-
-    public function catatInterview(Lamaran $lamaran, array $data, int $petugas): void
-    {
-        DB::transaction(function () use ($lamaran, $data, $petugas) {
-            $lamaran = $this->kunci($lamaran);
-            if ($lamaran->status !== StatusLamaran::Seleksi || ! $lamaran->lolos_berkas_pada || $lamaran->dinilai_pada || $lamaran->kehadiran !== 'hadir') {
-                throw new RekrutmenException('Hasil interview hanya bisa dicatat untuk pelamar yang sudah lolos berkas dan menunggu interview.');
-            }
-            $lamaran->update([...$data, 'dinilai_oleh' => $petugas, 'dinilai_pada' => now()]);
-        });
-    }
-
-    public function tolak(Lamaran $lamaran, string $catatan, int $petugas): void
-    {
-        DB::transaction(function () use ($lamaran, $catatan, $petugas) {
-            $lamaran = $this->kunci($lamaran);
-            $this->pindah($lamaran, StatusLamaran::Ditolak);
-            if ($lamaran->lolos_berkas_pada && ! $lamaran->dinilai_pada && $lamaran->kehadiran !== 'absen') {
-                throw new RekrutmenException('Isi hasil interview sebelum mengambil keputusan akhir.');
-            }
             $lamaran->update([
-                'status' => StatusLamaran::Ditolak,
-                'catatan' => $catatan,
+                'status' => StatusLamaran::Seleksi,
+                'verifikasi_berkas' => $hasil,
+                'alasan_seleksi' => $alasan,
+                'diperiksa_oleh' => $petugas,
+                'lolos_berkas_pada' => now(),
+            ]);
+        });
+    }
+
+    public function tolakBerkas(Lamaran $lamaran, array $verifikasi, string $catatan, int $petugas): void
+    {
+        DB::transaction(function () use ($lamaran, $verifikasi, $catatan, $petugas) {
+            $lamaran = $this->kunci($lamaran);
+            if (! $this->pemeriksaanBerkasTerbuka($lamaran)) {
+                throw new RekrutmenException('Seleksi berkas untuk lamaran ini sudah selesai.');
+            }
+            $this->pindah($lamaran, StatusLamaran::DitolakBerkas);
+            $hasil = $this->normalisasiVerifikasi($lamaran, $verifikasi);
+            $lamaran->update([
+                'status' => StatusLamaran::DitolakBerkas,
+                'verifikasi_berkas' => $hasil,
+                'alasan_seleksi' => $catatan,
+                'diperiksa_oleh' => $petugas,
                 'diputuskan_oleh' => $petugas,
                 'diputuskan_pada' => now(),
+            ]);
+        });
+    }
+
+    public function catatKehadiran(Lamaran $lamaran, string $kehadiran, int $petugas): void
+    {
+        DB::transaction(function () use ($lamaran, $kehadiran, $petugas) {
+            $lamaran = $this->kunci($lamaran);
+            if ($lamaran->status !== StatusLamaran::Seleksi || ! $lamaran->lolos_berkas_pada
+                || ! $lamaran->jadwal_interview || $lamaran->jadwal_interview->isFuture()
+                || $lamaran->dinilai_pada || $lamaran->kehadiran) {
+                throw new RekrutmenException('Kehadiran hanya dapat dicatat setelah jadwal interview dan satu kali.');
+            }
+            if (! in_array($kehadiran, ['hadir', 'absen'], true)) {
+                throw new RekrutmenException('Status kehadiran interview tidak valid.');
+            }
+
+            if ($kehadiran === 'hadir') {
+                $lamaran->update(['kehadiran' => $kehadiran]);
+
+                return;
+            }
+
+            $this->pindah($lamaran, StatusLamaran::TidakLolosInterview);
+            $lamaran->update([
+                'kehadiran' => $kehadiran,
+                'status' => StatusLamaran::TidakLolosInterview,
+                'rekomendasi_interview' => 'tidak_lanjut',
+                'catatan' => 'Tidak hadir pada jadwal interview.',
+                'dinilai_oleh' => $petugas,
+                'dinilai_pada' => now(),
+                'diputuskan_oleh' => $petugas,
+                'diputuskan_pada' => now(),
+            ]);
+        });
+    }
+
+    public function catatInterview(Lamaran $lamaran, bool $lolos, int $petugas): void
+    {
+        DB::transaction(function () use ($lamaran, $lolos, $petugas) {
+            $lamaran = $this->kunci($lamaran);
+            if ($lamaran->status !== StatusLamaran::Seleksi || ! $lamaran->lolos_berkas_pada
+                || ! $lamaran->jadwal_interview || $lamaran->jadwal_interview->isFuture()
+                || $lamaran->dinilai_pada || $lamaran->kehadiran !== 'hadir') {
+                throw new RekrutmenException('Hasil interview hanya dapat diputuskan setelah pelamar hadir.');
+            }
+
+            $status = $lolos ? StatusLamaran::LolosInterview : StatusLamaran::TidakLolosInterview;
+            $this->pindah($lamaran, $status);
+            $lamaran->update([
+                'status' => $status,
+                'rekomendasi_interview' => $lolos ? 'lanjut' : 'tidak_lanjut',
+                'catatan' => $lolos ? null : 'Tidak memenuhi kualifikasi interview.',
+                'dinilai_oleh' => $petugas,
+                'dinilai_pada' => now(),
             ]);
         });
     }
@@ -77,10 +159,17 @@ class RekrutmenService
     {
         DB::transaction(function () use ($lamaran, $data, $petugas) {
             $lamaran = $this->kunci($lamaran);
-            $this->pindah($lamaran, StatusLamaran::Diterima);
-            if (! $lamaran->lolos_berkas_pada || ! $lamaran->dinilai_pada || $lamaran->rekomendasi_interview !== 'lanjut') {
-                throw new RekrutmenException('Penerimaan memerlukan verifikasi berkas dan hasil interview dengan rekomendasi lanjut.');
+            $layakDiterima = match ($lamaran->status) {
+                StatusLamaran::LolosInterview => $lamaran->dinilai_pada
+                    && $lamaran->rekomendasi_interview === 'lanjut'
+                    && $lamaran->kehadiran === 'hadir',
+                StatusLamaran::LolosPemberkasan => (bool) $lamaran->diputuskan_pada,
+                default => false,
+            };
+            if (! $layakDiterima) {
+                throw new RekrutmenException('Penerimaan hanya dapat diproses setelah pelamar lolos interview.');
             }
+            $this->pindah($lamaran, StatusLamaran::Diterima);
 
             $lowongan = Lowongan::whereKey($lamaran->lowongan_id)->lockForUpdate()->firstOrFail();
             if ($lowongan->jumlahDiterima() >= $lowongan->kuota) {
@@ -146,6 +235,29 @@ class RekrutmenService
     private function kunci(Lamaran $lamaran): Lamaran
     {
         return Lamaran::whereKey($lamaran->id)->lockForUpdate()->firstOrFail();
+    }
+
+    private function pemeriksaanBerkasTerbuka(Lamaran $lamaran): bool
+    {
+        return ! $lamaran->lolos_berkas_pada
+            && ! $lamaran->jadwal_interview
+            && ! $lamaran->undangan_interview_pada
+            && ! $lamaran->kehadiran
+            && ! $lamaran->dinilai_pada
+            && in_array($lamaran->status, [StatusLamaran::Diajukan, StatusLamaran::Seleksi], true);
+    }
+
+    private function normalisasiVerifikasi(Lamaran $lamaran, array $verifikasi): array
+    {
+        $hasil = [];
+        foreach ($lamaran->berkasTampil() as $kolom => $label) {
+            $hasil[$kolom] = isset($verifikasi[$kolom]) ? 'valid' : 'belum';
+            if ($hasil[$kolom] === 'valid' && (blank($lamaran->{$kolom}) || ! Storage::disk('local')->exists($lamaran->{$kolom}))) {
+                throw new RekrutmenException('Berkas '.Lamaran::DOKUMEN[$kolom].' belum tersedia untuk diverifikasi.');
+            }
+        }
+
+        return $hasil;
     }
 
     private function pindah(Lamaran $lamaran, StatusLamaran $tujuan): void
