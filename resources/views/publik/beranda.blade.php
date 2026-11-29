@@ -132,7 +132,6 @@
         <div class="rounded-2xl bg-gradient-to-r from-brand to-brand-dark px-6 py-12 text-center text-white md:px-12">
             <h2 class="text-2xl font-bold md:text-3xl">Siap bergabung bersama kami?</h2>
             <p class="mx-auto mt-3 max-w-xl text-white/90">Kirim lamaran Anda hari ini dan jadilah bagian dari tim {{ config('app.name') }}.</p>
-            <a href="{{ route('lowongan.index') }}" class="btn mt-6 bg-white px-6 py-3 text-base text-brand-dark hover:bg-gray-100">Mulai Melamar</a>
         </div>
     </section>
 @endsection
