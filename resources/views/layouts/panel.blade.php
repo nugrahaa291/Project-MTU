@@ -12,32 +12,52 @@
 <body>
 @php
     $user = auth()->user();
-    $menuAdmin = [
-        ['admin.dashboard', 'Dashboard', 'admin.dashboard'],
-        ['admin.lowongan.index', 'Lowongan', 'admin.lowongan.*'],
-        ['admin.lamaran.index', 'Lamaran Masuk', 'admin.lamaran.*'],
-        ['admin.interview.index', 'Hasil Interview', 'admin.interview.*'],
-        ['admin.karyawan.index', 'Karyawan', 'admin.karyawan.*'],
-        ['admin.kegiatan.index', 'Aktivitas Absensi', 'admin.kegiatan.*'],
-        ['admin.izin.index', 'Pengajuan Izin', 'admin.izin.*'],
-        ['admin.order.index', 'Jadwal Order Driver', 'admin.order.index'],
-        ['admin.order.pemeriksaan', 'Pemeriksaan Order', 'admin.order.pemeriksaan'],
-        ['admin.absensi.index', 'Absensi', 'admin.absensi.index'],
-        ['admin.absensi.rekap', 'Rekap Absensi', 'admin.absensi.rekap'],
-        ['admin.jabatan.index', 'Unit', 'admin.jabatan.*'],
-        ['admin.jadwal-driver.index', 'Jadwal Libur Driver', 'admin.jadwal-driver.*'],
-        ['admin.users.index', 'Manajemen Pengguna', 'admin.users.*'],
-        ['admin.pengaturan', 'Pengaturan Sistem', 'admin.pengaturan'],
+    $prefix = $user->isAdmin() ? 'admin' : 'hrd';
+    $menu = [
+        'Dashboard' => ['trending', [
+            ['Dashboard', "$prefix.dashboard", ["$prefix.dashboard"]],
+        ]],
+        'Rekrutmen' => ['document', [
+            ['Lowongan', "$prefix.lowongan.index", ["$prefix.lowongan.*"]],
+            ['Lamaran', "$prefix.lamaran.index", ["$prefix.lamaran.*"]],
+            ['Interview', "$prefix.interview.index", ["$prefix.interview.*"]],
+        ]],
     ];
-    $menuHrd = [
-        ['hrd.dashboard', 'Dashboard', 'hrd.dashboard'],
-        ['hrd.lowongan.index', 'Lowongan', 'hrd.lowongan.*'],
-        ['hrd.lamaran.index', 'Lamaran Masuk', 'hrd.lamaran.*'],
-        ['hrd.interview.index', 'Hasil Interview', 'hrd.interview.*'],
-        ['hrd.karyawan.index', 'Karyawan', 'hrd.karyawan.*'],
-    ];
-    $menuKaryawan = [['karyawan.beranda', 'Absensi Saya', 'karyawan.*']];
-    $menu = $user->isAdmin() ? $menuAdmin : ($user->isHrd() ? $menuHrd : $menuKaryawan);
+    $pegawai = [['Data Karyawan', "$prefix.karyawan.index", ["$prefix.karyawan.*"]]];
+    if ($user->isAdmin()) {
+        $pegawai[] = ['Unit', 'admin.jabatan.index', ['admin.jabatan.*', 'admin.unit.*']];
+        $menu['Kepegawaian'] = ['users', $pegawai];
+        $menu['Order Driver'] = ['kalender', [
+            ['Jadwal & Ketersediaan', 'admin.order.index', ['admin.order.index']],
+            ['Pemeriksaan Bukti', 'admin.order.pemeriksaan', ['admin.order.pemeriksaan']],
+        ]];
+        $menu['Kehadiran & Izin'] = ['clock', [
+            ['Aktivitas Driver', 'admin.kegiatan.index', ['admin.kegiatan.*']],
+            ['Kehadiran Harian', 'admin.absensi.index', ['admin.absensi.index']],
+            ['Pengajuan Izin', 'admin.izin.index', ['admin.izin.*']],
+            ['Jadwal Kerja & Libur', 'admin.jadwal-driver.index', ['admin.jadwal-driver.*', 'admin.kalender.*']],
+            ['Rekap', 'admin.absensi.rekap', ['admin.absensi.rekap']],
+        ]];
+        $menu['Pengaturan'] = ['shield', [
+            ['Akun Pengguna', 'admin.users.index', ['admin.users.*']],
+            ['Pengaturan Sistem', 'admin.pengaturan', ['admin.pengaturan']],
+        ]];
+    } elseif ($user->isHrd()) {
+        $menu['Data Karyawan'] = ['users', $pegawai];
+    } else {
+        $menu = ['Absensi Saya' => ['clock', [['Absensi Saya', 'karyawan.beranda', ['karyawan.*']]]]];
+    }
+    $grupAktif = null;
+    $ruteTabAktif = null;
+    foreach ($menu as $grup => [$ikon, $tabs]) {
+        foreach ($tabs as [$nama, $rute, $pola]) {
+            if (request()->routeIs(...$pola)) {
+                $grupAktif = $grup;
+                $ruteTabAktif = $rute;
+                break 2;
+            }
+        }
+    }
 @endphp
 
 <div class="min-h-screen lg:flex">
@@ -46,16 +66,11 @@
         <div class="px-6 py-5 text-2xl font-bold text-white">{{ config('app.name') }}<span class="text-brand">.</span></div>
         <p class="px-6 pb-2 text-[11px] font-semibold tracking-widest text-gray-400 uppercase">Menu</p>
         <nav class="space-y-1 px-3 pb-6">
-            @foreach ($menu as [$rute, $label, $pola])
-                <a href="{{ route($rute) }}"
-                   @if(request()->routeIs($pola)) aria-current="page" @endif
-                   class="block rounded-md px-3 py-2 text-sm font-medium {{ request()->routeIs($pola) ? 'bg-brand text-white' : 'hover:bg-ink-soft hover:text-white' }}">
-                    <x-ikon :nama="match($label) {
-                        'Dashboard', 'Rekap Absensi' => 'trending', 'Lowongan', 'Pemeriksaan Order' => 'search',
-                        'Karyawan', 'Manajemen Pengguna', 'Unit' => 'users', 'Hasil Interview' => 'check',
-                        'Absensi', 'Aktivitas Absensi' => 'clock', 'Jadwal Order Driver', 'Jadwal Libur Driver' => 'kalender',
-                        'Pengaturan Sistem' => 'shield', default => 'document',
-                    }" class="size-[18px] shrink-0" />{{ $label }}
+            @foreach ($menu as $grup => [$ikon, $tabs])
+                <a href="{{ route($tabs[0][1]) }}"
+                   @if ($grup === $grupAktif) aria-current="page" @endif
+                   class="block rounded-md px-3 py-2 text-sm font-medium {{ $grup === $grupAktif ? 'bg-brand text-white' : 'hover:bg-ink-soft hover:text-white' }}">
+                    <x-ikon :nama="$ikon" class="size-[18px] shrink-0" />{{ $grup }}
                 </a>
             @endforeach
             <a href="{{ route('lowongan.index') }}" target="_blank"
@@ -82,6 +97,14 @@
 
         <main class="p-4 lg:p-8">
             <h1 class="mb-4 text-xl font-bold lg:hidden">@yield('judul', 'Dashboard')</h1>
+            @if ($grupAktif && count($menu[$grupAktif][1]) > 1)
+                <nav data-panel-tabs aria-label="{{ $grupAktif }}" class="mb-5 flex flex-wrap gap-1 rounded-2xl border border-line bg-white p-2 shadow-sm">
+                    @foreach ($menu[$grupAktif][1] as [$nama, $rute])
+                        <a href="{{ route($rute) }}" @if ($rute === $ruteTabAktif) aria-current="page" @endif
+                           class="rounded-xl px-3 py-2 text-sm font-semibold {{ $rute === $ruteTabAktif ? 'bg-brand text-white' : 'text-ink hover:bg-brand-soft' }}">{{ $nama }}</a>
+                    @endforeach
+                </nav>
+            @endif
             <x-flash />
             @yield('content')
         </main>
