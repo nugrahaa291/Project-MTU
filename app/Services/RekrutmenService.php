@@ -117,13 +117,16 @@ class RekrutmenService
                     throw new RekrutmenException('Profil karyawan tidak sesuai. Hubungi Admin.');
                 }
                 $pegawai->update([
-                    'lamaran_id' => $lamaran->id,
+                    // Pertahankan tautan tunggal ke riwayat sebelum ada akun pelamar.
+                    'lamaran_id' => $pegawai->lamaran && $pegawai->lamaran->pelamar_id === null
+                        ? $pegawai->lamaran_id : $lamaran->id,
                     'jabatan_id' => $lamaran->lowongan->jabatan_id,
                     'tanggal_masuk' => $lamaran->mulai_kerja->toDateString(),
                     'tanggal_keluar' => null,
                     'proyek' => null,
                     'aktif' => true,
                 ]);
+                $lamaran->update(['aktivasi_pada' => now()]);
                 KelayakanLamaran::tutupLamaranLain($pegawai->refresh());
             } else {
                 if (User::where('email', $pelamar->email)->exists() || Karyawan::where('nik', $lamaran->nik)->exists()) {
@@ -135,8 +138,8 @@ class RekrutmenService
                 [$pegawai] = $this->karyawanService->buatDariLamaran($lamaran, $pelamar->email, $lamaran->mulai_kerja->toDateString());
                 $pegawai->user->forceFill(['password' => $pelamar->password ?? $password, 'must_change_password' => false])->save();
                 $pelamar->forceFill(['user_id' => $pegawai->user_id, 'password' => null])->save();
+                $lamaran->update(['aktivasi_pada' => now()]);
             }
-            $lamaran->update(['aktivasi_pada' => now()]);
         }, 3);
     }
 

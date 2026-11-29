@@ -139,6 +139,42 @@ class AkunPelamarTest extends TestCase
         $this->assertGuest('web');
     }
 
+    public function test_login_nip_menampilkan_lamaran_asal_lama_dan_mempertahankannya_saat_bergabung_kembali(): void
+    {
+        $asal = $this->lamaran($this->lowongan(), ['status' => 'diterima']);
+        $pegawai = $this->karyawan(['lamaran_id' => $asal->id, 'nik' => $asal->nik]);
+        $asing = $this->lamaran($this->lowongan(), ['nik' => $asal->nik, 'no_hp' => $asal->no_hp]);
+        $bukti = ['kode' => $asal->kode, 'no_hp' => $asal->no_hp];
+        $this->post(route('status.cek'), $bukti)->assertSessionHasErrors('kode');
+        $this->post(route('pelamar.login.store'), ['identifier' => $pegawai->nip, 'password' => self::PASSWORD_KARYAWAN])
+            ->assertRedirect(route('pelamar.riwayat'));
+        $this->get(route('pelamar.riwayat'))->assertOk()->assertSee($asal->kode)->assertDontSee($asing->kode);
+        $pelamar = Pelamar::sole();
+        app(KaryawanService::class)->setAktif($pegawai, false);
+        $baru = $this->lamaran($this->lowongan(), ['pelamar_id' => $pelamar->id, 'nik' => $pegawai->nik,
+            'status' => 'diterima', 'mulai_kerja' => now()->addWeek()]);
+        $this->post(route('pelamar.aktivasi', $baru), ['bersedia' => 1])->assertSessionHas('success');
+        $this->assertSame('diterima', $baru->fresh()->status->value);
+        $this->get(route('pelamar.riwayat'))->assertSee($asal->kode)->assertSee($baru->kode);
+        $this->post(route('pelamar.keluar'));
+        $lain = Pelamar::create(['nama' => 'Lain', 'email' => 'pemilik-lain@example.test']);
+        $this->actingAs($lain, 'pelamar')->post(route('pelamar.tautkan'), $bukti)->assertSessionHas('error');
+        $this->get(route('pelamar.riwayat'))->assertDontSee($asal->kode);
+        $this->assertNull($asal->fresh()->pelamar_id);
+    }
+
+    public function test_riwayat_asal_tidak_mengambil_lamaran_dari_pemilik_lain(): void
+    {
+        $pemilik = Pelamar::create(['nama' => 'Pemilik', 'email' => 'asal@example.test']);
+        $asal = $this->lamaran($this->lowongan(), ['pelamar_id' => $pemilik->id]);
+        $pegawai = $this->karyawan(['lamaran_id' => $asal->id]);
+        $profil = Pelamar::create(['nama' => 'Pegawai', 'email' => $pegawai->user->email]);
+        $profil->forceFill(['user_id' => $pegawai->user_id])->save();
+        $this->post(route('pelamar.login.store'), ['identifier' => $profil->email, 'password' => self::PASSWORD_KARYAWAN])
+            ->assertRedirect(route('pelamar.riwayat'));
+        $this->get(route('pelamar.riwayat'))->assertOk()->assertDontSee($asal->kode);
+    }
+
     public function test_lamaran_lama_harus_dibuktikan_sebelum_ditautkan(): void
     {
         $lama = $this->lamaran($this->lowongan());

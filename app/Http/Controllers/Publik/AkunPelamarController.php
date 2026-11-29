@@ -173,7 +173,7 @@ class AkunPelamarController extends Controller
         try {
             $jumlah = DB::transaction(function () use ($request, $data) {
                 $pelamar = Pelamar::lockForUpdate()->findOrFail($request->user('pelamar')->id);
-                $jumlah = Lamaran::whereNull('pelamar_id')->where('kode', strtoupper(trim($data['kode'])))
+                $jumlah = Lamaran::whereNull('pelamar_id')->whereDoesntHave('karyawan')->where('kode', strtoupper(trim($data['kode'])))
                     ->where('no_hp', Lamaran::normalisasiHp($data['no_hp']))
                     ->update(['pelamar_id' => $pelamar->id]);
                 if ($jumlah) {
@@ -193,10 +193,14 @@ class AkunPelamarController extends Controller
 
     public function riwayat(Request $request): View
     {
-        return view('pelamar.riwayat', [
-            'pelamar' => $request->user('pelamar'),
-            'daftar' => $request->user('pelamar')->lamaran()->with('lowongan')->latest()->paginate(12),
-        ]);
+        $pelamar = $request->user('pelamar');
+        $asalKaryawan = $pelamar->user?->karyawan?->lamaran_id;
+        $daftar = Lamaran::where('pelamar_id', $pelamar->id)
+            ->when($asalKaryawan, fn ($query) => $query->orWhere(fn ($asal) => $asal
+                ->whereKey($asalKaryawan)->whereNull('pelamar_id')))
+            ->with('lowongan')->latest()->orderByDesc('id')->paginate(12);
+
+        return view('pelamar.riwayat', compact('pelamar', 'daftar'));
     }
 
     public function keluar(Request $request): RedirectResponse

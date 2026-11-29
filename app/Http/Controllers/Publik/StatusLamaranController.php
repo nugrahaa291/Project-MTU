@@ -26,7 +26,7 @@ class StatusLamaranController extends Controller
         // orang lain tidak bisa mengintip status lamaran orang lain.
         $lamaran = Lamaran::with('lowongan')
             ->where(function ($query) use ($request) {
-                $query->whereNull('pelamar_id');
+                $query->whereNull('pelamar_id')->whereDoesntHave('karyawan');
                 if ($pelamar = $request->user('pelamar')) {
                     $query->orWhere('pelamar_id', $pelamar->id);
                 }

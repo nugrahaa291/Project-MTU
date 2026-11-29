@@ -21,11 +21,16 @@
             <article class="card min-w-0 p-5">
                 <p class="text-sm text-gray-500">{{ $lamaran->kode }} · {{ $lamaran->created_at->translatedFormat('d F Y') }}</p>
                 <h2 class="my-2 break-words text-lg font-bold">{{ $lamaran->lowongan->judul }}</h2>
-                <x-badge :warna="$lamaran->status->warna()">{{ $lamaran->statusPublik() }}</x-badge>
-                @include('pelamar.tindak-lanjut')
+                @if ($lamaran->pelamar_id === null)
+                    <x-badge :warna="$lamaran->status->warna()">{{ $lamaran->status->label() }}</x-badge>
+                    <p class="mt-3 text-sm">Lamaran asal yang tercatat pada data karyawan Anda.</p>
+                @else
+                    <x-badge :warna="$lamaran->status->warna()">{{ $lamaran->statusPublik() }}</x-badge>
+                    @include('pelamar.tindak-lanjut')
+                @endif
             </article>
         @empty
-            <p class="card p-5">Belum ada lamaran.</p>
+            <p class="card p-5">{{ $pelamar->user_id ? 'Belum ada riwayat lamaran yang terhubung ke akun Anda.' : 'Belum ada lamaran.' }}</p>
         @endforelse
     </div>
     <div class="mt-4">{{ $daftar->links() }}</div>
