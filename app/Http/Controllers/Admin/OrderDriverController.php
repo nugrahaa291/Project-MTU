@@ -70,8 +70,8 @@ class OrderDriverController extends Controller
         $data = $request->validate([
             'karyawan_id' => ['required', 'integer', 'exists:karyawan,id'],
             'pemberi_instruksi' => ['required', 'string', 'max:255'],
-            'nomor_surat' => ['nullable', 'string', 'max:100'],
-            'surat_jalan' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'nomor_surat' => ['required', 'string', 'max:100'],
+            'surat_jalan' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'instruksi' => ['required', 'string', 'max:255'],
             'tujuan' => ['required', 'string', 'min:3', 'max:255'],
             'berangkat' => ['required', 'date_format:Y-m-d\TH:i'],
@@ -91,13 +91,11 @@ class OrderDriverController extends Controller
                 if (OrderDriver::where('karyawan_id', $driver->id)->where('berangkat', $data['berangkat'])->whereNull('dibatalkan_pada')->exists()) {
                     throw ValidationException::withMessages(['berangkat' => 'Driver sudah memiliki order pada jam tersebut.']);
                 }
-                if ($request->hasFile('surat_jalan')) {
-                    $path = $request->file('surat_jalan')->store('order/surat-jalan', 'local');
-                    if (! $path) {
-                        throw ValidationException::withMessages(['surat_jalan' => 'Surat gagal disimpan. Silakan unggah kembali.']);
-                    }
-                    $data['surat_jalan'] = $path;
+                $path = $request->file('surat_jalan')->store('order/surat-jalan', 'local');
+                if (! $path) {
+                    throw ValidationException::withMessages(['surat_jalan' => 'Surat gagal disimpan. Silakan unggah kembali.']);
                 }
+                $data['surat_jalan'] = $path;
                 OrderDriver::create([...$data, 'dibuat_oleh' => $request->user()->id]);
             });
         } catch (\Throwable $e) {

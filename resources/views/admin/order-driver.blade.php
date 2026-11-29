@@ -6,8 +6,8 @@
     <h2 class="text-lg font-bold md:col-span-2">Jadwalkan order dari PT</h2>
     <x-field name="pemberi_instruksi" label="Pemberi instruksi (PT dan nama petugas)" maxlength="255" required />
     <x-field name="instruksi" label="Instruksi PT" maxlength="255" required />
-    <x-field name="nomor_surat" label="Nomor surat jalan (opsional)" maxlength="100" placeholder="SJ-024/MTU/XI/2026" />
-    <x-field name="surat_jalan" type="file" label="Unggah surat jalan (opsional, PDF/JPG/PNG, maks. 5 MB)" accept=".pdf,.jpg,.jpeg,.png" />
+    <x-field name="nomor_surat" label="Nomor surat jalan (wajib)" required maxlength="100" placeholder="SJ-024/MTU/XI/2026" />
+    <x-field name="surat_jalan" type="file" label="Unggah surat jalan (wajib, PDF/JPG/PNG, maks. 5 MB)" required accept=".pdf,.jpg,.jpeg,.png" />
     <x-field name="karyawan_id" label="Driver" as="select" required>
         <option value="">Pilih driver</option>
         @foreach ($driver as $k)<option value="{{ $k->id }}" @selected(old('karyawan_id') == $k->id)>{{ $k->nama }} · {{ $k->nip }}</option>@endforeach
