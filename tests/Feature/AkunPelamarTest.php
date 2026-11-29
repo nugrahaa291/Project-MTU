@@ -21,6 +21,7 @@ class AkunPelamarTest extends TestCase
         $this->actingAs($this->admin(), 'web')->actingAs($pelamar, 'pelamar');
         $this->get(route('pelamar.riwayat'))->assertOk()
             ->assertSee('Lamaran Saya')->assertSee('Cari Lowongan')
+            ->assertDontSee('Sudah menjadi karyawan dan punya NIP?')->assertDontSee('Aktifkan Akun Karyawan')
             ->assertSee('href="'.route('lowongan.index').'"', false)
             ->assertDontSee('Dashboard')->assertDontSee('Login Panel')
             ->assertDontSee('Tentang Kami')->assertDontSee('Cek Status')->assertDontSee('Lowongan Kerja')
@@ -101,6 +102,7 @@ class AkunPelamarTest extends TestCase
         $this->post(route('pelamar.login.store'), ['identifier' => $pegawai['nip'], ...$pegawai])->assertSessionHasErrors('identifier');
         $this->assertGuest('pelamar');
         $this->post(route('pelamar.login.store'), ['identifier' => $akunAwal['email'], ...$akunAwal])->assertRedirect(route('pelamar.riwayat'));
+        $this->get(route('pelamar.riwayat'))->assertSee('Sudah menjadi karyawan dan punya NIP?');
         $this->post(route('pelamar.hubungkan.karyawan'), [...$pegawai, 'password' => 'Salah123'])->assertSessionHasErrors('nip');
         $this->assertNull($pelamar->fresh()->user_id);
         $this->post(route('pelamar.hubungkan.karyawan'), $pegawai)->assertRedirect(route('pelamar.riwayat'));

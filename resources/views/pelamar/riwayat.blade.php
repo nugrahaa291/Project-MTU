@@ -34,7 +34,7 @@
         @endforelse
     </div>
     <div class="mt-4">{{ $daftar->links() }}</div>
-    @unless ($pelamar->user_id)
+    @if (! $pelamar->user_id && session('pelamar.profil_untuk_nip') === $pelamar->id)
         <details class="card mt-5 p-5" @if ($errors->has('nip') || $errors->has('password')) open @endif>
             <summary class="cursor-pointer font-semibold">Sudah menjadi karyawan dan punya NIP?</summary>
             <p class="my-3 text-sm">Setelah terhubung, gunakan password karyawan untuk kedua portal. Anda bisa mengganti password di <a class="underline" href="{{ route('pwa') }}">halaman Absen</a>.</p>
@@ -45,6 +45,6 @@
                 <button class="btn btn-primary">Hubungkan akun</button>
             </form>
         </details>
-    @endunless
+    @endif
 </div>
 @endsection

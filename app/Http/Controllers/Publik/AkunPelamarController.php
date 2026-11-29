@@ -103,6 +103,11 @@ class AkunPelamarController extends Controller
             try {
                 $pelamar = $login->profilPelamar($user, null);
             } catch (ValidationException $e) {
+                // Karyawan lama sudah membuktikan NIP; tampilkan opsi tautkan hanya pada profil tujuannya.
+                $profilTujuan = $user->karyawan->lamaran?->pelamar_id
+                    ?? Pelamar::where('email', Str::lower($user->email))->value('id');
+                $request->session()->put('pelamar.profil_untuk_nip', $profilTujuan);
+
                 return back()->withErrors(['identifier' => $e->getMessage()])->onlyInput('identifier');
             } catch (UniqueConstraintViolationException) {
                 return back()->withErrors(['identifier' => 'Profil sudah terdaftar. Silakan masuk kembali.']);
