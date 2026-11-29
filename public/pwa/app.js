@@ -453,16 +453,24 @@ function pilihan(id, simbol, judul, isi, aksi) {
         ikon(simbol), h('span', {}, h('strong', {}, judul), h('span', { class: 'muted' }, isi)));
 }
 
+function perbaruiTombolStandby() {
+    const tombol = document.getElementById('pilih-standby') || document.getElementById('kirim-standby');
+    if (!tombol) return;
+    const jam = formatJamLengkap(new Date(Date.now() + S.offset), S.ringkasan?.zona_waktu);
+    tombol.disabled = S.mengirim || jam < '07:00:00' || jam > '08:00:00';
+}
+
 function bukaPilihan() {
     if (!S.online) return toast('Tidak ada koneksi internet.', 'err');
     bukaSheet('Pilih jenis absen');
     isiSheet(
         h('div', { class: 'pilihan-daftar' },
-            S.ringkasan?.hari_ini?.some(k => k.jenis === 'standby') ? null : pilihan('pilih-standby', 'standby', 'Standby', 'Catat bahwa Anda siap bertugas.', alurStandby),
+            S.ringkasan?.hari_ini?.some(k => k.jenis === 'standby') ? null : pilihan('pilih-standby', 'standby', 'Standby', 'Tersedia pukul 07.00–08.00 sesuai jam server.', alurStandby),
             pilihan('pilih-order', 'order', 'Berangkat', 'Kirim bukti sebelum berangkat.', () => alurOrder('berangkat')),
             pilihan('pilih-selesai', 'order', 'Selesai order', 'Kirim bukti setelah tiba di tujuan.', () => alurOrder('selesai')),
             pilihan('pilih-izin', 'izin', 'Izin', 'Sakit atau keperluan mendadak.', alurIzin)),
     );
+    perbaruiTombolStandby();
 }
 
 /* ---------------------------------------------------------------- standby */
@@ -474,7 +482,7 @@ function alurStandby() {
     tombol.onclick = () => kirim({ tombol, galat, jalankan: () => api.standby(kunci) });
 
     isiSheet(
-        h('p', { class: 'muted' }, 'Status Standby dicatat atas nama akun yang sedang login, dengan waktu dari server. Tidak perlu lokasi, selfie, atau keterangan.'),
+        h('p', { class: 'muted' }, 'Standby tersedia pukul 07.00–08.00. Status Standby dicatat atas nama akun yang sedang login, dengan waktu dari server. Tidak perlu lokasi, selfie, atau keterangan.'),
         h('div', { class: 'ringkas-akun' }, `${S.profil?.nama || ''} · NIP ${S.profil?.nip || ''}`),
         galat,
         h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: bukaPilihan }, 'Kembali'), tombol),
@@ -770,6 +778,7 @@ function render() {
 }
 
 setInterval(() => {
+    perbaruiTombolStandby();
     const el = document.getElementById('jam');
     if (el) el.textContent = formatJamLengkap(new Date(Date.now() + S.offset), S.ringkasan?.zona_waktu);
 }, 1000);

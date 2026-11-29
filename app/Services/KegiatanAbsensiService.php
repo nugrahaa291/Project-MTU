@@ -59,6 +59,11 @@ class KegiatanAbsensiService
                 return [$sebelumnya, false];
             }
 
+            $jam = $this->waktu->sekarang()->format('H:i:s');
+            if ($jam < '07:00:00' || $jam > '08:00:00') {
+                throw new AbsensiException('Standby dibuka pukul 07.00 sampai 08.00 sesuai jam server.', 422, 'standby_di_luar_jam');
+            }
+
             return $this->simpan($karyawan, $kunci, [
                 'jenis' => JenisKegiatan::Standby,
                 'status' => StatusKegiatan::Tercatat,

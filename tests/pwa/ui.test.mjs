@@ -30,7 +30,7 @@ function buatDunia({ geo = ['ok'], posisi = 'dekat', mustChange = false, izinLai
 
     const buatCatatan = (jenis, tambahan = {}) => ({
         id: ++server.nomor, jenis, jenis_label: jenis, kategori_izin: null, kategori_label: null, status: 'tercatat', status_label: 'Tercatat',
-        tanggal: '2026-11-14', waktu: '2026-11-14T10:32:05+07:00', jam: '10:32:05', tujuan: null, nama_lokasi: null, lokasi_aktual: null,
+        tanggal: '2026-11-14', waktu: '2026-11-14T07:32:05+07:00', jam: '07:32:05', tujuan: null, nama_lokasi: null, lokasi_aktual: null,
         jarak_kantor_meter: null, alasan: null, ada_lampiran: false, alasan_penolakan: null, pengganti: null, ...tambahan,
     });
 
@@ -56,7 +56,7 @@ function buatDunia({ geo = ['ok'], posisi = 'dekat', mustChange = false, izinLai
         if (path === '/aktivitas/ringkasan') {
             return server.mustChange
                 ? json(403, { message: 'Ganti Password dulu.', kode: 'wajib_ganti_password' })
-                : json(200, { tanggal: '2026-11-14', waktu_server: '2026-11-14T10:32:05+07:00', hari_ini: server.hariIni, izin_lainnya: server.izinLainnya, order_driver: [{id: 1, berangkat: '2026-11-14 10:00:00', tujuan: 'Gudang PT Maju Jaya, Cikarang', instruksi: 'Antar barang', pemberi_instruksi: 'PT Contoh'}], ...ringkasan });
+                : json(200, { tanggal: '2026-11-14', waktu_server: '2026-11-14T07:32:05+07:00', hari_ini: server.hariIni, izin_lainnya: server.izinLainnya, order_driver: [{id: 1, berangkat: '2026-11-14 10:00:00', tujuan: 'Gudang PT Maju Jaya, Cikarang', instruksi: 'Antar barang', pemberi_instruksi: 'PT Contoh'}], ...ringkasan });
         }
         if (path.startsWith('/aktivitas?bulan=')) {
             return json(200, { bulan: '2026-11', ringkasan: { standby: 1 }, data: server.hariIni, absensi_lama: [{ id: 1, tanggal: '2026-11-03', status: 'hadir', status_label: 'Hadir', jam_masuk: '07:55:00', jam_pulang: '17:01:00' }] });
@@ -170,7 +170,7 @@ test('login NIP + Password langsung ke halaman Absen dengan satu tombol utama', 
     assert.equal(d.w.localStorage.getItem('pt.token'), 'TOKEN-PALSU');
 
     assert.match(teks(d.doc), /Budi Santoso/);
-    assert.match($(d, '#jam').textContent, /^10:32:\d\d$/); // jam mengikuti server (WIB)
+    assert.match($(d, '#jam').textContent, /^07:32:\d\d$/); // jam mengikuti server (WIB)
     assert.equal($(d, '#tombol-absen').textContent, 'Absen');
     assert.equal(d.doc.querySelectorAll('.tombol-absen').length, 1, 'hanya satu tombol utama');
     assert.equal($(d, '#sheet'), null, 'pilihan belum tampil sebelum tombol ditekan');

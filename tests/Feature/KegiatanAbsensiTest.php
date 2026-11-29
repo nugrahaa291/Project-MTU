@@ -102,8 +102,18 @@ class KegiatanAbsensiTest extends TestCase
 
     /* ----------------------------------------------------------- standby */
 
+    public function test_batas_jam_standby_mengikuti_server(): void
+    {
+        foreach (['06:59:59' => 422, '07:00:00' => 201, '08:00:00' => 201, '08:00:01' => 422] as $jam => $status) {
+            $this->travelTo(CarbonImmutable::parse('2026-11-14 '.$jam, 'Asia/Jakarta'));
+            $this->kirim('standby', $this->masukApi(), ['kunci' => $this->kunci()])->assertStatus($status);
+        }
+        $this->assertDatabaseCount('kegiatan_absensi', 2);
+    }
+
     public function test_standby_langsung_tercatat_tanpa_lokasi_selfie_atau_keterangan(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-11-14 07:32:05', 'Asia/Jakarta'));
         $k = $this->karyawan();
         $header = $this->masukApi($k);
         $lain = $this->karyawan();
@@ -117,7 +127,7 @@ class KegiatanAbsensiTest extends TestCase
         $this->assertSame(JenisKegiatan::Standby, $catatan->jenis);
         $this->assertSame(StatusKegiatan::Tercatat, $catatan->status);
         $this->assertSame('2026-11-14', $catatan->tanggal->toDateString());
-        $this->assertSame('10:32:05', $catatan->waktuWib()->format('H:i:s')); // jam SERVER dalam WIB
+        $this->assertSame('07:32:05', $catatan->waktuWib()->format('H:i:s')); // jam SERVER dalam WIB
         $this->assertNull($catatan->foto);
         $this->assertNull($catatan->lat_aktual);
         $this->assertNull($catatan->tujuan);
@@ -126,6 +136,7 @@ class KegiatanAbsensiTest extends TestCase
 
     public function test_standby_kirim_ulang_dengan_kunci_sama_tidak_membuat_catatan_ganda(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-11-14 07:32:05', 'Asia/Jakarta'));
         $header = $this->masukApi();
         $kunci = $this->kunci();
 
@@ -141,6 +152,7 @@ class KegiatanAbsensiTest extends TestCase
 
     public function test_kunci_wajib_dan_tidak_boleh_dipakai_untuk_jenis_lain(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-11-14 07:32:05', 'Asia/Jakarta'));
         $header = $this->masukApi();
         $kunci = $this->kunci();
 
@@ -154,6 +166,7 @@ class KegiatanAbsensiTest extends TestCase
 
     public function test_kunci_tidak_bisa_membaca_catatan_karyawan_lain(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-11-14 07:32:05', 'Asia/Jakarta'));
         $kunci = $this->kunci();
         $this->kirim('standby', $this->masukApi(), ['kunci' => $kunci])->assertCreated();
 
@@ -362,6 +375,7 @@ class KegiatanAbsensiTest extends TestCase
 
     public function test_rekap_harian_menggabungkan_aktivitas_absensi_lama_dan_jadwal(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-11-14 07:32:05', 'Asia/Jakarta'));
         $driver = $this->karyawan();
         $header = $this->masukApi($driver);
         foreach (['2026-11-13', '2026-11-14', '2026-11-15'] as $tgl) {
@@ -595,6 +609,7 @@ class KegiatanAbsensiTest extends TestCase
 
     public function test_ringkasan_dan_riwayat_hanya_milik_karyawan_yang_login(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-11-14 07:32:05', 'Asia/Jakarta'));
         $saya = $this->karyawan();
         $lain = $this->karyawan();
         $header = $this->masukApi($saya);
