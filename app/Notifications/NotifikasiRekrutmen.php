@@ -37,22 +37,46 @@ class NotifikasiRekrutmen extends Notification
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $mail = (new MailMessage)
-            ->subject($this->judul)
-            ->greeting('Halo, '.($notifiable->nama ?? 'Pelamar'))
-            ->line($this->pesan);
+        $warna = $this->data['warna'] ?? null;
+        $level = match ($warna) {
+            'green' => 'success',
+            'red' => 'error',
+            default => 'info',
+        };
+        $isAcceptance = $this->judul === 'Lamaran Diterima';
+        $actionUrl = route('pelamar.riwayat');
 
-        if (isset($this->data['status'])) {
-            $mail->line('Status lamaran: '.$this->data['status']);
+        if ($isAcceptance && isset($this->data['lamaran_id'])) {
+            $actionUrl .= '#buat-akun-karyawan-'.$this->data['lamaran_id'];
         }
 
+        $mail = (new MailMessage)
+            ->subject($this->judul)
+            ->greeting('Yth. '.($notifiable->nama ?? 'Pelamar').',')
+            ->line($this->pesan)
+            ->salutation('Hormat kami, HRD PT MTU')
+            ->level($level)
+            ->view(['mail.rekrutmen', 'mail.rekrutmen-text'], [
+                'statusLamaran' => $this->data['status'] ?? null,
+                'warnaStatus' => $warna,
+            ]);
+
         if (isset($this->data['jadwal'])) {
-            $mail->line('Jadwal: '.$this->data['jadwal'])
-                ->line('Alamat: '.$this->data['alamat'])
+            $mail->line('Jadwal interview (WIB): '.$this->data['jadwal'])
+                ->line('Alamat interview: '.$this->data['alamat'])
                 ->line('Narahubung: '.$this->data['narahubung']);
         }
 
-        return $mail->action('Lihat Lamaran Saya', route('pelamar.riwayat'));
+        if (isset($this->data['jadwal_kerja'])) {
+            $mail->line('Jadwal mulai kerja (WIB): '.$this->data['jadwal_kerja'])
+                ->line('Lokasi kerja: '.$this->data['lokasi_kerja'])
+                ->line('Narahubung: '.$this->data['narahubung_kerja']);
+        }
+
+        return $mail->action(
+            $isAcceptance ? 'Buat Akun Karyawan' : 'Lihat Lamaran Saya',
+            $actionUrl,
+        );
     }
 
     /**

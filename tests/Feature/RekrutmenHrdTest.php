@@ -334,7 +334,8 @@ class RekrutmenHrdTest extends TestCase
         $this->actingAs($lain, 'pelamar')->post(route('pelamar.aktivasi', $lamaran), ['bersedia' => 1])->assertNotFound();
         $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))
             ->assertSee($jadwal->translatedFormat('l, d F Y, H.i').' WIB')
-            ->assertDontSee('seragam');
+            ->assertDontSee('seragam')
+            ->assertSee('id="buat-akun-karyawan-'.$lamaran->id.'"', false);
         $this->post(route('pelamar.aktivasi', $lamaran))->assertSessionHasErrors('bersedia');
         $this->post(route('pelamar.aktivasi', $lamaran), ['bersedia' => 1])->assertSessionHas('success');
         $this->assertTrue(Hash::check('Awal12345', $pelamar->fresh()->user->password));
@@ -540,13 +541,71 @@ class RekrutmenHrdTest extends TestCase
         $this->actingAs($hrd)->post(route('hrd.lamaran.terima', $lamaran), $this->penerimaan())->assertSessionHas('success');
         $this->assertSame(StatusLamaran::Diterima, $lamaran->fresh()->status);
         $this->assertSame('green', $lamaran->fresh()->warnaPublik());
-        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))->assertSee('Lolos Seleksi');
+        $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))
+            ->assertSee('Lolos Seleksi')
+            ->assertSee('Menunggu Pembuatan Akun Karyawan');
         $this->actingAs($hrd);
         $this->post(route('hrd.lamaran.terima', $lamaran), $this->penerimaan())->assertSessionHas('error');
         Notification::assertSentToTimes($pelamar, NotifikasiRekrutmen::class, 3);
         Notification::assertSentTo($pelamar, NotifikasiRekrutmen::class, fn ($notification, $channels) => $notification->judul === 'Lamaran Diterima'
             && $notification->data['warna'] === 'green'
+            && $notification->data['status'] === 'Lolos Seleksi · Menunggu Pembuatan Akun Karyawan'
+            && $notification->pesan === 'Selamat, Anda diterima di PT MTU. Silakan masuk ke akun pelamar untuk meninjau jadwal kerja. Apabila Anda bersedia bergabung, centang persetujuan pada halaman tersebut sebelum membuat akun karyawan.'
             && in_array('mail', $channels, true));
+    }
+
+    public function test_email_rekrutmen_menampilkan_brand_dan_warna_status_dengan_bahasa_formal(): void
+    {
+        $pelamar = new Pelamar;
+        $pelamar->nama = 'Sari';
+
+        foreach ([
+            ['warna' => 'green', 'status' => 'Lolos Interview', 'latar' => '#dcfce7'],
+            ['warna' => 'red', 'status' => 'Tidak Lolos Interview', 'latar' => '#fee2e2'],
+        ] as $hasil) {
+            $notifikasi = new NotifikasiRekrutmen(
+                $hasil['status'],
+                'Pemberitahuan hasil seleksi lamaran Anda.',
+                ['status' => $hasil['status'], 'warna' => $hasil['warna']],
+            );
+            $email = $notifikasi->toMail($pelamar);
+            $html = (string) $email->render();
+
+            $this->assertSame('Hormat kami, HRD PT MTU', $email->salutation);
+            $this->assertStringContainsString('Yth. Sari,', $html);
+            $this->assertStringContainsString('PT MTU', $html);
+            $this->assertStringNotContainsString('Portal PT', $html);
+            $this->assertStringContainsString($hasil['status'], $html);
+            $this->assertStringContainsString($hasil['latar'], $html);
+            $this->assertStringContainsString('background-color: #303139', $html);
+        }
+    }
+
+    public function test_email_penerimaan_mengarah_ke_form_akun_dan_memuat_persetujuan_jadwal(): void
+    {
+        $pelamar = new Pelamar;
+        $pelamar->nama = 'Sari';
+        $pesan = 'Selamat, Anda diterima di PT MTU. Silakan masuk ke akun pelamar untuk meninjau jadwal kerja. Apabila Anda bersedia bergabung, centang persetujuan pada halaman tersebut sebelum membuat akun karyawan.';
+        $notifikasi = new NotifikasiRekrutmen('Lamaran Diterima', $pesan, [
+            'lamaran_id' => 123,
+            'status' => 'Lolos Seleksi · Menunggu Pembuatan Akun Karyawan',
+            'warna' => 'green',
+            'jadwal_kerja' => 'Senin, 7 Desember 2026, 08.00 WIB',
+            'lokasi_kerja' => 'Kantor Karawang',
+            'narahubung_kerja' => 'HRD',
+        ]);
+        $email = $notifikasi->toMail($pelamar);
+        $html = (string) $email->render();
+        $text = view($email->view[1], $email->data())->render();
+
+        $this->assertSame('Buat Akun Karyawan', $email->actionText);
+        $this->assertSame(route('pelamar.riwayat').'#buat-akun-karyawan-123', $email->actionUrl);
+        $this->assertStringContainsString('centang persetujuan', $html);
+        $this->assertStringContainsString('Jadwal mulai kerja (WIB)', $html);
+        $this->assertStringContainsString('Kantor Karawang', $html);
+        $this->assertStringContainsString('PT MTU', $text);
+        $this->assertStringContainsString('Hormat kami, HRD PT MTU', $text);
+        $this->get(route('pelamar.riwayat'))->assertRedirect(route('pelamar.login'));
     }
 
     public function test_status_tidak_lolos_pemberkasan_lama_tetap_terlihat_di_riwayat(): void

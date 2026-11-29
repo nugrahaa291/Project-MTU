@@ -19,7 +19,7 @@
         @if ($lamaran->aktivasi_pada)
             <p>NIP: <strong>{{ $pelamar->user?->karyawan?->nip }}</strong></p>
         @else
-            <form class="space-y-2" method="post" action="{{ route('pelamar.aktivasi', $lamaran) }}"
+            <form id="buat-akun-karyawan-{{ $lamaran->id }}" class="space-y-2" method="post" action="{{ route('pelamar.aktivasi', $lamaran) }}"
                   data-persetujuan-aktivasi>
                 @csrf
                 @if (! $pelamar->user_id && ! $pelamar->password)

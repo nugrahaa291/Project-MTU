@@ -197,7 +197,7 @@ class LamaranController extends Controller
 
         return $this->jalankan(function () use ($request, $lamaran, $data) {
             $this->rekrutmen->tolakBerkas($lamaran, $data['verifikasi'] ?? [], $data['alasan_seleksi'], $request->user()->id);
-            $gagalEmail = $this->kirimNotifikasi($lamaran->fresh(), 'Tidak Lolos Seleksi Berkas', 'Mohon maaf, kualifikasi Anda belum sesuai dengan persyaratan lowongan.');
+            $gagalEmail = $this->kirimNotifikasi($lamaran->fresh(), 'Tidak Lolos Seleksi Berkas', 'Mohon maaf, Anda belum memenuhi kualifikasi yang dipersyaratkan untuk posisi ini.');
             if ($gagalEmail) {
                 return back()->with('error', $gagalEmail);
             }
@@ -238,7 +238,7 @@ class LamaranController extends Controller
         });
         if ($berubah === true) {
             $lamaran->refresh();
-            $gagalEmail = $this->kirimNotifikasi($lamaran, 'Lolos Seleksi Berkas - Undangan Interview', 'Selamat, Anda lolos seleksi berkas. Silakan hadir pada jadwal interview berikut.', [
+            $gagalEmail = $this->kirimNotifikasi($lamaran, 'Lolos Seleksi Berkas - Undangan Interview', 'Selamat, Anda dinyatakan lolos seleksi berkas. Silakan hadir pada jadwal interview berikut.', [
                 'jadwal' => $lamaran->jadwal_interview->translatedFormat('l, d F Y, H.i').' WIB',
                 'alamat' => $lamaran->lokasi_interview,
                 'narahubung' => $lamaran->kontak_interview,
@@ -264,7 +264,7 @@ class LamaranController extends Controller
                 $gagalEmail = $this->kirimNotifikasi(
                     $lamaran,
                     'Tidak Lolos Interview',
-                    'Mohon maaf, lamaran Anda tidak dapat dilanjutkan karena Anda tidak hadir pada jadwal interview.',
+                    'Mohon maaf, lamaran Anda tidak dapat dilanjutkan karena Anda tidak hadir pada jadwal interview yang telah ditetapkan.',
                 );
                 if ($gagalEmail) {
                     return back()->with('error', $gagalEmail);
@@ -287,7 +287,7 @@ class LamaranController extends Controller
             $gagalEmail = $this->kirimNotifikasi(
                 $lamaran,
                 'Lolos Interview',
-                'Selamat, Anda dinyatakan lolos interview dan dapat melanjutkan ke proses penerimaan.',
+                'Selamat, Anda dinyatakan lolos interview dan dapat melanjutkan ke tahap penerimaan.',
             );
             if ($gagalEmail) {
                 return back()->with('error', $gagalEmail);
@@ -305,7 +305,7 @@ class LamaranController extends Controller
             $gagalEmail = $this->kirimNotifikasi(
                 $lamaran,
                 'Tidak Lolos Interview',
-                'Mohon maaf, Anda dinyatakan tidak lolos interview.',
+                'Mohon maaf, Anda belum dinyatakan lolos interview.',
             );
             if ($gagalEmail) {
                 return back()->with('error', $gagalEmail);
@@ -322,12 +322,16 @@ class LamaranController extends Controller
         return $this->jalankan(function () use ($request, $lamaran, $data) {
             $this->rekrutmen->terima($lamaran, $data, $request->user()->id);
             $lamaran->refresh();
-            $gagalEmail = $this->kirimNotifikasi($lamaran, 'Lamaran Diterima', 'Selamat, Anda diterima. Silakan buka Lamaran Saya untuk melihat informasi mulai kerja.');
+            $gagalEmail = $this->kirimNotifikasi($lamaran, 'Lamaran Diterima', 'Selamat, Anda diterima di PT MTU. Silakan masuk ke akun pelamar untuk meninjau jadwal kerja. Apabila Anda bersedia bergabung, centang persetujuan pada halaman tersebut sebelum membuat akun karyawan.', [
+                'jadwal_kerja' => $lamaran->mulai_kerja->translatedFormat('l, d F Y, H.i').' WIB',
+                'lokasi_kerja' => $lamaran->lokasi_kerja,
+                'narahubung_kerja' => $lamaran->kontak_kerja,
+            ]);
             if ($gagalEmail) {
                 return back()->with('error', $gagalEmail);
             }
 
-            return back()->with('success', 'Pelamar lolos seleksi dan menunggu aktivasi.');
+            return back()->with('success', 'Pelamar lolos seleksi dan menunggu pembuatan akun karyawan.');
         });
     }
 
