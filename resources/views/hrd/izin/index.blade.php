@@ -26,6 +26,7 @@
                 <div class="mt-4 grid gap-4 md:grid-cols-2">
                     <form method="POST" action="{{ route('admin.izin.setujui', $g) }}" class="grid min-w-0 content-end gap-2 rounded-lg border-l-2 border-brand bg-slate-50 p-4" data-konfirmasi="Setujui izin {{ $g->karyawan->nama }} dengan pengganti yang dipilih?">
                         @csrf
+                        @if ($g->kategori_izin->value === 'lainnya')
                         <label class="label" for="pengganti-{{ $g->id }}">Karyawan pengganti ({{ $wajibPengganti ? 'wajib' : 'opsional' }})</label>
                         <select id="pengganti-{{ $g->id }}" name="pengganti_id" class="input" @required($wajibPengganti)>
                             <option value="">Pilih pengganti...</option>
@@ -35,6 +36,7 @@
                                 <option value="{{ $k->id }}" @disabled($izin)>{{ $k->nama }} ({{ $k->nip }}){{ $izin ? ' - sedang izin' : '' }}</option>
                             @endforeach
                         </select>
+                        @endif
                         <button class="btn btn-primary w-full">Setujui</button>
                     </form>
 
@@ -63,7 +65,7 @@
                         <td><x-badge :warna="$g->status->warna()">{{ $g->status->label() }}</x-badge></td>
                         <td class="text-sm">
                             @if ($g->pengganti) Pengganti: <strong>{{ $g->pengganti->nama }}</strong> @endif
-                            @if ($g->status === \App\Enums\StatusKegiatan::Disetujui)
+                            @if ($g->kategori_izin->value === 'lainnya' && $g->status === \App\Enums\StatusKegiatan::Disetujui)
                                 <form method="post" action="{{ route('admin.izin.pengganti', $g) }}" class="flex gap-2">
                                     @csrf
                                     <select class="input" name="pengganti_id" aria-label="Pilih pengganti" required>

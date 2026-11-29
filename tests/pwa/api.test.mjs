@@ -21,21 +21,17 @@ test('login memakai NIP + Password (JSON) dan tanpa token', async () => {
     assert.deepEqual(JSON.parse(opsi.body), { nip: 'MTU-0123', password: '482913', device_name: 'PWA Android x' });
 });
 
-test('standby hanya mengirim kunci; order dan izin mengirim multipart tanpa Content-Type manual', async () => {
+test('order dan izin mengirim multipart tanpa Content-Type manual', async () => {
     const dipanggil = [];
     const api = buatApi({ ambilToken: () => 't', fetchFn: async (u, o) => { dipanggil.push({ u, o }); return balas(201, {})(); } });
-
-    await api.standby('kunci-standby-0123456789');
-    assert.equal(dipanggil[0].u, '/api/aktivitas/standby');
-    assert.deepEqual(JSON.parse(dipanggil[0].o.body), { kunci: 'kunci-standby-0123456789' });
 
     const form = new FormData();
     form.append('a', '1');
     await api.order(form);
     await api.izin(form);
-    assert.equal(dipanggil[1].u, '/api/aktivitas/order');
-    assert.equal(dipanggil[2].u, '/api/aktivitas/izin');
-    for (const i of [1, 2]) {
+    assert.equal(dipanggil[0].u, '/api/aktivitas/order');
+    assert.equal(dipanggil[1].u, '/api/aktivitas/izin');
+    for (const i of [0, 1]) {
         assert.equal(dipanggil[i].o.method, 'POST');
         assert.equal(dipanggil[i].o.body, form);
         assert.equal(dipanggil[i].o.headers['Content-Type'], undefined);

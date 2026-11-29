@@ -52,7 +52,6 @@ export function buatApi({ fetchFn = (...a) => fetch(...a), ambilToken, saatTidak
         me: () => minta('GET', '/me'),
         gantiPassword: (payload) => minta('PUT', '/password', { json: payload }),
         ringkasan: () => minta('GET', '/aktivitas/ringkasan'),
-        standby: (kunci) => minta('POST', '/aktivitas/standby', { json: { kunci } }),
         order: (form) => minta('POST', '/aktivitas/order', { form }),
         klarifikasi: (id, tahap, form) => minta('POST', `/aktivitas/order/${id}/${tahap}/klarifikasi`, { form }),
         izin: (form) => minta('POST', '/aktivitas/izin', { form }),

@@ -44,33 +44,6 @@ class KegiatanAbsensiService
     /**
      * @return array{0: KegiatanAbsensi, 1: bool}  [catatan, barudibuat]
      */
-    public function standby(Karyawan $karyawan, string $kunci): array
-    {
-        $this->pastikanAktif($karyawan);
-
-        return DB::transaction(function () use ($karyawan, $kunci) {
-            Karyawan::whereKey($karyawan->id)->lockForUpdate()->firstOrFail();
-            if ($ada = $this->sudahAda($karyawan, $kunci, JenisKegiatan::Standby)) {
-                return [$ada, false];
-            }
-            $sebelumnya = $karyawan->kegiatan()->whereDate('tanggal', $this->waktu->sekarang()->toDateString())
-                ->where('jenis', JenisKegiatan::Standby)->first();
-            if ($sebelumnya) {
-                return [$sebelumnya, false];
-            }
-
-            $jam = $this->waktu->sekarang()->format('H:i:s');
-            if ($jam < '07:00:00' || $jam > '08:00:00') {
-                throw new AbsensiException('Standby dibuka pukul 07.00 sampai 08.00 sesuai jam server.', 422, 'standby_di_luar_jam');
-            }
-
-            return $this->simpan($karyawan, $kunci, [
-                'jenis' => JenisKegiatan::Standby,
-                'status' => StatusKegiatan::Tercatat,
-            ]);
-        });
-    }
-
     /**
      * Order: tujuan + lokasi aktual HP + selfie wajib lengkap. Posisi di luar radius kantor TETAP boleh.
      *
@@ -115,6 +88,9 @@ class KegiatanAbsensiService
                 $tugas = OrderDriver::where('karyawan_id', $karyawan->id)->lockForUpdate()->findOrFail($orderId);
                 if ($ada = $this->periksaTahap($tugas, $tahap, $kunci)) {
                     return [$ada, false];
+                }
+                if ($tahap === 'berangkat' && OrderDriver::sedangBerjalan()->where('karyawan_id', $pegawai->id)->exists()) {
+                    throw new AbsensiException('Selesaikan order sebelumnya terlebih dahulu.', 409, 'order_berjalan');
                 }
                 $tanggal = $this->waktu->sekarang()->toDateString();
                 if ($tahap === 'berangkat' && ($pegawai->jadwalLibur()->whereDate('tanggal', $tanggal)->exists() ||
@@ -182,7 +158,7 @@ class KegiatanAbsensiService
      *
      * @return array{0: KegiatanAbsensi, 1: bool}
      */
-    public function izin(Karyawan $karyawan, string $kunci, KategoriIzin $kategori, ?string $alasan, ?UploadedFile $lampiran): array
+    public function izin(Karyawan $karyawan, string $kunci, KategoriIzin $kategori, ?string $alasan, ?UploadedFile $lampiran, ?string $tanggal = null): array
     {
         $this->pastikanAktif($karyawan);
 
@@ -195,8 +171,9 @@ class KegiatanAbsensiService
         $berkasBaru = [];
 
         if ($kategori === KategoriIzin::Libur) {
-            throw new AbsensiException('Libur mengikuti jadwal. Untuk perubahan mendadak, ajukan izin lain-lain.', 422, 'libur_dari_jadwal');
-        } elseif ($kategori === KategoriIzin::Sakit) {
+            $data['tanggal'] = $tanggal;
+        }
+        if ($kategori === KategoriIzin::Sakit) {
             if ($lampiran === null && Pengaturan::ambil('wajib_skd', '1') === '1') {
                 throw new AbsensiException('Surat Keterangan Dokter (SKD) wajib diunggah untuk izin sakit.', 422, 'skd_wajib');
             }
@@ -219,7 +196,14 @@ class KegiatanAbsensiService
         }
 
         try {
-            return $this->simpan($karyawan, $kunci, $data, $berkasBaru);
+            return DB::transaction(function () use ($karyawan, $kunci, $data, $berkasBaru, $kategori, $tanggal) {
+                Karyawan::whereKey($karyawan->id)->lockForUpdate()->firstOrFail();
+                if ($kategori === KategoriIzin::Libur && ($karyawan->jadwalLibur()->whereDate('tanggal', $tanggal)->exists()
+                    || $karyawan->kegiatan()->where('jenis', 'izin')->whereDate('tanggal', $tanggal)->where('kunci', '!=', $kunci)->whereIn('status', ['menunggu', 'tercatat', 'disetujui'])->exists())) {
+                    throw new AbsensiException('Tanggal tersebut sudah memiliki jadwal libur atau izin.', 422, 'tanggal_tidak_tersedia');
+                }
+                return $this->simpan($karyawan, $kunci, $data, $berkasBaru);
+            });
         } catch (Throwable $e) {
             foreach ($berkasBaru as $berkas) {
                 Storage::disk('local')->delete($berkas);
@@ -233,7 +217,7 @@ class KegiatanAbsensiService
     {
         $this->pastikanAdmin($admin);
 
-        if ($pengganti === null && Pengaturan::ambil('wajib_pengganti', '1') === '1') {
+        if ($izin->kategori_izin === KategoriIzin::Lainnya && $pengganti === null && Pengaturan::ambil('wajib_pengganti', '1') === '1') {
             throw new AbsensiException('Izin hanya dapat disetujui setelah memilih karyawan pengganti.', 422, 'pengganti_wajib');
         }
 
@@ -243,6 +227,9 @@ class KegiatanAbsensiService
             $this->pastikanMenunggu($izin);
             Karyawan::whereKey(array_filter([$izin->karyawan_id, $pengganti?->id]))->orderBy('id')->lockForUpdate()->get(['id']);
             $tanggal = $izin->tanggal->toDateString();
+            if (OrderDriver::where('karyawan_id', $izin->karyawan_id)->whereNull('dibatalkan_pada')->whereNull('kegiatan_id')->whereDate('berangkat', $tanggal)->exists()) {
+                throw new AbsensiException('Sesuaikan order terjadwal sebelum menyetujui izin.', 422, 'pemohon_ditugaskan');
+            }
             if (JadwalDriver::whereDate('tanggal', $tanggal)->where('driver_pengganti_id', $izin->karyawan_id)->exists()
                 || KegiatanAbsensi::whereDate('tanggal', $tanggal)->where('pengganti_id', $izin->karyawan_id)->where('status', StatusKegiatan::Disetujui)->exists()) {
                 throw new AbsensiException('Pemohon masih dijadwalkan sebagai pengganti. Periksa penugasan sebelum menyetujui izin.', 422, 'pemohon_ditugaskan');
@@ -356,7 +343,7 @@ class KegiatanAbsensiService
     private function pastikanMenunggu(KegiatanAbsensi $izin): void
     {
         $bisa = $izin->jenis === JenisKegiatan::Izin
-            && $izin->kategori_izin === KategoriIzin::Lainnya
+            && in_array($izin->kategori_izin, [KategoriIzin::Libur, KategoriIzin::Lainnya], true)
             && $izin->status === StatusKegiatan::Menunggu;
 
         if (! $bisa) {
@@ -394,7 +381,7 @@ class KegiatanAbsensiService
                 ...$data,
                 'karyawan_id' => $karyawan->id,
                 'kunci' => $kunci,
-                'tanggal' => $sekarang->toDateString(),
+                'tanggal' => $data['tanggal'] ?? $sekarang->toDateString(),
                 'dicatat_pada' => now(),
             ]);
         } catch (UniqueConstraintViolationException) {

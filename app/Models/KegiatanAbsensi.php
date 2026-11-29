@@ -60,7 +60,7 @@ class KegiatanAbsensi extends Model
     public function scopeIzinMenunggu(Builder $query): Builder
     {
         return $query->where('jenis', JenisKegiatan::Izin->value)
-            ->where('kategori_izin', KategoriIzin::Lainnya->value)
+            ->whereIn('kategori_izin', [KategoriIzin::Lainnya->value, KategoriIzin::Libur->value])
             ->where('status', StatusKegiatan::Menunggu->value);
     }
 

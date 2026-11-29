@@ -93,89 +93,35 @@ class KegiatanAbsensiTest extends TestCase
 
     public function test_tanpa_token_ditolak_dan_hrd_tidak_bisa_memakai_api_karyawan(): void
     {
-        $this->postJson('/api/aktivitas/standby', ['kunci' => $this->kunci()])->assertUnauthorized();
+        $this->postJson('/api/aktivitas/izin', ['kunci' => $this->kunci()])->assertUnauthorized();
 
         Sanctum::actingAs($this->hrd());
-        $this->postJson('/api/aktivitas/standby', ['kunci' => $this->kunci()])->assertForbidden();
+        $this->postJson('/api/aktivitas/izin', ['kunci' => $this->kunci()])->assertForbidden();
         $this->assertSame(0, KegiatanAbsensi::count());
     }
 
-    /* ----------------------------------------------------------- standby */
-
-    public function test_batas_jam_standby_mengikuti_server(): void
+    public function test_standby_dihapus_dan_libur_bisa_diajukan(): void
     {
-        foreach (['06:59:59' => 422, '07:00:00' => 201, '08:00:00' => 201, '08:00:01' => 422] as $jam => $status) {
-            $this->travelTo(CarbonImmutable::parse('2026-11-14 '.$jam, 'Asia/Jakarta'));
-            $this->kirim('standby', $this->masukApi(), ['kunci' => $this->kunci()])->assertStatus($status);
-        }
-        $this->assertDatabaseCount('kegiatan_absensi', 2);
-    }
-
-    public function test_standby_langsung_tercatat_tanpa_lokasi_selfie_atau_keterangan(): void
-    {
-        $this->travelTo(CarbonImmutable::parse('2026-11-14 07:32:05', 'Asia/Jakarta'));
-        $k = $this->karyawan();
-        $header = $this->masukApi($k);
-        $lain = $this->karyawan();
-
-        // "karyawan_id" dan "waktu" dari kiriman TIDAK dipakai: identitas dari akun login, waktu dari server
-        $this->kirim('standby', $header, ['kunci' => $this->kunci(), 'karyawan_id' => $lain->id, 'waktu' => '2020-01-01 00:00:00'])
-            ->assertCreated()->assertJsonPath('kegiatan.jenis', 'standby')->assertJsonPath('duplikat', false);
-
-        $catatan = KegiatanAbsensi::firstOrFail();
-        $this->assertSame($k->id, $catatan->karyawan_id);
-        $this->assertSame(JenisKegiatan::Standby, $catatan->jenis);
-        $this->assertSame(StatusKegiatan::Tercatat, $catatan->status);
-        $this->assertSame('2026-11-14', $catatan->tanggal->toDateString());
-        $this->assertSame('07:32:05', $catatan->waktuWib()->format('H:i:s')); // jam SERVER dalam WIB
-        $this->assertNull($catatan->foto);
-        $this->assertNull($catatan->lat_aktual);
-        $this->assertNull($catatan->tujuan);
-        $this->assertSame([], Storage::disk('local')->allFiles());
-    }
-
-    public function test_standby_kirim_ulang_dengan_kunci_sama_tidak_membuat_catatan_ganda(): void
-    {
-        $this->travelTo(CarbonImmutable::parse('2026-11-14 07:32:05', 'Asia/Jakarta'));
         $header = $this->masukApi();
-        $kunci = $this->kunci();
-
-        $this->kirim('standby', $header, ['kunci' => $kunci])->assertCreated()->assertJsonPath('duplikat', false);
-        $this->kirim('standby', $header, ['kunci' => $kunci])->assertOk()->assertJsonPath('duplikat', true);
-        $this->kirim('standby', $header, ['kunci' => $kunci])->assertOk()->assertJsonPath('duplikat', true);
-
-        $this->assertSame(1, KegiatanAbsensi::count());
-
-        $this->kirim('standby', $header, ['kunci' => $this->kunci()])->assertOk()->assertJsonPath('duplikat', true);
-        $this->assertSame(1, KegiatanAbsensi::count());
+        $this->kirim('standby', $header, ['kunci' => $this->kunci()])->assertNotFound();
+        $this->kirim('izin', $header, ['kunci' => $this->kunci(), 'kategori' => 'libur', 'tanggal' => '2026-11-16', 'alasan' => 'Acara keluarga'])
+            ->assertCreated()->assertJsonPath('kegiatan.tanggal', '2026-11-16')->assertJsonPath('kegiatan.status', 'menunggu');
+        $izin = KegiatanAbsensi::sole();
+        $this->actingAs($this->admin())->post(route('admin.izin.setujui', $izin))->assertSessionHas('success');
+        $this->assertSame(StatusKegiatan::Disetujui, $izin->fresh()->status);
     }
 
-    public function test_kunci_wajib_dan_tidak_boleh_dipakai_untuk_jenis_lain(): void
+    public function test_driver_bisa_ditugaskan_lagi_setelah_bukti_selesai_dikirim(): void
     {
-        $this->travelTo(CarbonImmutable::parse('2026-11-14 07:32:05', 'Asia/Jakarta'));
-        $header = $this->masukApi();
-        $kunci = $this->kunci();
-
-        $this->kirim('standby', $header, [])->assertStatus(422)->assertJsonValidationErrors('kunci');
-        $this->kirim('standby', $header, ['kunci' => 'pendek'])->assertStatus(422)->assertJsonValidationErrors('kunci');
-
-        $this->kirim('standby', $header, ['kunci' => $kunci])->assertCreated();
-        $this->kirim('izin', $header, ['kunci' => $kunci, 'kategori' => 'libur'])->assertStatus(409)->assertJsonPath('kode', 'kunci_bentrok');
-        $this->assertSame(1, KegiatanAbsensi::count());
+        $driver = $this->karyawan();
+        $header = $this->masukApi($driver);
+        $awal = $this->dataOrder();
+        $kedua = $this->dataOrder();
+        $this->kirim('order', $header, $awal)->assertCreated();
+        $this->kirim('order', $header, $kedua)->assertConflict();
+        $this->kirim('order', $header, [...$awal, 'kunci' => $this->kunci(), 'tahap' => 'selesai'])->assertCreated();
+        $this->kirim('order', $header, $kedua)->assertCreated();
     }
-
-    public function test_kunci_tidak_bisa_membaca_catatan_karyawan_lain(): void
-    {
-        $this->travelTo(CarbonImmutable::parse('2026-11-14 07:32:05', 'Asia/Jakarta'));
-        $kunci = $this->kunci();
-        $this->kirim('standby', $this->masukApi(), ['kunci' => $kunci])->assertCreated();
-
-        // Karyawan lain memakai kunci yang sama: tetap catatan baru miliknya sendiri
-        $this->kirim('standby', $this->masukApi(), ['kunci' => $kunci])->assertCreated();
-        $this->assertSame(2, KegiatanAbsensi::count());
-    }
-
-    /* ------------------------------------------------------------- order */
 
     public function test_instruksi_pt_dijadwalkan_admin_dan_hanya_dijalankan_driver_yang_ditugaskan(): void
     {
@@ -367,7 +313,7 @@ class KegiatanAbsensiTest extends TestCase
         $header = $this->masukApi($k);
         $k->update(['aktif' => false]); // token masih hidup, tetapi data karyawan sudah nonaktif
 
-        $this->kirim('standby', $header, ['kunci' => $this->kunci()])->assertForbidden()->assertJsonPath('kode', 'karyawan_tidak_aktif');
+        $this->kirim('izin', $header, ['kategori' => 'lainnya', 'alasan' => 'Keperluan', 'kunci' => $this->kunci()])->assertForbidden()->assertJsonPath('kode', 'karyawan_tidak_aktif');
         $this->assertSame(0, KegiatanAbsensi::count());
     }
 
@@ -382,7 +328,6 @@ class KegiatanAbsensiTest extends TestCase
             $driver->jadwalDriver()->create(['tanggal' => $tgl, 'status_jadwal' => 'kerja', 'sumber' => 'import_pusat']);
         }
         $this->getJson('/api/aktivitas/ringkasan', $header)->assertJsonPath('jadwal', 'kerja');
-        $this->kirim('standby', $header, ['kunci' => $this->kunci()])->assertCreated();
         $keputusan = [];
         foreach (range(1, 2) as $i) {
             $awal = $this->dataOrder();
@@ -404,7 +349,7 @@ class KegiatanAbsensiTest extends TestCase
         $this->assertSame(2, $baris['order']);
         $this->assertSame(1, $baris['periksa']);
         $this->assertSame(0, $baris['sakit']);
-        $this->assertSame(1, $baris['belum']);
+        $this->assertSame(1, $baris['tanpa_penugasan']);
         $csv = $this->get($url.'&export=csv')->assertOk()->streamedContent();
         $rows = array_map(fn ($line) => str_getcsv($line, ';', '"', ''), explode("\n", trim($csv)));
         $this->assertSame('2', $rows[5][14]);
@@ -500,7 +445,7 @@ class KegiatanAbsensiTest extends TestCase
     public function test_libur_dibaca_dari_jadwal(): void
     {
         $this->kirim('izin', $this->masukApi(), ['kunci' => $this->kunci(), 'kategori' => 'libur'])
-            ->assertUnprocessable()->assertJsonPath('kode', 'libur_dari_jadwal');
+            ->assertUnprocessable()->assertJsonValidationErrors('tanggal');
         $this->assertDatabaseCount('kegiatan_absensi', 0);
     }
 
@@ -614,8 +559,9 @@ class KegiatanAbsensiTest extends TestCase
         $lain = $this->karyawan();
         $header = $this->masukApi($saya);
 
-        $this->kirim('standby', $header, ['kunci' => $this->kunci()])->assertCreated();
-        $this->kirim('standby', $this->masukApi($lain), ['kunci' => $this->kunci()])->assertCreated();
+        foreach ([$saya, $lain] as $pegawai) {
+            $pegawai->kegiatan()->create(['jenis' => 'standby', 'status' => 'tercatat', 'tanggal' => '2026-11-14', 'dicatat_pada' => now(), 'kunci' => $this->kunci()]);
+        }
         Absensi::create(['karyawan_id' => $saya->id, 'tanggal' => '2026-11-03', 'status' => 'hadir', 'jam_masuk' => '07:50:00']);
 
         $this->app['auth']->forgetGuards();

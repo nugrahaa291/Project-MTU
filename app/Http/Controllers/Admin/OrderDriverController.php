@@ -13,10 +13,19 @@ use Illuminate\View\View;
 
 class OrderDriverController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $tanggal = $request->validate(['tanggal' => ['nullable', 'date_format:Y-m-d']])['tanggal'] ?? now(config('absensi.timezone'))->toDateString();
+        $driver = Karyawan::aktif()->whereDate('tanggal_masuk', '<=', $tanggal)->withExists([
+            'jadwalLibur as libur' => fn ($q) => $q->whereDate('tanggal', $tanggal),
+            'kegiatan as selesai_dilaporkan' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('tahap_order', 'selesai')->whereIn('status', ['menunggu', 'klarifikasi']),
+            'kegiatan as izin' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('jenis', 'izin')->whereIn('status', ['tercatat', 'disetujui']),
+            'kegiatan as izin_menunggu' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('jenis', 'izin')->where('status', 'menunggu'),
+        ])->orderBy('nama')->get();
+        $berjalan = OrderDriver::sedangBerjalan()->pluck('karyawan_id')->flip();
+        $jadwal = OrderDriver::whereNull('dibatalkan_pada')->whereNull('kegiatan_id')->whereDate('berangkat', $tanggal)->orderBy('berangkat')->get()->groupBy('karyawan_id');
         return view('admin.order-driver', [
-            'driver' => Karyawan::aktif()->orderBy('nama')->get(),
+            'driver' => $driver, 'tanggal' => $tanggal, 'berjalan' => $berjalan, 'jadwal' => $jadwal,
             'daftar' => OrderDriver::with(['karyawan', 'bukti'])->latest('berangkat')->latest('id')->paginate(25),
         ]);
     }
@@ -85,8 +94,11 @@ class OrderDriverController extends Controller
                 if (! $driver->aktif || $driver->tanggal_masuk->toDateString() > $tanggal ||
                     $data['berangkat'] < now(config('absensi.timezone'))->startOfMinute()->format('Y-m-d H:i:s') ||
                     $driver->jadwalLibur()->whereDate('tanggal', $tanggal)->exists() ||
-                    $driver->kegiatan()->whereDate('tanggal', $tanggal)->where('jenis', 'izin')->whereIn('status', ['tercatat', 'disetujui'])->exists()) {
+                    $driver->kegiatan()->whereDate('tanggal', $tanggal)->where('jenis', 'izin')->whereIn('status', ['menunggu', 'tercatat', 'disetujui'])->exists()) {
                     throw ValidationException::withMessages(['berangkat' => 'Periksa waktu keberangkatan, masa kerja, jadwal libur, dan izin driver.']);
+                }
+                if ($tanggal === now(config('absensi.timezone'))->toDateString() && OrderDriver::sedangBerjalan()->where('karyawan_id', $driver->id)->exists()) {
+                    throw ValidationException::withMessages(['berangkat' => 'Driver sedang menjalankan order. Tunggu laporan selesai.']);
                 }
                 if (OrderDriver::where('karyawan_id', $driver->id)->where('berangkat', $data['berangkat'])->whereNull('dibatalkan_pada')->exists()) {
                     throw ValidationException::withMessages(['berangkat' => 'Driver sudah memiliki order pada jam tersebut.']);

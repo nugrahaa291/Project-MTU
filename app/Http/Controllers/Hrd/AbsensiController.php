@@ -133,7 +133,7 @@ class AbsensiController extends Controller
             $daftarProyek[] = config('absensi.proyek_default');
         }
 
-        $statusFilter = $request->validate(['status' => ['nullable', Rule::in([...array_column(StatusAbsensi::cases(), 'value'), 'belum', 'menunggu', 'periksa', 'libur_terjadwal'])]])['status'] ?? null;
+        $statusFilter = $request->validate(['status' => ['nullable', Rule::in([...array_column(StatusAbsensi::cases(), 'value'), 'belum', 'tanpa_penugasan', 'menunggu', 'periksa', 'libur_terjadwal'])]])['status'] ?? null;
 
         $baris = $rekap->hitung($semuaKaryawan, $dari, $sampai, $hariIni)
             ->filter(function ($b) use ($statusFilter) {
@@ -184,11 +184,11 @@ class AbsensiController extends Controller
         $headers = [
             'No', 'Nama Karyawan', 'NIP', 'NIK', 'Proyek',
             'Hari Kerja Terjadwal', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Cuti',
-            'Libur Terjadwal', 'Alpa', 'Total Menit Telat', 'Jumlah Order', 'Belum ada laporan', 'Menunggu keputusan', 'Perlu diperiksa',
+            'Libur Terjadwal', 'Alpa', 'Total Menit Telat', 'Jumlah Order', 'Order belum dijalankan', 'Menunggu keputusan', 'Perlu diperiksa', 'Tanpa penugasan',
         ];
         $sheet->fromArray($headers, null, 'A5');
 
-        $sheet->getStyle('A5:R5')->applyFromArray([
+        $sheet->getStyle('A5:S5')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E293B']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
@@ -210,13 +210,13 @@ class AbsensiController extends Controller
                 $b['cuti'],
                 $b['libur_terjadwal'],
                 $b['alpa'],
-                $b['menit_terlambat'], $b['order'], $b['belum'], $b['menunggu'], $b['periksa'],
+                $b['menit_terlambat'], $b['order'], $b['belum'], $b['menunggu'], $b['periksa'], $b['tanpa_penugasan'],
             ], null, 'A' . $rowIdx);
             $rowIdx++;
         }
 
         // Auto width kolom
-        foreach (range('A', 'R') as $col) {
+        foreach (range('A', 'S') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 

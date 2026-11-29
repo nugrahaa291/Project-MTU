@@ -142,6 +142,7 @@ async function keBeranda(d, opsi) {
 }
 async function bukaJenis(d, id) {
     $(d, '#tombol-absen').click();
+    if (['pilih-order', 'pilih-selesai'].includes(id)) $(d, '#menu-order').click();
     await tunggu(() => $(d, `#${id}`), `pilihan ${id}`);
     $(d, `#${id}`).click();
 }
@@ -177,58 +178,14 @@ test('login NIP + Password langsung ke halaman Absen dengan satu tombol utama', 
     d.w.close();
 });
 
-test('tombol Absen menampilkan pilihan Standby, Berangkat, Selesai order dan Izin', { skip: lewati }, async () => {
+test('tombol Absen menampilkan dua pilihan Order dan Izin', { skip: lewati }, async () => {
     const d = buatDunia();
     await keBeranda(d);
     $(d, '#tombol-absen').click();
     await tunggu(() => $(d, '#sheet'), 'sheet pilihan');
 
     const pilihan = [...d.doc.querySelectorAll('#sheet .pilihan strong')].map((e) => e.textContent);
-    assert.deepEqual(pilihan, ['Standby', 'Berangkat', 'Selesai order', 'Izin']);
-    d.w.close();
-});
-
-/* ------------------------------------------------------------------- standby */
-
-test('Standby: langsung Kirim tanpa lokasi, selfie, atau keterangan', { skip: lewati }, async () => {
-    const d = buatDunia({ geo: ['ditolak'] }); // bahkan bila GPS ditolak, Standby tetap jalan
-    await keBeranda(d);
-    await bukaJenis(d, 'pilih-standby');
-    await tunggu(() => $(d, '#kirim-standby'), 'tombol kirim standby');
-
-    assert.equal(d.doc.querySelectorAll('#sheet input, #sheet textarea').length, 0, 'tidak ada isian apa pun');
-    $(d, '#kirim-standby').click();
-    await tunggu(() => !$(d, '#sheet') && /Standby/.test($(d, '#kartu-hari-ini').textContent), 'standby tercatat');
-
-    const req = d.server.panggilan.find((c) => c.url === '/api/aktivitas/standby');
-    assert.deepEqual(Object.keys(JSON.parse(req.body)), ['kunci']);
-    assert.equal(d.gps.panggilan, 0, 'lokasi tidak diminta');
-    assert.equal(d.server.kameraDibuka, 0, 'kamera tidak dibuka');
-    assert.match($(d, '#toast').textContent, /Tercatat/);
-    d.w.close();
-});
-
-test('Kirim ditekan berulang tidak membuat permintaan ganda; kirim ulang memakai kunci yang sama', { skip: lewati }, async () => {
-    const d = buatDunia();
-    await keBeranda(d);
-    await bukaJenis(d, 'pilih-standby');
-    await tunggu(() => $(d, '#kirim-standby'));
-
-    d.server.gagalBerikut = true; // permintaan pertama gagal (mis. sinyal buruk)
-    const tombol = $(d, '#kirim-standby');
-    tombol.click();
-    tombol.click(); // penekanan kedua saat proses berjalan
-    await tunggu(() => !$(d, '.galat').classList.contains('hidden'), 'galat pengiriman');
-    assert.equal(d.server.panggilan.filter((c) => c.url === '/api/aktivitas/standby').length, 1, 'klik ganda hanya 1 permintaan');
-    assert.match($(d, '#kirim-standby').textContent, /Coba Kirim Lagi/);
-
-    $(d, '#kirim-standby').click();
-    await tunggu(() => !$(d, '#sheet'), 'berhasil setelah kirim ulang');
-
-    const kunci = d.server.panggilan.filter((c) => c.url === '/api/aktivitas/standby').map((c) => JSON.parse(c.body).kunci);
-    assert.equal(kunci.length, 2);
-    assert.equal(kunci[0], kunci[1], 'kirim ulang harus memakai kunci yang sama');
-    assert.equal(d.server.hariIni.length, 1);
+    assert.deepEqual(pilihan, ['Order', 'Izin']);
     d.w.close();
 });
 
@@ -378,7 +335,7 @@ test('Libur berasal dari jadwal driver', { skip: lewati }, async () => {
     await keBeranda(d);
     await bukaJenis(d, 'pilih-izin');
     await tunggu(() => $(d, '#izin-sakit'));
-    assert.equal($(d, '#izin-libur'), null);
+    assert.ok($(d, '#izin-libur'));
     d.w.close();
 });
 
@@ -487,10 +444,12 @@ test('Password sementara: dipaksa mendaftarkan Password sendiri sebelum beranda'
 test('sesi kedaluwarsa (401) kembali ke login dan menutup form yang terbuka', { skip: lewati }, async () => {
     const d = buatDunia();
     await keBeranda(d);
-    await bukaJenis(d, 'pilih-standby');
-    await tunggu(() => $(d, '#kirim-standby'));
+    await bukaJenis(d, 'pilih-izin');
+    $(d, '#izin-lain').click();
+    $(d, '#alasan').value = 'Keperluan';
+    $(d, '#alasan').dispatchEvent(new d.w.Event('input'));
     d.w.localStorage.setItem('pt.token', 'TOKEN-LAMA'); // token berubah/dicabut
-    $(d, '#kirim-standby').click();
+    $(d, '#kirim-izin').click();
 
     await tunggu(() => $(d, '#nip') && /berakhir/.test(teks(d.doc)), 'kembali ke login');
     assert.equal($(d, '#sheet'), null);

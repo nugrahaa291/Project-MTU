@@ -1,5 +1,5 @@
 // Aplikasi absensi (PWA). Vanilla JS tanpa library: tidak ada skrip pihak ketiga yang bisa mengakses token.
-// Alur: login (NIP + Password) -> tombol Absen -> pilih Standby / Order / Izin.
+// Alur: login (NIP + Password) -> tombol Absen -> pilih Order / Izin.
 import { buatApi } from './api.js';
 import {
     bangunFormIzin, bangunFormOrder, buatKunci, bulanSekarang, formatJam, formatJamLengkap, formatKoordinat,
@@ -208,7 +208,6 @@ const bentukIkon = {
     beranda: 'M3 10 12 3l9 7v11h-6v-7H9v7H3z',
     riwayat: 'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2',
     akun: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0zM4 21v-2a8 8 0 0 1 16 0v2',
-    standby: 'M8 5v14m8-14v14',
     order: 'M2 5h12v12H2zM14 9h4l4 5v3h-8M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
     izin: 'M4 5h16v16H4zm0 5h16M8 3v4m8-4v4',
     sakit: 'M12 5v14m-7-7h14',
@@ -264,7 +263,7 @@ function tabBeranda() {
         h('div', { class: 'kartu', id: 'kartu-hari-ini' }, h('div', { class: 'judul-baris' }, h('h2', {}, 'Aktivitas hari ini'), h('span', { class: 'muted' }, `${hariIni.length} catatan`)), daftarHariIni),
         izin.length
             ? h('div', { class: 'kartu', id: 'kartu-izin' },
-                h('div', { class: 'muted judul-kartu' }, 'Pengajuan izin Lain-lain'),
+                h('div', { class: 'muted judul-kartu' }, 'Pengajuan izin'),
                 izin.map((k) => {
                     const t = ringkasKegiatan(k);
                     return h('div', { class: 'item-riwayat' },
@@ -453,40 +452,19 @@ function pilihan(id, simbol, judul, isi, aksi) {
         ikon(simbol), h('span', {}, h('strong', {}, judul), h('span', { class: 'muted' }, isi)));
 }
 
-function perbaruiTombolStandby() {
-    const tombol = document.getElementById('pilih-standby') || document.getElementById('kirim-standby');
-    if (!tombol) return;
-    const jam = formatJamLengkap(new Date(Date.now() + S.offset), S.ringkasan?.zona_waktu);
-    tombol.disabled = S.mengirim || jam < '07:00:00' || jam > '08:00:00';
-}
-
 function bukaPilihan() {
     if (!S.online) return toast('Tidak ada koneksi internet.', 'err');
-    bukaSheet('Pilih jenis absen');
-    isiSheet(
-        h('div', { class: 'pilihan-daftar' },
-            S.ringkasan?.hari_ini?.some(k => k.jenis === 'standby') ? null : pilihan('pilih-standby', 'standby', 'Standby', 'Tersedia pukul 07.00–08.00 sesuai jam server.', alurStandby),
-            pilihan('pilih-order', 'order', 'Berangkat', 'Kirim bukti sebelum berangkat.', () => alurOrder('berangkat')),
-            pilihan('pilih-selesai', 'order', 'Selesai order', 'Kirim bukti setelah tiba di tujuan.', () => alurOrder('selesai')),
-            pilihan('pilih-izin', 'izin', 'Izin', 'Sakit atau keperluan mendadak.', alurIzin)),
-    );
-    perbaruiTombolStandby();
+    bukaSheet('Pilih kegiatan');
+    isiSheet(h('div', { class: 'pilihan-daftar' },
+        pilihan('menu-order', 'order', 'Order', 'Catat keberangkatan atau penyelesaian tugas.', bukaMenuOrder),
+        pilihan('pilih-izin', 'izin', 'Izin', 'Libur, sakit, atau keperluan lainnya.', alurIzin)));
 }
 
-/* ---------------------------------------------------------------- standby */
-function alurStandby() {
-    bukaSheet('Standby');
-    const kunci = buatKunci();
-    const galat = kotakGalat();
-    const tombol = h('button', { class: 'tombol', id: 'kirim-standby', type: 'button' }, 'Kirim');
-    tombol.onclick = () => kirim({ tombol, galat, jalankan: () => api.standby(kunci) });
-
-    isiSheet(
-        h('p', { class: 'muted' }, 'Standby tersedia pukul 07.00–08.00. Status Standby dicatat atas nama akun yang sedang login, dengan waktu dari server. Tidak perlu lokasi, selfie, atau keterangan.'),
-        h('div', { class: 'ringkas-akun' }, `${S.profil?.nama || ''} · NIP ${S.profil?.nip || ''}`),
-        galat,
-        h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: bukaPilihan }, 'Kembali'), tombol),
-    );
+function bukaMenuOrder() {
+    bukaSheet('Order');
+    isiSheet(h('div', { class: 'pilihan-daftar' },
+        pilihan('pilih-order', 'order', 'Berangkat', 'Kirim bukti sebelum berangkat.', () => alurOrder('berangkat')),
+        pilihan('pilih-selesai', 'order', 'Selesai order', 'Kirim bukti setelah tiba di tujuan.', () => alurOrder('selesai'))));
 }
 
 /* ------------------------------------------------------------------ order */
@@ -714,6 +692,7 @@ function alurIzin() {
         s.judul.textContent = 'Izin';
         isiSheet(
             h('div', { class: 'pilihan-daftar' },
+                pilihan('izin-libur', 'izin', 'Ajukan libur', 'Pilih tanggal di luar libur terjadwal.', () => tahapDetail('libur')),
                 pilihan('izin-sakit', 'sakit', 'Sakit', wajibSkd ? 'Wajib unggah Surat Keterangan Dokter (SKD).' : 'Surat dokter opsional.', () => tahapDetail('sakit')),
                 pilihan('izin-lain', 'lainnya', 'Lain-lain', 'Keperluan mendadak, mis. musibah. Wajib mengisi alasan.', () => tahapDetail('lainnya'))),
             h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: bukaPilihan }, 'Kembali')),
@@ -749,7 +728,8 @@ function alurIzin() {
             isi = [h('p', { class: 'muted' }, (wajibSkd ? 'SKD wajib.' : 'SKD opsional.') + ' Format JPG, PNG, atau PDF, maksimal 5 MB.'), pilih, nama, input];
             ambilNilai = () => ({ kategori, kunci, lampiran: input.files?.[0] });
         } else {
-            s.judul.textContent = 'Izin: Lain-lain';
+            s.judul.textContent = kategori === 'libur' ? 'Ajukan libur' : 'Izin: Lain-lain';
+            const tanggal = h('input', { type: 'date', id: 'tanggal-libur', min: S.ringkasan.tanggal, value: S.ringkasan.tanggal });
             const alasan = h('textarea', { id: 'alasan', rows: '4', maxlength: '1000', placeholder: 'Jelaskan keperluan mendadak Anda' });
             const hitung = h('small', { class: 'hitung', id: 'jumlah-alasan' }, '0 / 1000 karakter');
             alasan.setAttribute('aria-describedby', 'jumlah-alasan catatan-izin');
@@ -758,10 +738,11 @@ function alurIzin() {
                 kirimBtn.disabled = alasan.value.trim().length < 5;
             });
             isi = [
+                ...(kategori === 'libur' ? [h('label', { for: 'tanggal-libur' }, 'Tanggal libur'), tanggal] : []),
                 h('label', { for: 'alasan' }, 'Alasan (wajib)'), alasan, hitung,
-                h('div', { class: 'info', id: 'catatan-izin' }, S.ringkasan?.wajib_pengganti === false ? 'Admin akan meninjau pengajuan Anda.' : CATATAN_IZIN_LAIN),
+                h('div', { class: 'info', id: 'catatan-izin' }, kategori === 'libur' || S.ringkasan?.wajib_pengganti === false ? 'Admin akan meninjau pengajuan Anda.' : CATATAN_IZIN_LAIN),
             ];
-            ambilNilai = () => ({ kategori, kunci, alasan: alasan.value.trim() });
+            ambilNilai = () => ({ kategori, kunci, alasan: alasan.value.trim(), tanggal: kategori === 'libur' ? tanggal.value : null });
         }
 
         kirimBtn.onclick = () => kirim({ tombol: kirimBtn, galat, jalankan: () => api.izin(bangunFormIzin(ambilNilai())) });
@@ -778,7 +759,6 @@ function render() {
 }
 
 setInterval(() => {
-    perbaruiTombolStandby();
     const el = document.getElementById('jam');
     if (el) el.textContent = formatJamLengkap(new Date(Date.now() + S.offset), S.ringkasan?.zona_waktu);
 }, 1000);

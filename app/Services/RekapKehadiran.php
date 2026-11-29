@@ -21,7 +21,12 @@ class RekapKehadiran
         $tugas = OrderDriver::whereIntegerInRaw('karyawan_id', $ids)->whereNull('dibatalkan_pada')
             ->whereDate('berangkat', '>=', $dari)->whereDate('berangkat', '<=', $sampai)->cursor();
         foreach ($tugas as $order) {
-            $hari[$order->karyawan_id][substr($order->berangkat, 0, 10)]['order_terjadwal'] = true;
+            $tgl = substr($order->berangkat, 0, 10);
+            $hari[$order->karyawan_id][$tgl]['order_terjadwal'] = true;
+            if (! $order->kegiatan_id) {
+                $hari[$order->karyawan_id][$tgl]['belum_berangkat'] = true;
+                $hari[$order->karyawan_id][$tgl]['log'][] = 'Order belum dijalankan · '.$order->tujuan;
+            }
         }
         foreach ([Absensi::class, JadwalDriver::class, KegiatanAbsensi::class] as $model) {
             $rows = $model::where(function ($q) use ($model, $ids) {
@@ -76,11 +81,18 @@ class RekapKehadiran
             }
         }
 
-        return $karyawan->map(function (Karyawan $k) use ($hari, $hariIni) {
+        return $karyawan->map(function (Karyawan $k) use ($hari, $hariIni, $dari, $sampai) {
             $hasil = array_fill_keys(array_column(StatusAbsensi::cases(), 'value'), 0);
-            $hasil += array_fill_keys(['order', 'belum', 'periksa', 'menunggu', 'libur_terjadwal', 'hari_kerja_terjadwal', 'menit_terlambat'], 0);
+            $hasil += array_fill_keys(['order', 'belum', 'tanpa_penugasan', 'periksa', 'menunggu', 'libur_terjadwal', 'hari_kerja_terjadwal', 'menit_terlambat'], 0);
             $hasil['rincian'] = [];
             $tanggal = $hari[$k->id] ?? [];
+            $awal = max($dari, $k->tanggal_masuk->toDateString());
+            $akhir = min($sampai, $hariIni, $k->tanggal_keluar?->toDateString() ?? $sampai);
+            if ($awal <= $akhir && ($k->aktif || $k->tanggal_keluar)) {
+                foreach (\Carbon\CarbonPeriod::create($awal, $akhir) as $hariAktif) {
+                    $tanggal[$hariAktif->toDateString()] ??= [];
+                }
+            }
             krsort($tanggal);
             foreach ($tanggal as $tgl => $data) {
                 $jadwal = $data['jadwal'] ?? ((isset($data['pengganti']) || isset($data['order_terjadwal'])) ? 'kerja' : null);
@@ -101,8 +113,10 @@ class RekapKehadiran
                     $jadwal === 'libur' => 'libur_terjadwal',
                     isset($izin['libur']) => 'izin', // Libur yang dilaporkan melalui aplikasi versi lama.
                     isset($data['menunggu']) || isset($data['bukti_menunggu']) => 'menunggu',
-                    $jadwal === 'kerja' && $tgl <= $hariIni && $tgl >= $k->tanggal_masuk->toDateString()
+                    isset($data['belum_berangkat']) && $tgl <= $hariIni && $tgl >= $k->tanggal_masuk->toDateString()
                         && (! $k->tanggal_keluar || $tgl <= $k->tanggal_keluar->toDateString()) => 'belum',
+                    isset($data['order_terjadwal']) && $tgl <= $hariIni => 'periksa',
+                    $tgl >= $awal && $tgl <= $akhir && empty($data['order']) => 'tanpa_penugasan',
                     default => null,
                 };
                 if ($status !== null || ! empty($data['order'])) {

@@ -35,7 +35,7 @@ class IzinController extends Controller
 
         $diputuskan = KegiatanAbsensi::with(['karyawan', 'pengganti', 'pemutus'])
             ->where('jenis', JenisKegiatan::Izin->value)
-            ->where('kategori_izin', KategoriIzin::Lainnya->value)
+            ->whereIn('kategori_izin', [KategoriIzin::Lainnya->value, KategoriIzin::Libur->value])
             ->whereIn('status', [StatusKegiatan::Disetujui->value, StatusKegiatan::Ditolak->value])
             ->latest('diputuskan_pada')->paginate(20);
 

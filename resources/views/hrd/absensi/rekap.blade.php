@@ -74,7 +74,7 @@
                     <option value="sakit" {{ request('status') === 'sakit' ? 'selected' : '' }}>Sakit</option>
                     <option value="cuti" {{ request('status') === 'cuti' ? 'selected' : '' }}>Cuti</option>
                     <option value="libur_terjadwal" {{ request('status') === 'libur_terjadwal' ? 'selected' : '' }}>Libur Terjadwal</option>
-                    @foreach (['belum' => 'Belum ada laporan', 'periksa' => 'Perlu diperiksa', 'menunggu' => 'Menunggu keputusan'] as $kode => $label)
+                    @foreach (['tanpa_penugasan' => 'Tanpa penugasan', 'belum' => 'Order belum dijalankan', 'periksa' => 'Perlu diperiksa', 'menunggu' => 'Menunggu keputusan'] as $kode => $label)
                         <option value="{{ $kode }}" @selected(request('status') === $kode)>{{ $label }}</option>
                     @endforeach
                     <option value="alpa" {{ request('status') === 'alpa' ? 'selected' : '' }}>Alpa</option>
@@ -110,7 +110,7 @@
                     <th class="text-center text-cyan-700">Cuti</th>
                     <th class="text-center text-purple-700">Libur Terjadwal</th>
                     <th class="text-center text-rose-700">Alpa</th>
-                    <th>Order</th><th>Belum ada laporan</th><th>Menunggu keputusan</th><th>Perlu diperiksa</th>
+                    <th>Order</th><th>Order belum dijalankan</th><th>Tanpa penugasan</th><th>Menunggu keputusan</th><th>Perlu diperiksa</th>
                     <th class="text-center">Total Telat (Mnt)</th>
                 </tr>
             </thead>
@@ -121,7 +121,7 @@
                         <td>
                             <details><summary class="cursor-pointer font-semibold">{{ $b['karyawan']->nama }}</summary>
                                 @forelse ($b['rincian'] as $hari)
-                                    <div class="my-2">{{ $hari['tanggal'] }} · {{ ['belum' => 'Belum ada laporan', 'libur_terjadwal' => 'Libur', 'menunggu' => 'Menunggu keputusan'][$hari['status']] ?? ucfirst($hari['status']) }}
+                                    <div class="my-2">{{ $hari['tanggal'] }} · {{ ['tanpa_penugasan' => 'Tanpa penugasan', 'belum' => 'Order belum dijalankan', 'libur_terjadwal' => 'Libur', 'menunggu' => 'Menunggu keputusan'][$hari['status']] ?? ucfirst($hari['status']) }}
                                         @if ($hari['periksa']) · Perlu diperiksa @endif
                                         @foreach ($hari['log'] as $log)<p class="text-xs">{{ $log }}</p>@endforeach
                                     </div>
@@ -142,14 +142,14 @@
                         <td class="text-center text-cyan-700">{{ $b['cuti'] ?: '-' }}</td>
                         <td class="text-center font-semibold text-purple-700">{{ $b['libur_terjadwal'] ?: '-' }}</td>
                         <td class="text-center font-semibold text-rose-700">{{ $b['alpa'] ?: '-' }}</td>
-                        @foreach (['order', 'belum', 'menunggu', 'periksa'] as $kolom)
+                        @foreach (['order', 'belum', 'tanpa_penugasan', 'menunggu', 'periksa'] as $kolom)
                             <td class="text-center">{{ $b[$kolom] ?: '-' }}</td>
                         @endforeach
                         <td class="text-center text-xs text-gray-600">{{ $b['menit_terlambat'] ? $b['menit_terlambat'].' mnt' : '-' }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="16" class="py-8 text-center text-gray-500">
+                        <td colspan="17" class="py-8 text-center text-gray-500">
                             Tidak ada data absensi untuk filter dan periode ini.
                         </td>
                     </tr>

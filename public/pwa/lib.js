@@ -137,7 +137,7 @@ export function ukuranTerskala(lebar, tinggi, maks = 1024) {
 }
 
 /* ===================================================================================
- * Alur absensi baru: Standby / Order / Izin
+ * Alur absensi baru: Order / Izin
  * =================================================================================== */
 
 /** Kunci unik untuk SATU kali pengiriman. Server memakainya agar kirim ulang tidak membuat catatan ganda. */
@@ -174,10 +174,6 @@ export function validasiLampiran(berkas, maksMb = 5) {
     return null;
 }
 
-export function bangunFormStandby() {
-    return null; // Standby hanya butuh kunci (JSON); tidak ada lokasi, selfie, atau keterangan
-}
-
 export function bangunFormOrder({ tahap, kunci, orderId, tujuan, foto, latitude, longitude, akurasi }) {
     const form = new FormData();
     form.append('kunci', kunci);
@@ -191,10 +187,11 @@ export function bangunFormOrder({ tahap, kunci, orderId, tujuan, foto, latitude,
     return form;
 }
 
-export function bangunFormIzin({ kunci, kategori, alasan, lampiran }) {
+export function bangunFormIzin({ kunci, kategori, tanggal, alasan, lampiran }) {
     const form = new FormData();
     form.append('kunci', kunci);
     form.append('kategori', kategori);
+    if (tanggal) form.append('tanggal', tanggal);
     if (alasan) form.append('alasan', alasan);
     if (lampiran) form.append('lampiran', lampiran, lampiran.name || 'skd');
     return form;

@@ -41,7 +41,7 @@ class AktivitasController extends Controller
 
         $izinLainnya = KegiatanAbsensi::with('pengganti')
             ->where('karyawan_id', $karyawan->id)
-            ->where('kategori_izin', KategoriIzin::Lainnya->value)
+            ->whereIn('kategori_izin', [KategoriIzin::Lainnya->value, KategoriIzin::Libur->value])
             ->latest('dicatat_pada')->latest('id')->limit(5)->get();
 
         $menggantikan = $karyawan->penugasanPengganti()->whereDate('tanggal', $sekarang->toDateString())->with('karyawan')->get()->pluck('karyawan.nama')
@@ -71,15 +71,6 @@ class AktivitasController extends Controller
             'hari_ini' => KegiatanResource::collection($hariIni),
             'izin_lainnya' => KegiatanResource::collection($izinLainnya),
         ]);
-    }
-
-    public function standby(Request $request): JsonResponse
-    {
-        $data = $request->validate($this->aturanKunci());
-
-        [$catatan, $baru] = $this->service->standby($request->user()->karyawan, $data['kunci']);
-
-        return $this->balasan($catatan, $baru, 'Status Standby tercatat.');
     }
 
     public function order(Request $request): JsonResponse
@@ -148,6 +139,7 @@ class AktivitasController extends Controller
     {
         $data = $request->validate([
             ...$this->aturanKunci(),
+            'tanggal' => ['exclude_unless:kategori,libur', 'required', 'date_format:Y-m-d', 'after_or_equal:'.$this->waktu->sekarang()->toDateString()],
             'kategori' => ['required', Rule::enum(KategoriIzin::class)],
             'alasan' => ['nullable', 'string', 'max:1000'],
             'lampiran' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:'.(int) config('absensi.izin.maks_lampiran_kb', 5120)],
@@ -164,9 +156,10 @@ class AktivitasController extends Controller
             $kategori,
             $data['alasan'] ?? null,
             $request->file('lampiran'),
+            $data['tanggal'] ?? null,
         );
 
-        $pesan = $kategori === KategoriIzin::Lainnya
+        $pesan = $kategori !== KategoriIzin::Sakit
             ? 'Pengajuan izin terkirim. Status: Menunggu Keputusan admin.'
             : 'Izin '.$kategori->label().' tercatat.';
 
