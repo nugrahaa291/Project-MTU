@@ -1,5 +1,5 @@
 @extends('layouts.panel')
-@section('judul', 'Absensi')
+@section('judul', 'Arsip & Catatan Manual')
 
 @section('content')
     @php $rute = request()->routeIs('admin.*') ? 'admin' : 'hrd'; @endphp

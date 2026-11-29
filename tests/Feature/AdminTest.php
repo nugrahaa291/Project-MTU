@@ -350,14 +350,10 @@ class AdminTest extends TestCase
             'email_kontak' => 'info@mtu.test',
             'telepon' => '021-998877',
             'alamat_kantor' => 'Jakarta Timur',
-            'toleransi_terlambat_menit' => 20,
-            'jam_masuk_mulai' => '07:30',
-            'jam_masuk_selesai' => '08:45',
-            'jam_pulang_mulai' => '17:15',
         ])->assertRedirect()->assertSessionHas('success');
 
         $this->assertSame('PT MTU Indonesia', Pengaturan::ambil('nama_perusahaan'));
-        $this->assertSame('20', Pengaturan::ambil('toleransi_terlambat_menit'));
+        $this->assertSame('20', Pengaturan::ambil('rekrutmen_minimal_usia'));
 
         $this->assertDatabaseHas('activity_logs', [
             'action' => 'ubah_pengaturan',

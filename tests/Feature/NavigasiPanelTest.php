@@ -35,7 +35,7 @@ class NavigasiPanelTest extends TestCase
                 if ($tabs->length) {
                     $this->assertCount(1, $xpath->query('//main/nav[@data-panel-tabs]/a[@aria-current="page"]'));
                 }
-                foreach ([$menu, $tabs] as $links) {
+                foreach ([$menu, $tabs, $xpath->query('//a[@data-arsip-absensi]')] as $links) {
                     foreach ($links as $link) {
                         $tujuan = $link->getAttribute('href');
                         $this->assertStringStartsWith($dashboard, $tujuan);
