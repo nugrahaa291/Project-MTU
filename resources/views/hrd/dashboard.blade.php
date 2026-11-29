@@ -13,8 +13,8 @@
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ($kartu as [$label, $angka, $url])
-            <a href="{{ $url }}" class="card block border-l-4 border-l-brand p-5 transition hover:shadow-md">
-                <p class="text-sm text-gray-500">{{ $label }}</p>
+            <a href="{{ $url }}" class="card metric-card block {{ $loop->first ? 'metric-featured' : '' }} p-5 transition hover:shadow-md">
+                <x-ikon :nama="['document','mail','search','users'][$loop->index]" class="metric-icon" /><p class="metric-label">{{ $label }}</p>
                 <p class="mt-1 text-3xl font-bold">{{ $angka }}</p>
             </a>
         @endforeach

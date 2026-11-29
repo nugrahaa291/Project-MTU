@@ -29,7 +29,7 @@
 
         <div class="card p-4">
             <p class="text-xs text-gray-500 uppercase font-semibold">Driver Teridentifikasi</p>
-            <p class="mt-1 text-2xl font-bold text-indigo-600">{{ $preview['total_driver'] }} Orang</p>
+            <p class="mt-1 text-2xl font-bold text-brand">{{ $preview['total_driver'] }} Orang</p>
             <p class="mt-1 text-xs text-gray-400">{{ count($preview['jadwal_valid']) }} catatan tanggal valid</p>
         </div>
 

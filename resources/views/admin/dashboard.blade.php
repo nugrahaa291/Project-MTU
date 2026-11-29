@@ -1,17 +1,24 @@
 @extends('layouts.panel')
-@section('judul', 'Dashboard Admin')
+@section('judul', 'Dashboard Utama Administrator')
 
 @section('content')
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-            <h2 class="text-xl font-bold text-gray-900">Dashboard Utama Administrator</h2>
-            <p class="text-sm text-gray-500">Kelola seluruh modul sistem: rekrutmen, karyawan, absensi, data master, serta otorisasi pengguna.</p>
-        </div>
-        <div class="flex gap-2">
-            <a href="{{ route('admin.users.create') }}" class="btn btn-primary">+ Tambah Pengguna</a>
-        </div>
+    @php
+        $total = $statistik['total_user_aktif'] + $statistik['total_user_nonaktif'];
+        $persen = $total ? round(100 * $statistik['total_user_aktif'] / $total) : 0;
+    @endphp
+    <div class="dashboard-lead">
+        <section class="metric-hero">
+            <div><h2>Total pengguna</h2><strong>{{ number_format($total, 0, ',', '.') }}</strong>
+                <p>{{ $statistik['total_user_aktif'] }} aktif · {{ $statistik['total_user_nonaktif'] }} nonaktif</p>
+            </div>
+            <div class="metric-ring" style="--share: {{ $persen }}%"><span>{{ $persen }}%<small>aktif</small></span></div>
+        </section>
+        <section class="shortcut-panel"><h2>Akses cepat</h2><div class="shortcut-grid">
+            @foreach ([['admin.users.create','user','Tambah Pengguna'], ['admin.order.index','kalender','Jadwal Order'], ['admin.order.pemeriksaan','check','Periksa Order']] as [$rute,$ikon,$nama])
+                <a href="{{ route($rute) }}"><span><x-ikon :nama="$ikon" /></span>{{ $nama }}</a>
+            @endforeach
+        </div></section>
     </div>
-
     {{-- KARTU OPERASIONAL (FITUR ADMIN HRD SEBELUMNYA) --}}
     <h3 class="mb-3 text-xs font-semibold tracking-wider text-gray-400 uppercase">Statistik Operasional Perusahaan</h3>
     @php
@@ -28,8 +35,8 @@
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         @foreach ($kartuOperasional as [$label, $angka, $url, $border])
-            <a href="{{ $url }}" class="card block border-l-4 {{ $border }} p-5 transition hover:shadow-md">
-                <p class="text-sm text-gray-500">{{ $label }}</p>
+            <a href="{{ $url }}" class="card metric-card block p-5 transition hover:shadow-md">
+                <x-ikon :nama="['document','mail','search','users','kalender','check','clock'][$loop->index]" class="metric-icon" /><p class="metric-label">{{ $label }}</p>
                 <p class="mt-1 text-3xl font-bold text-gray-900">{{ $angka }}</p>
             </a>
         @endforeach
@@ -46,7 +53,7 @@
 
         <a href="{{ route('admin.users.index', ['role' => 'admin']) }}" class="card block p-4 transition hover:shadow-md">
             <p class="text-xs text-gray-500 uppercase">Administrator</p>
-            <p class="mt-1 text-2xl font-bold text-indigo-600">{{ $statistik['total_admin'] }}</p>
+            <p class="mt-1 text-2xl font-bold text-brand">{{ $statistik['total_admin'] }}</p>
             <p class="mt-1 text-xs text-gray-500">Pengelola penuh sistem</p>
         </a>
 

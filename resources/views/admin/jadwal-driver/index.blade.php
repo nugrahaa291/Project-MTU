@@ -103,7 +103,7 @@
                                         {{ $isSelected
                                             ? 'bg-brand text-white shadow-xs font-bold'
                                             : ($isToday
-                                                ? 'border border-blue-500 text-blue-700 bg-blue-50/70 font-bold hover:bg-orange-50'
+                                                ? 'border border-brand text-brand bg-brand-soft/70 font-bold hover:bg-orange-50'
                                                 : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900') }}"
                                         data-tanggal="{{ $tglStr }}"
                                         title="Klik tanggal {{ $tglStr }} untuk filter tabel">
@@ -120,13 +120,13 @@
 
                     {{-- Footer Datepicker (Clear, Legend Titik Merah, Today) --}}
                     <div class="flex items-center justify-between pt-2 border-t border-gray-100 mt-2 px-1 text-xs">
-                        <a href="{{ route('admin.jadwal-driver.index', array_merge(request()->except(['tanggal', 'page']), ['tahun' => $tahun, 'bulan' => $bulan])) }}" class="text-blue-600 hover:text-blue-800 font-medium">
+                        <a href="{{ route('admin.jadwal-driver.index', array_merge(request()->except(['tanggal', 'page']), ['tahun' => $tahun, 'bulan' => $bulan])) }}" class="text-brand hover:text-brand font-medium">
                             Clear
                         </a>
                         <span class="inline-flex items-center gap-1 text-[11px] text-gray-500">
                             <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Titik Merah: Libur
                         </span>
-                        <button type="button" onclick="pilihTanggal('{{ \Carbon\CarbonImmutable::now(config('absensi.timezone', 'Asia/Jakarta'))->toDateString() }}')" class="text-blue-600 hover:text-blue-800 font-medium">
+                        <button type="button" onclick="pilihTanggal('{{ \Carbon\CarbonImmutable::now(config('absensi.timezone', 'Asia/Jakarta'))->toDateString() }}')" class="text-brand hover:text-brand font-medium">
                             Today
                         </button>
                     </div>
@@ -343,7 +343,7 @@
                 </select>
                 <div id="infoDriverTerpilih" class="mt-2 text-[11px] text-gray-600 hidden">
                     <p>NIP: <span id="infoNip" class="font-mono font-semibold">-</span> &bull; NIK: <span id="infoNik" class="font-mono font-semibold">-</span> &bull; Unit: <span id="infoProyek" class="font-semibold">-</span></p>
-                    <div id="badgeJatahLibur" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                    <div id="badgeJatahLibur" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-brand-soft text-brand border border-brand-soft">
                         Jatah Libur: - / {{ $defaultJatahLibur }} hari
                     </div>
                 </div>

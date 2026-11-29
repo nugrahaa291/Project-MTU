@@ -1,0 +1,28 @@
+:root {
+    --mtu-font: Inter, system-ui, sans-serif;
+    --mtu-orange: #ff5a36;
+    --mtu-light: #ff7a5c;
+    --mtu-pressed: #e8441f;
+    --mtu-action: #b43b1c;
+    --mtu-tint: #fff1ec;
+    --mtu-edge: #ffd9cc;
+    --mtu-dark: #1b1b26;
+    --mtu-elevated: #232331;
+    --mtu-paper: #fff;
+    --mtu-canvas: #f7f5f3;
+    --mtu-line: #efeae6;
+    --mtu-secondary: #686875;
+    --mtu-muted: #a0a0ae;
+    --mtu-success: #16a34a;
+    --mtu-warning: #f59e0b;
+    --mtu-danger: #dc2626;
+    --mtu-shadow: 0 1px 2px #2018120c, 0 7px 22px -8px #231b1924, inset 0 1px 0 #fff;
+    --mtu-primary: linear-gradient(180deg, #c74726, var(--mtu-action) 70%, #a43518);
+    --mtu-night: linear-gradient(145deg, #2a2a38, #14141c);
+    --mtu-hero: radial-gradient(ellipse at 103% 130%, #ff7a5c55, transparent 47%),
+        repeating-radial-gradient(ellipse at 110% -70%, transparent 0 42px, #ffad8820 43px, transparent 45px 64px),
+        linear-gradient(118deg, #181820 22%, #282531 67%, #50352e);
+    --mtu-gloss: inset 0 1px 0 #ffffff66, 0 2px 3px #3d1b1226, 0 7px 16px -6px #e8441f66;
+    --mtu-radius: 22px;
+}
+:focus-visible { outline: 3px solid var(--mtu-action); outline-offset: 3px; }

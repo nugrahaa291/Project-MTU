@@ -11,7 +11,7 @@ class PwaController extends Controller
 {
     public function index(): Response
     {
-        $versi = collect(['app.js', 'lib.js', 'api.js', 'style.css'])
+        $versi = collect(['app.js', 'lib.js', 'api.js', 'style.css', 'theme.css'])
             ->map(fn ($f) => @filemtime(public_path("pwa/$f")) ?: 0)
             ->max();
 
@@ -51,8 +51,8 @@ class PwaController extends Controller
             'scope' => '/absen',
             'display' => 'standalone',
             'orientation' => 'portrait',
-            'background_color' => '#f5f6f8',
-            'theme_color' => '#30323a',
+            'background_color' => '#f7f5f3',
+            'theme_color' => '#1b1b26',
             'icons' => [
                 ['src' => '/pwa/icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
                 ['src' => '/pwa/icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],

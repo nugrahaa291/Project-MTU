@@ -63,7 +63,7 @@
                     </div>
                 </div>
 
-                <div class="rounded-lg bg-blue-50 border border-blue-200 p-4 text-xs text-blue-900 leading-relaxed">
+                <div class="rounded-lg bg-brand-soft border border-brand-soft p-4 text-xs text-brand leading-relaxed">
                     <span class="font-bold">Keamanan & Integritas:</span> Berkas yang diunggah tidak langsung disimpan ke basis data. Anda akan melihat ringkasan validasi (driver cocok, driver tidak ditemukan, potensi jadwal bentrok) terlebih dahulu pada halaman preview sebelum menyetujuinya.
                 </div>
 

@@ -105,10 +105,10 @@
                     <th class="text-center font-bold text-gray-800">Hari Kerja Terjadwal</th>
                     <th class="text-center text-emerald-700">Hadir</th>
                     <th class="text-center text-amber-700">Terlambat</th>
-                    <th class="text-center text-blue-700">Izin</th>
-                    <th class="text-center text-indigo-700">Sakit</th>
+                    <th class="text-center text-brand">Izin</th>
+                    <th class="text-center text-brand">Sakit</th>
                     <th class="text-center text-cyan-700">Cuti</th>
-                    <th class="text-center text-purple-700">Libur Terjadwal</th>
+                    <th class="text-center text-brand">Libur Terjadwal</th>
                     <th class="text-center text-rose-700">Alpa</th>
                     <th>Order</th><th>Order belum dijalankan</th><th>Tanpa penugasan</th><th>Menunggu keputusan</th><th>Perlu diperiksa</th>
                     <th class="text-center">Total Telat (Mnt)</th>
@@ -137,10 +137,10 @@
                         <td class="text-center font-bold text-gray-800">{{ $b['hari_kerja_terjadwal'] }}</td>
                         <td class="text-center font-semibold text-emerald-700">{{ $b['hadir'] ?: '-' }}</td>
                         <td class="text-center font-semibold text-amber-700">{{ $b['terlambat'] ?: '-' }}</td>
-                        <td class="text-center text-blue-700">{{ $b['izin'] ?: '-' }}</td>
-                        <td class="text-center text-indigo-700">{{ $b['sakit'] ?: '-' }}</td>
+                        <td class="text-center text-brand">{{ $b['izin'] ?: '-' }}</td>
+                        <td class="text-center text-brand">{{ $b['sakit'] ?: '-' }}</td>
                         <td class="text-center text-cyan-700">{{ $b['cuti'] ?: '-' }}</td>
-                        <td class="text-center font-semibold text-purple-700">{{ $b['libur_terjadwal'] ?: '-' }}</td>
+                        <td class="text-center font-semibold text-brand">{{ $b['libur_terjadwal'] ?: '-' }}</td>
                         <td class="text-center font-semibold text-rose-700">{{ $b['alpa'] ?: '-' }}</td>
                         @foreach (['order', 'belum', 'tanpa_penugasan', 'menunggu', 'periksa'] as $kolom)
                             <td class="text-center">{{ $b[$kolom] ?: '-' }}</td>

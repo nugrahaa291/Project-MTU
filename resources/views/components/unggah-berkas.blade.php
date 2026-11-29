@@ -14,7 +14,7 @@
                 <span class="flex items-center gap-3">
                     <span data-unggah-mini class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-brand-soft text-xs font-bold text-brand-dark"></span>
                     <span class="min-w-0">
-                        <span data-unggah-nama class="block truncate text-sm font-medium text-blue-700 hover:underline"></span>
+                        <span data-unggah-nama class="block truncate text-sm font-medium text-brand hover:underline"></span>
                         <span data-unggah-ukuran class="block text-xs text-gray-500">Ketuk untuk melihat pratinjau</span>
                     </span>
                 </span>

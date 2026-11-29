@@ -6,7 +6,7 @@
     <title>@yield('judul', 'Dashboard') - {{ config('app.name') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body>
@@ -48,8 +48,14 @@
         <nav class="space-y-1 px-3 pb-6">
             @foreach ($menu as [$rute, $label, $pola])
                 <a href="{{ route($rute) }}"
+                   @if(request()->routeIs($pola)) aria-current="page" @endif
                    class="block rounded-md px-3 py-2 text-sm font-medium {{ request()->routeIs($pola) ? 'bg-brand text-white' : 'hover:bg-ink-soft hover:text-white' }}">
-                    {{ $label }}
+                    <x-ikon :nama="match($label) {
+                        'Dashboard', 'Rekap Absensi' => 'trending', 'Lowongan', 'Pemeriksaan Order' => 'search',
+                        'Karyawan', 'Manajemen Pengguna', 'Unit' => 'users', 'Hasil Interview' => 'check',
+                        'Absensi', 'Aktivitas Absensi' => 'clock', 'Jadwal Order Driver', 'Jadwal Libur Driver' => 'kalender',
+                        'Pengaturan Sistem' => 'shield', default => 'document',
+                    }" class="size-[18px] shrink-0" />{{ $label }}
                 </a>
             @endforeach
             <a href="{{ route('lowongan.index') }}" target="_blank"

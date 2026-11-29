@@ -87,7 +87,7 @@
                 </div>
             </div>
 
-            <div class="rounded-lg bg-blue-50 border border-blue-200 p-4 text-xs text-blue-900 leading-relaxed">
+            <div class="rounded-lg bg-brand-soft border border-brand-soft p-4 text-xs text-brand leading-relaxed">
                 <span class="font-bold">Keamanan Konfigurasi:</span> Kredensial sensitif seperti <code>APP_KEY</code>, token enkripsi sesi, dan kata sandi basis data MySQL dikelola eksklusif melalui berkas <code>.env</code> server dan tidak pernah diekspos melalui form web demi menjaga integritas sistem.
             </div>
 

@@ -368,9 +368,9 @@ function layarUtama() {
             h('div', { class: 'baris' },
                 h('div', {}, h('div', { class: 'nama' }, S.profil?.nama || 'Karyawan'), h('div', { class: 'jabatan' }, S.profil?.jabatan || '')),
                 h('div', { class: 'logo' }, 'Absensi', h('span', {}, '.')))),
+        h('nav', { class: 'nav', 'aria-label': 'Navigasi utama' }, tab('beranda', '⌂', 'Beranda'), tab('riwayat', '☰', 'Riwayat'), tab('akun', '☺', 'Akun')),
         h('div', { class: 'konten' }, isi, S.tab === 'beranda' ? h('div', { class: 'tombol-wadah' },
             h('button', { class: 'tombol besar tombol-absen', id: 'tombol-absen', type: 'button', disabled: !S.online || !S.ringkasan, onclick: bukaPilihan }, 'Absen')) : null),
-        h('nav', { class: 'nav', 'aria-label': 'Navigasi utama' }, tab('beranda', '⌂', 'Beranda'), tab('riwayat', '☰', 'Riwayat'), tab('akun', '☺', 'Akun')),
     );
 }
 
