@@ -89,7 +89,7 @@ class JadwalDriverService
                         'nama' => $j->karyawan?->nama ?? 'Driver #'.$j->karyawan_id,
                         'nip' => $j->karyawan?->nip ?? '-',
                         'nik' => $j->karyawan?->nik ?? '-',
-                        'proyek' => $j->proyek ?? 'Operasional MTU',
+                        'proyek' => $j->proyek ?? config('absensi.proyek_default'),
                         'status_jadwal' => $j->status_jadwal,
                         'sumber' => $j->sumber === 'import_pusat' ? 'Import Kantor Pusat' : 'Input Manual Cabang',
                         'pengganti' => $j->driverPengganti?->nama ?? null,
@@ -116,7 +116,7 @@ class JadwalDriverService
     public function tambahLiburManual(array $data, User $admin): array
     {
         $karyawan = Karyawan::findOrFail($data['karyawan_id']);
-        $proyek = $data['proyek'] ?? $karyawan->proyek ?? 'Operasional MTU';
+        $proyek = $data['proyek'] ?? $karyawan->proyek ?? config('absensi.proyek_default');
         $tglMulai = CarbonImmutable::parse($data['tanggal_mulai']);
         $tglSelesai = ! empty($data['tanggal_selesai'])
             ? CarbonImmutable::parse($data['tanggal_selesai'])

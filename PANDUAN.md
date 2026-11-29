@@ -23,7 +23,6 @@ npm run dev        # atau: npm run build
 
 # 6) Jalankan
 php artisan serve
-php artisan schedule:work   # terminal lain: menandai ALPA otomatis tiap 23:30 WIB
 ```
 
 Login HRD pertama: `hrd@portal-pt.test` / `password`. Sistem langsung memaksa ganti password.
@@ -95,15 +94,17 @@ Batasan jujur versi web:
 - Izin lokasi/kamera harus diberikan karyawan; bila ditolak, aplikasi menampilkan cara memperbaikinya.
 - Belum diuji di perangkat dan browser sungguhan (Chrome Android, Safari iOS): lihat catatan pengujian di bawah.
 
-## 4. Aturan absensi (config/absensi.php)
+## 4. Absensi driver
 
-- Absen hanya di radius kantor (default 100 m, Haversine), akurasi GPS maks 100 m.
-- Terlambat bila lewat jam masuk + toleransi (default 08:00 + 15 menit); menit telat dihitung dari 08:00.
-- Hari kerja Senin-Jumat (atur di config); libur nasional dicatat di menu **Hari Libur**.
-- Satu karyawan satu catatan per hari (dijaga indeks unik database, aman dari klik ganda).
-- Tidak ada catatan pada hari kerja => `alpa` otomatis (`php artisan absensi:tandai-alpa [tanggal]`).
-- HRD mencatat izin/sakit/cuti/alpa manual dari halaman Absensi.
-- Selfie disimpan privat (`storage/app/private`), hanya HRD yang bisa melihat.
+Driver melihat jadwal di halaman Absen. Standby berarti siap bertugas dan tercatat satu kali per hari. Untuk tugas langsung, driver dapat memilih Order dan mengisi tujuan, lokasi aktual serta selfie sebelum berangkat ketika kendaraan berhenti. Order boleh dicatat di luar kantor. HRD dapat memeriksa bukti melalui menu kegiatan.
+
+Admin mengelola jadwal kerja dan libur. Driver melaporkan sakit atau mengajukan izin lain-lain. HRD memutuskan izin lain-lain. Syarat surat dokter dan pengganti tersedia di Pengaturan. Jika pengganti opsional, HRD dapat menugaskannya kemudian melalui riwayat keputusan. Perubahan petugas tercatat di log. Keputusan HRD yang memuat pengganti tampil pada jadwal Admin dan beranda pengganti pada tanggal tugasnya.
+
+Klik nama driver di Rekap Absensi untuk melihat dasar hasil hariannya. Hari kerja tanpa catatan sampai hari ini berstatus **Belum ada laporan**. Hari kerja terjadwal dihitung dari jadwal eksplisit dan penugasan pengganti. Periksa jadwal dan konfirmasi keadaan driver sebelum mencatat alpa. Penjadwalan alpa otomatis dimatikan.
+
+### Demo pameran
+
+Gunakan akun dan data contoh di instalasi demo. Admin membuat jadwal kerja hari ini untuk driver contoh. Dari HP, driver mencatat Standby dan dua Order. Buka rekap hari ini dari panel dan klik nama driver. Hasil yang diharapkan adalah satu hari hadir, dua order, dan tiga aktivitas. Pada perangkat pameran gunakan HTTPS agar kamera dan lokasi bisa diakses. Atur nama perusahaan di Pengaturan, serta `ABSENSI_PROYEK_DEFAULT` dan `ABSENSI_TIMEZONE` di lingkungan instalasi.
 
 Batasan jujur: server tidak bisa membuktikan GPS asli. Flag `lokasi_palsu` dikirim oleh aplikasi
 (bisa dilewati perangkat yang di-root). Selfie + jarak tersimpan agar HRD bisa mengaudit.

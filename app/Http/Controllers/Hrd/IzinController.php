@@ -37,10 +37,11 @@ class IzinController extends Controller
             ->where('jenis', JenisKegiatan::Izin->value)
             ->where('kategori_izin', KategoriIzin::Lainnya->value)
             ->whereIn('status', [StatusKegiatan::Disetujui->value, StatusKegiatan::Ditolak->value])
-            ->latest('diputuskan_pada')->limit(20)->get();
+            ->latest('diputuskan_pada')->paginate(20);
 
         return view('hrd.izin.index', [
             'menunggu' => $menunggu,
+            'wajibPengganti' => \App\Models\Pengaturan::ambil('wajib_pengganti', '1') === '1',
             'diputuskan' => $diputuskan,
             'kandidat' => Karyawan::aktif()->orderBy('nama')->get(['id', 'nama', 'nip']),
             'sedangIzin' => $sedangIzin,
@@ -50,7 +51,7 @@ class IzinController extends Controller
     public function setujui(Request $request, KegiatanAbsensi $kegiatan): RedirectResponse
     {
         // pengganti_id TIDAK dibuat "required" di sini agar pesan kesalahan berasal dari aturan bisnis yang sama di service
-        $data = $request->validate(['pengganti_id' => ['nullable', 'integer']]);
+        $data = $request->validate(['pengganti_id' => ['nullable', 'integer', 'exists:karyawan,id']]);
 
         try {
             $pengganti = isset($data['pengganti_id']) ? Karyawan::find($data['pengganti_id']) : null;
@@ -59,7 +60,19 @@ class IzinController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Izin disetujui dengan karyawan pengganti.');
+        return back()->with('success', 'Izin disetujui.');
+    }
+
+    public function pengganti(Request $request, KegiatanAbsensi $kegiatan): RedirectResponse
+    {
+        $data = $request->validate(['pengganti_id' => ['required', 'integer', 'exists:karyawan,id']]);
+        try {
+            $this->service->tugaskanPengganti($kegiatan, Karyawan::findOrFail($data['pengganti_id']), $request->user());
+        } catch (AbsensiException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Penugasan pengganti tersimpan.');
     }
 
     public function tolak(Request $request, KegiatanAbsensi $kegiatan): RedirectResponse

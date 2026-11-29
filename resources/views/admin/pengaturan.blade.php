@@ -47,6 +47,12 @@
                         <x-field name="toleransi_terlambat_menit" label="Toleransi Keterlambatan (Menit)" type="number" :value="$pengaturan['toleransi_terlambat_menit']" required />
                         <p class="text-[11px] text-gray-500 mt-1">Karyawan absen melebihi batas ini akan ditandai terlambat.</p>
                     </div>
+                    @foreach (['wajib_skd' => 'Surat dokter untuk izin sakit', 'wajib_pengganti' => 'Pengganti untuk izin lain-lain'] as $kunci => $label)
+                        <x-field :name="$kunci" :label="$label" as="select">
+                            <option value="1" @selected(old($kunci, $pengaturan[$kunci]) == 1)>Wajib</option>
+                            <option value="0" @selected(old($kunci, $pengaturan[$kunci]) == 0)>Opsional</option>
+                        </x-field>
+                    @endforeach
                     <div>
                         <x-field name="min_driver_aktif" label="Kebutuhan Minimum Driver Aktif per Proyek" type="number" :value="$pengaturan['min_driver_aktif'] ?? '2'" required />
                         <p class="text-[11px] text-gray-500 mt-1">Batas minimum driver aktif agar jadwal libur tidak menimbulkan bentrok operasional.</p>

@@ -174,8 +174,8 @@ class JadwalImportService
             $nik = $idxNik >= 0 ? trim((string) ($row[$idxNik] ?? '')) : '';
             $nip = $idxNip >= 0 ? trim((string) ($row[$idxNip] ?? '')) : '';
             $nama = $idxNama >= 0 ? trim((string) ($row[$idxNama] ?? '')) : '';
-            $proyek = $idxProyek >= 0 ? trim((string) ($row[$idxProyek] ?? '')) : 'Operasional MTU';
-            if (empty($proyek)) $proyek = 'Operasional MTU';
+            $proyek = $idxProyek >= 0 ? trim((string) ($row[$idxProyek] ?? '')) : config('absensi.proyek_default');
+            if (empty($proyek)) $proyek = config('absensi.proyek_default');
 
             // Lewati baris kosong
             if (empty($nik) && empty($nip) && empty($nama)) {
@@ -309,7 +309,7 @@ class JadwalImportService
             $nik = $idxNik >= 0 ? trim((string) ($row[$idxNik] ?? '')) : '';
             $nip = $idxNip >= 0 ? trim((string) ($row[$idxNip] ?? '')) : '';
             $nama = $idxNama >= 0 ? trim((string) ($row[$idxNama] ?? '')) : '';
-            $proyek = $idxProyek >= 0 ? trim((string) ($row[$idxProyek] ?? '')) : 'Operasional MTU';
+            $proyek = $idxProyek >= 0 ? trim((string) ($row[$idxProyek] ?? '')) : config('absensi.proyek_default');
             $tglRaw = $idxTanggal >= 0 ? trim((string) ($row[$idxTanggal] ?? '')) : '';
             $statusRaw = $idxStatus >= 0 ? trim((string) ($row[$idxStatus] ?? '')) : 'kerja';
             $penggantiRaw = $idxPengganti >= 0 ? trim((string) ($row[$idxPengganti] ?? '')) : '';
@@ -388,7 +388,7 @@ class JadwalImportService
                 'karyawan_nama' => $karyawan->nama,
                 'karyawan_nip' => $karyawan->nip ?? '-',
                 'karyawan_nik' => $karyawan->nik,
-                'proyek' => $proyek ?: 'Operasional MTU',
+                'proyek' => $proyek ?: config('absensi.proyek_default'),
                 'tanggal' => $tanggal,
                 'status_jadwal' => $statusJadwal,
                 'driver_pengganti_id' => $penggantiId,
@@ -466,7 +466,7 @@ class JadwalImportService
         // Hitung driver libur vs driver kerja per proyek & tanggal
         $rekapProyekTanggal = [];
         foreach ($jadwalValid as $j) {
-            $proyek = $j['proyek'] ?: 'Operasional MTU';
+            $proyek = $j['proyek'] ?: config('absensi.proyek_default');
             $tgl = $j['tanggal'];
             $st = $j['status_jadwal'];
 
@@ -546,7 +546,7 @@ class JadwalImportService
                 $statusVerifikasi = 'disetujui';
 
                 // Cek kebutuhan proyek
-                $minKebutuhan = ProyekKebutuhanDriver::kebutuhanProyek($item['proyek'] ?? 'Operasional MTU');
+                $minKebutuhan = ProyekKebutuhanDriver::kebutuhanProyek($item['proyek'] ?? config('absensi.proyek_default'));
                 // Bila libur tanpa pengganti di proyek dengan driver minim, beri catatan verifikasi
                 if ($item['status_jadwal'] === 'libur' && empty($item['driver_pengganti_id'])) {
                     $statusVerifikasi = 'perlu_verifikasi';
@@ -568,7 +568,7 @@ class JadwalImportService
                     'status_jadwal' => $item['status_jadwal'],
                     'sumber' => 'import_pusat',
                     'batch_id' => $batch->id,
-                    'proyek' => $item['proyek'] ?? 'Operasional MTU',
+                    'proyek' => $item['proyek'] ?? config('absensi.proyek_default'),
                     'driver_pengganti_id' => $item['driver_pengganti_id'] ?? null,
                     'status_verifikasi' => $statusVerifikasi,
                     'keterangan' => $item['keterangan'] ?? 'Import Jadwal Kantor Pusat',
@@ -579,9 +579,9 @@ class JadwalImportService
                 // Perbarui kolom proyek pada karyawan jika belum terisi
                 Karyawan::where('id', $item['karyawan_id'])
                     ->where(function ($q) {
-                        $q->whereNull('proyek')->orWhere('proyek', 'Operasional MTU');
+                        $q->whereNull('proyek')->orWhere('proyek', config('absensi.proyek_default'));
                     })
-                    ->update(['proyek' => $item['proyek'] ?? 'Operasional MTU']);
+                    ->update(['proyek' => $item['proyek'] ?? config('absensi.proyek_default')]);
             }
 
             return $batch;

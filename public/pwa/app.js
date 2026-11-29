@@ -79,7 +79,7 @@ async function muatRingkasan() {
 }
 
 async function muatRiwayat() {
-    S.bulan ||= bulanSekarang(new Date(Date.now() + S.offset));
+    S.bulan ||= bulanSekarang(new Date(Date.now() + S.offset), S.ringkasan?.zona_waktu);
     S.riwayat = null;
     render();
     try {
@@ -251,9 +251,13 @@ function tabBeranda() {
 
     return h('div', {},
         h('div', { class: 'kartu kartu-jam' },
-            h('div', { class: 'tgl' }, formatTanggalPanjang(sekarang)),
-            h('div', { class: 'jam', id: 'jam' }, formatJamLengkap(sekarang)),
-            h('div', { class: 'muted' }, 'Waktu WIB (mengikuti server)')),
+            h('div', { class: 'tgl' }, formatTanggalPanjang(sekarang, r?.zona_waktu)),
+            h('div', { class: 'jam', id: 'jam' }, formatJamLengkap(sekarang, r?.zona_waktu)),
+            h('div', { class: 'muted' }, 'Waktu server · ' + (r?.zona_waktu ?? 'Asia/Jakarta'))),
+        r ? h('div', { class: 'kartu' },
+            h('strong', {}, ({ kerja: 'Hari ini dijadwalkan kerja', libur: 'Libur terjadwal' })[r.jadwal] ?? 'Jadwal belum tersedia'),
+            r.jadwal === 'libur' ? h('p', {}, 'Libur sudah tercatat di jadwal.') : null,
+            (r.menggantikan ?? []).map(nama => h('p', {}, 'Penugasan pengganti untuk ' + nama))) : null,
         h('div', { class: 'kartu', id: 'kartu-hari-ini' }, h('div', { class: 'judul-baris' }, h('h2', {}, 'Aktivitas hari ini'), h('span', { class: 'muted' }, `${hariIni.length} catatan`)), daftarHariIni),
         izin.length
             ? h('div', { class: 'kartu', id: 'kartu-izin' },
@@ -271,7 +275,7 @@ function tabBeranda() {
 
 function tabRiwayat() {
     const bulan = S.bulan;
-    const saatIni = bulanSekarang(new Date(Date.now() + S.offset));
+    const saatIni = bulanSekarang(new Date(Date.now() + S.offset), S.ringkasan?.zona_waktu);
     const nav = h('div', { class: 'bulan-bar' },
         h('button', { class: 'tombol garis kecil', type: 'button', onclick: () => { S.bulan = geserBulan(bulan, -1); muatRiwayat(); } }, '‹'),
         h('strong', {}, namaBulan(bulan)),
@@ -417,9 +421,9 @@ function bukaPilihan() {
     bukaSheet('Pilih jenis absen');
     isiSheet(
         h('div', { class: 'pilihan-daftar' },
-            pilihan('pilih-standby', 'standby', 'Standby', 'Catat bahwa Anda siap bertugas.', alurStandby),
+            S.ringkasan?.hari_ini?.some(k => k.jenis === 'standby') ? null : pilihan('pilih-standby', 'standby', 'Standby', 'Catat bahwa Anda siap bertugas.', alurStandby),
             pilihan('pilih-order', 'order', 'Order', 'Catat tujuan dan pengantaran Anda.', alurOrder),
-            pilihan('pilih-izin', 'izin', 'Izin', 'Libur, sakit, atau keperluan lain.', alurIzin)),
+            pilihan('pilih-izin', 'izin', 'Izin', 'Sakit atau keperluan mendadak.', alurIzin)),
     );
 }
 
@@ -479,7 +483,7 @@ function alurOrder() {
             o.tujuan = nilai;
             tahapLokasi();
         };
-        isiSheet(langkah(0), h('label', { for: 'tujuan' }, 'Nama tempat atau alamat'), input, h('p', { class: 'petunjuk' }, 'Lokasi HP diperiksa sebelum kamera dibuka.'), galat,
+        isiSheet(langkah(0), h('label', { for: 'tujuan' }, 'Nama tempat atau alamat'), input, h('p', { class: 'petunjuk' }, 'Catat sebelum berangkat, saat kendaraan masih berhenti. Lokasi HP diperiksa sebelum kamera dibuka.'), galat,
             h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: bukaPilihan }, 'Kembali'), lanjut));
     }
 
@@ -598,7 +602,7 @@ function alurOrder() {
                 h('div', {}, h('span', { class: 'muted' }, 'Lokasi HP saat selfie: '),
                     p ? h('strong', {}, `${formatKoordinat(p.latitude, p.longitude)} (±${Math.round(p.akurasi)} m)`)
                         : h('span', { class: o.galatPosisiSelfie ? 'merah' : 'muted' }, o.galatPosisiSelfie || 'Membaca lokasi...')),
-                h('div', { class: 'muted kecil' }, 'Watermark foto memuat lokasi, waktu server (WIB), dan logo MTU.'));
+                h('div', { class: 'muted kecil' }, 'Watermark foto memuat lokasi, waktu server, dan logo.'));
         };
 
         const bacaLokasi = () => {
@@ -642,6 +646,7 @@ function alurOrder() {
 
 /* ------------------------------------------------------------------- izin */
 function alurIzin() {
+    const wajibSkd = S.ringkasan?.wajib_skd !== false;
     const s = bukaSheet('Izin');
     const kunci = buatKunci();
 
@@ -649,8 +654,7 @@ function alurIzin() {
         s.judul.textContent = 'Izin';
         isiSheet(
             h('div', { class: 'pilihan-daftar' },
-                pilihan('izin-libur', 'izin', 'Libur', 'Langsung kirim.', () => tahapDetail('libur')),
-                pilihan('izin-sakit', 'sakit', 'Sakit', 'Wajib unggah Surat Keterangan Dokter (SKD).', () => tahapDetail('sakit')),
+                pilihan('izin-sakit', 'sakit', 'Sakit', wajibSkd ? 'Wajib unggah Surat Keterangan Dokter (SKD).' : 'Surat dokter opsional.', () => tahapDetail('sakit')),
                 pilihan('izin-lain', 'lainnya', 'Lain-lain', 'Keperluan mendadak, mis. musibah. Wajib mengisi alasan.', () => tahapDetail('lainnya'))),
             h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: bukaPilihan }, 'Kembali')),
         );
@@ -658,16 +662,12 @@ function alurIzin() {
 
     function tahapDetail(kategori) {
         const galat = kotakGalat();
-        const kirimBtn = h('button', { class: 'tombol', id: 'kirim-izin', type: 'button', disabled: kategori !== 'libur' }, 'Kirim');
+        const kirimBtn = h('button', { class: 'tombol', id: 'kirim-izin', type: 'button', disabled: kategori !== 'sakit' || wajibSkd }, 'Kirim');
         const kembali = h('button', { class: 'tombol garis', type: 'button', onclick: tahapPilih }, 'Kembali');
         let isi;
         let ambilNilai;
 
-        if (kategori === 'libur') {
-            s.judul.textContent = 'Izin: Libur';
-            isi = [h('p', { class: 'muted' }, 'Izin libur dicatat langsung dengan waktu dari server.')];
-            ambilNilai = () => ({ kategori, kunci });
-        } else if (kategori === 'sakit') {
+        if (kategori === 'sakit') {
             s.judul.textContent = 'Izin: Sakit';
             const input = h('input', { type: 'file', id: 'skd', accept: 'image/jpeg,image/png,application/pdf', class: 'hidden' });
             const nama = h('div', { class: 'muted', id: 'nama-skd' }, 'Belum ada berkas dipilih.');
@@ -686,7 +686,7 @@ function alurIzin() {
                 nama.textContent = `${berkas.name} (${Math.max(1, Math.round(berkas.size / 1024))} KB)`;
                 kirimBtn.disabled = false;
             });
-            isi = [h('p', { class: 'muted' }, 'Wajib melampirkan Surat Keterangan Dokter (SKD). Format JPG, PNG, atau PDF, maksimal 5 MB.'), pilih, nama, input];
+            isi = [h('p', { class: 'muted' }, (wajibSkd ? 'SKD wajib.' : 'SKD opsional.') + ' Format JPG, PNG, atau PDF, maksimal 5 MB.'), pilih, nama, input];
             ambilNilai = () => ({ kategori, kunci, lampiran: input.files?.[0] });
         } else {
             s.judul.textContent = 'Izin: Lain-lain';
@@ -699,7 +699,7 @@ function alurIzin() {
             });
             isi = [
                 h('label', { for: 'alasan' }, 'Alasan (wajib)'), alasan, hitung,
-                h('div', { class: 'info', id: 'catatan-izin' }, CATATAN_IZIN_LAIN),
+                h('div', { class: 'info', id: 'catatan-izin' }, S.ringkasan?.wajib_pengganti === false ? 'HRD akan meninjau pengajuan Anda.' : CATATAN_IZIN_LAIN),
             ];
             ambilNilai = () => ({ kategori, kunci, alasan: alasan.value.trim() });
         }
@@ -719,7 +719,7 @@ function render() {
 
 setInterval(() => {
     const el = document.getElementById('jam');
-    if (el) el.textContent = formatJamLengkap(new Date(Date.now() + S.offset));
+    if (el) el.textContent = formatJamLengkap(new Date(Date.now() + S.offset), S.ringkasan?.zona_waktu);
 }, 1000);
 
 window.addEventListener('online', () => { S.online = true; if (S.layar === 'utama') render(); });

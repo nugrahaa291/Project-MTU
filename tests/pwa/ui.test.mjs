@@ -22,7 +22,7 @@ const POSISI = {
 const PROFIL = { nama: 'Budi Santoso', nip: 'MTU-0123', jabatan: 'Driver' };
 
 /** "Dunia" aplikasi: server palsu + browser palsu (GPS, kamera, kanvas). */
-function buatDunia({ geo = ['ok'], posisi = 'dekat', mustChange = false, izinLainnya = [] } = {}) {
+function buatDunia({ geo = ['ok'], posisi = 'dekat', mustChange = false, izinLainnya = [], ringkasan = {} } = {}) {
     const server = { panggilan: [], mustChange, hariIni: [], izinLainnya, kunci: new Map(), gagalBerikut: false, nomor: 0, kameraDibuka: 0 };
     const dom = new JSDOM('<!DOCTYPE html><body><div id="app"></div><div id="toast"></div></body>', { url: 'https://absen.test/absen', runScripts: 'outside-only', pretendToBeVisual: true });
     const w = dom.window;
@@ -56,7 +56,7 @@ function buatDunia({ geo = ['ok'], posisi = 'dekat', mustChange = false, izinLai
         if (path === '/aktivitas/ringkasan') {
             return server.mustChange
                 ? json(403, { message: 'Ganti Password dulu.', kode: 'wajib_ganti_password' })
-                : json(200, { tanggal: '2026-11-14', waktu_server: '2026-11-14T10:32:05+07:00', hari_ini: server.hariIni, izin_lainnya: server.izinLainnya });
+                : json(200, { tanggal: '2026-11-14', waktu_server: '2026-11-14T10:32:05+07:00', hari_ini: server.hariIni, izin_lainnya: server.izinLainnya, ...ringkasan });
         }
         if (path.startsWith('/aktivitas?bulan=')) {
             return json(200, { bulan: '2026-11', ringkasan: { standby: 1 }, data: server.hariIni, absensi_lama: [{ id: 1, tanggal: '2026-11-03', status: 'hadir', status_label: 'Hadir', jam_masuk: '07:55:00', jam_pulang: '17:01:00' }] });
@@ -338,20 +338,26 @@ test('Order: Kirim ditekan dua kali mengirim satu permintaan', { skip: lewati },
 
 /* ---------------------------------------------------------------------- izin */
 
-test('Izin Libur: langsung kirim', { skip: lewati }, async () => {
+test('Driver melihat jadwal pengganti dan dapat mengirim sakit tanpa SKD bila opsional', { skip: lewati }, async () => {
+    const d = buatDunia({ ringkasan: { jadwal: 'kerja', menggantikan: ['Ari'], wajib_skd: false } });
+    await keBeranda(d);
+    assert.match(d.doc.body.textContent, /Hari ini dijadwalkan kerja/);
+    assert.match(d.doc.body.textContent, /Penugasan pengganti untuk Ari/);
+    await bukaJenis(d, 'pilih-izin');
+    await tunggu(() => $(d, '#izin-sakit'));
+    $(d, '#izin-sakit').click();
+    $(d, '#kirim-izin').click();
+    await tunggu(() => d.server.izin);
+    assert.equal(d.server.izin.has('lampiran'), false);
+    d.w.close();
+});
+
+test('Libur berasal dari jadwal driver', { skip: lewati }, async () => {
     const d = buatDunia();
     await keBeranda(d);
     await bukaJenis(d, 'pilih-izin');
-    await tunggu(() => $(d, '#izin-libur'));
-    $(d, '#izin-libur').click();
-    await tunggu(() => $(d, '#kirim-izin'));
-
-    assert.equal($(d, '#kirim-izin').disabled, false);
-    $(d, '#kirim-izin').click();
-    await tunggu(() => !$(d, '#sheet') && d.server.izin);
-    assert.equal(d.server.izin.get('kategori'), 'libur');
-    assert.equal(d.server.izin.has('lampiran'), false);
-    assert.equal(d.server.kameraDibuka, 0);
+    await tunggu(() => $(d, '#izin-sakit'));
+    assert.equal($(d, '#izin-libur'), null);
     d.w.close();
 });
 

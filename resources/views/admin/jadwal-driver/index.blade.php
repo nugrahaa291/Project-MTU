@@ -6,7 +6,7 @@
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
             <h2 class="text-xl font-bold text-gray-900">Jadwal Libur Driver</h2>
-            <p class="text-sm text-gray-500">Kelola jadwal kerja dan libur driver PT Multi Talent Universal berdasarkan data kantor pusat maupun perubahan operasional cabang.</p>
+            <p class="text-sm text-gray-500">Kelola jadwal kerja dan libur driver {{ \App\Models\Pengaturan::ambil('nama_perusahaan', 'PT Multi Talent Universal (MTU)') }} berdasarkan data kantor pusat maupun perubahan operasional cabang.</p>
         </div>
 
         {{-- EMPAT TOMBOL AKSI UTAMA --}}
@@ -192,6 +192,14 @@
 
     {{-- 3. TABEL UTAMA JADWAL LIBUR DRIVER (LANGSUNG DI BAWAH FILTER) --}}
     <div id="containerTabel">
+    @if ($penugasanIzin->isNotEmpty())
+        <section class="card mb-4 p-4"><h3 class="font-semibold">Penugasan pengganti dari izin HRD</h3>
+            @foreach ($penugasanIzin as $izin)
+                <p>{{ $izin->tanggal->format('d/m/Y') }} · {{ $izin->pengganti->nama }} menggantikan {{ $izin->karyawan->nama }}</p>
+            @endforeach
+        </section>
+    @endif
+
         <div class="table-wrap">
             <table class="table-base">
                 <thead>
@@ -227,7 +235,7 @@
                             </td>
                             <td class="whitespace-nowrap">
                                 <span class="rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">
-                                    {{ $j->proyek ?? 'Operasional MTU' }}
+                                    {{ $j->proyek ?? config('absensi.proyek_default') }}
                                 </span>
                             </td>
                             <td class="font-medium text-gray-900 text-xs whitespace-nowrap">
@@ -522,7 +530,7 @@
             const driverId = opt.value;
             const nip = opt.dataset.nip || '-';
             const nik = opt.dataset.nik || '-';
-            const unit = opt.dataset.unit || opt.dataset.proyek || 'Operasional MTU';
+            const unit = opt.dataset.unit || opt.dataset.proyek || @js(config('absensi.proyek_default'));
 
             // Sembunyikan driver yang sedang dipilih dari opsi driver pengganti
             const selectPenggantiManual = document.getElementById('manual_driver_pengganti_id');

@@ -4,7 +4,7 @@
 @section('content')
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-            <h2 class="text-xl font-bold text-gray-900">Rekapitulasi Absensi & Driver MTU</h2>
+            <h2 class="text-xl font-bold text-gray-900">Rekapitulasi Absensi & Driver</h2>
             <p class="text-sm text-gray-500">Pantau kehadiran, keterlambatan, hari kerja, dan jadwal libur driver secara terintegrasi.</p>
         </div>
         <div id="rekap-export-actions" class="flex flex-wrap items-center gap-2">
@@ -74,6 +74,9 @@
                     <option value="sakit" {{ request('status') === 'sakit' ? 'selected' : '' }}>Sakit</option>
                     <option value="cuti" {{ request('status') === 'cuti' ? 'selected' : '' }}>Cuti</option>
                     <option value="libur_terjadwal" {{ request('status') === 'libur_terjadwal' ? 'selected' : '' }}>Libur Terjadwal</option>
+                    @foreach (['belum' => 'Belum ada laporan', 'periksa' => 'Perlu diperiksa', 'menunggu' => 'Menunggu keputusan'] as $kode => $label)
+                        <option value="{{ $kode }}" @selected(request('status') === $kode)>{{ $label }}</option>
+                    @endforeach
                     <option value="alpa" {{ request('status') === 'alpa' ? 'selected' : '' }}>Alpa</option>
                 </select>
             </div>
@@ -107,6 +110,7 @@
                     <th class="text-center text-cyan-700">Cuti</th>
                     <th class="text-center text-purple-700">Libur Terjadwal</th>
                     <th class="text-center text-rose-700">Alpa</th>
+                    <th>Order</th><th>Belum ada laporan</th><th>Menunggu keputusan</th><th>Perlu diperiksa</th>
                     <th class="text-center">Total Telat (Mnt)</th>
                 </tr>
             </thead>
@@ -115,7 +119,14 @@
                     <tr>
                         <td class="text-center text-xs text-gray-400">{{ $idx + 1 }}</td>
                         <td>
-                            <p class="font-medium text-gray-900">{{ $b['karyawan']->nama }}</p>
+                            <details><summary class="cursor-pointer font-semibold">{{ $b['karyawan']->nama }}</summary>
+                                @forelse ($b['rincian'] as $hari)
+                                    <div class="my-2">{{ $hari['tanggal'] }} · {{ ['belum' => 'Belum ada laporan', 'libur_terjadwal' => 'Libur', 'menunggu' => 'Menunggu keputusan'][$hari['status']] ?? ucfirst($hari['status']) }}
+                                        @if ($hari['periksa']) · Perlu diperiksa @endif
+                                        @foreach ($hari['log'] as $log)<p class="text-xs">{{ $log }}</p>@endforeach
+                                    </div>
+                                @empty <p>Belum ada catatan atau jadwal pada periode ini.</p> @endforelse
+                            </details>
                             <p class="font-mono text-xs text-gray-500">NIP: {{ $b['karyawan']->nip ?? '-' }} &bull; NIK: {{ $b['karyawan']->nik }}</p>
                         </td>
                         <td>
@@ -131,11 +142,14 @@
                         <td class="text-center text-cyan-700">{{ $b['cuti'] ?: '-' }}</td>
                         <td class="text-center font-semibold text-purple-700">{{ $b['libur_terjadwal'] ?: '-' }}</td>
                         <td class="text-center font-semibold text-rose-700">{{ $b['alpa'] ?: '-' }}</td>
+                        @foreach (['order', 'belum', 'menunggu', 'periksa'] as $kolom)
+                            <td class="text-center">{{ $b[$kolom] ?: '-' }}</td>
+                        @endforeach
                         <td class="text-center text-xs text-gray-600">{{ $b['menit_terlambat'] ? $b['menit_terlambat'].' mnt' : '-' }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="12" class="py-8 text-center text-gray-500">
+                        <td colspan="16" class="py-8 text-center text-gray-500">
                             Tidak ada data absensi untuk filter dan periode ini.
                         </td>
                     </tr>
@@ -146,6 +160,6 @@
     </div>
     <div class="mt-4 flex flex-wrap items-center justify-between text-xs text-gray-500 gap-2">
         <p>&bull; <strong>Libur Terjadwal:</strong> Driver yang dijadwalkan libur kantor pusat tidak dihitung sebagai Alpa.</p>
-        <p>&bull; <strong>Zona Waktu:</strong> Menggunakan WIB (Asia/Jakarta).</p>
+        <p>&bull; <strong>Zona Waktu:</strong> Menggunakan {{ config('absensi.timezone') }}.</p>
     </div>
 @endsection

@@ -126,9 +126,8 @@ class KegiatanAbsensiTest extends TestCase
 
         $this->assertSame(1, KegiatanAbsensi::count());
 
-        // Penekanan tombol yang BERBEDA (kunci baru) adalah catatan baru yang sah
-        $this->kirim('standby', $header, ['kunci' => $this->kunci()])->assertCreated();
-        $this->assertSame(2, KegiatanAbsensi::count());
+        $this->kirim('standby', $header, ['kunci' => $this->kunci()])->assertOk()->assertJsonPath('duplikat', true);
+        $this->assertSame(1, KegiatanAbsensi::count());
     }
 
     public function test_kunci_wajib_dan_tidak_boleh_dipakai_untuk_jenis_lain(): void
@@ -314,15 +313,38 @@ class KegiatanAbsensiTest extends TestCase
 
     /* -------------------------------------------------------------- izin */
 
-    public function test_izin_libur_langsung_tercatat(): void
+    public function test_rekap_harian_menggabungkan_aktivitas_absensi_lama_dan_jadwal(): void
+    {
+        $driver = $this->karyawan();
+        $header = $this->masukApi($driver);
+        foreach (['2026-11-13', '2026-11-14', '2026-11-15'] as $tgl) {
+            $driver->jadwalDriver()->create(['tanggal' => $tgl, 'status_jadwal' => 'kerja', 'sumber' => 'import_pusat']);
+        }
+        $this->getJson('/api/aktivitas/ringkasan', $header)->assertJsonPath('jadwal', 'kerja');
+        $this->kirim('standby', $header, ['kunci' => $this->kunci()])->assertCreated();
+        $this->kirim('order', $header, $this->dataOrder())->assertCreated();
+        $this->kirim('order', $header, $this->dataOrder())->assertCreated();
+        Absensi::create(['karyawan_id' => $driver->id, 'tanggal' => '2026-11-14', 'status' => 'hadir']);
+        \App\Models\Pengaturan::simpan('wajib_skd', '0', 'absensi');
+        $this->kirim('izin', $header, ['kunci' => $this->kunci(), 'kategori' => 'sakit'])->assertCreated();
+        $this->app['auth']->forgetGuards();
+        $url = route('admin.absensi.rekap', ['dari' => '2026-11-13', 'sampai' => '2026-11-15']);
+        $baris = $this->actingAs($this->admin())->get($url)->assertOk()->assertSee('Perlu diperiksa')->viewData('baris')->first();
+        $this->assertSame(1, $baris['hadir']);
+        $this->assertSame(2, $baris['order']);
+        $this->assertSame(1, $baris['periksa']);
+        $this->assertSame(0, $baris['sakit']);
+        $this->assertSame(1, $baris['belum']);
+        $csv = $this->get($url.'&export=csv')->assertOk()->streamedContent();
+        $rows = array_map(fn ($line) => str_getcsv($line, ';', '"', ''), explode("\n", trim($csv)));
+        $this->assertSame('2', $rows[5][14]);
+    }
+
+    public function test_libur_dibaca_dari_jadwal(): void
     {
         $this->kirim('izin', $this->masukApi(), ['kunci' => $this->kunci(), 'kategori' => 'libur'])
-            ->assertCreated()->assertJsonPath('kegiatan.status', 'tercatat')->assertJsonPath('kegiatan.kategori_izin', 'libur');
-
-        $c = KegiatanAbsensi::firstOrFail();
-        $this->assertSame(StatusKegiatan::Tercatat, $c->status);
-        $this->assertNull($c->lampiran);
-        $this->assertSame([], Storage::disk('local')->allFiles());
+            ->assertUnprocessable()->assertJsonPath('kode', 'libur_dari_jadwal');
+        $this->assertDatabaseCount('kegiatan_absensi', 0);
     }
 
     public function test_izin_sakit_ditolak_tanpa_skd(): void

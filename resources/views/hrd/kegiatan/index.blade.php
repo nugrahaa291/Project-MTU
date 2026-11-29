@@ -38,7 +38,7 @@
 
     <div class="table-wrap">
         <table class="table-base">
-            <thead><tr><th>Waktu (WIB)</th><th>Karyawan</th><th>Jenis</th><th>Detail</th><th>Status</th><th>Berkas</th></tr></thead>
+            <thead><tr><th>Waktu ({{ config('absensi.timezone') }})</th><th>Karyawan</th><th>Jenis</th><th>Detail</th><th>Status</th><th>Berkas</th></tr></thead>
             <tbody>
                 @forelse ($kegiatan as $g)
                     @php $w = $g->waktuWib(); @endphp

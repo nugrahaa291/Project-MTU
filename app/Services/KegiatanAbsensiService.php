@@ -7,6 +7,8 @@ use App\Enums\KategoriIzin;
 use App\Enums\StatusKegiatan;
 use App\Exceptions\AbsensiException;
 use App\Models\Karyawan;
+use App\Models\Pengaturan;
+use App\Models\JadwalDriver;
 use App\Models\KegiatanAbsensi;
 use App\Models\User;
 use App\Support\Geo;
@@ -45,14 +47,22 @@ class KegiatanAbsensiService
     {
         $this->pastikanAktif($karyawan);
 
-        if ($ada = $this->sudahAda($karyawan, $kunci, JenisKegiatan::Standby)) {
-            return [$ada, false];
-        }
+        return DB::transaction(function () use ($karyawan, $kunci) {
+            Karyawan::whereKey($karyawan->id)->lockForUpdate()->firstOrFail();
+            if ($ada = $this->sudahAda($karyawan, $kunci, JenisKegiatan::Standby)) {
+                return [$ada, false];
+            }
+            $sebelumnya = $karyawan->kegiatan()->whereDate('tanggal', $this->waktu->sekarang()->toDateString())
+                ->where('jenis', JenisKegiatan::Standby)->first();
+            if ($sebelumnya) {
+                return [$sebelumnya, false];
+            }
 
-        return $this->simpan($karyawan, $kunci, [
-            'jenis' => JenisKegiatan::Standby,
-            'status' => StatusKegiatan::Tercatat,
-        ]);
+            return $this->simpan($karyawan, $kunci, [
+                'jenis' => JenisKegiatan::Standby,
+                'status' => StatusKegiatan::Tercatat,
+            ]);
+        });
     }
 
     /**
@@ -133,18 +143,20 @@ class KegiatanAbsensiService
         $berkasBaru = [];
 
         if ($kategori === KategoriIzin::Libur) {
-            $data['status'] = StatusKegiatan::Tercatat;
+            throw new AbsensiException('Libur mengikuti jadwal. Untuk perubahan mendadak, ajukan izin lain-lain.', 422, 'libur_dari_jadwal');
         } elseif ($kategori === KategoriIzin::Sakit) {
-            if ($lampiran === null) {
+            if ($lampiran === null && Pengaturan::ambil('wajib_skd', '1') === '1') {
                 throw new AbsensiException('Surat Keterangan Dokter (SKD) wajib diunggah untuk izin sakit.', 422, 'skd_wajib');
             }
-            $ekstensi = $this->periksaLampiran($lampiran);
-            $sekarang = $this->waktu->sekarang();
-            $path = 'izin/'.$karyawan->id.'/'.$sekarang->format('Y-m-d').'/skd-'.Str::lower(Str::random(12)).'.'.$ekstensi;
-            Storage::disk('local')->putFileAs(dirname($path), $lampiran, basename($path));
-            $berkasBaru[] = $path;
+            if ($lampiran) {
+                $ekstensi = $this->periksaLampiran($lampiran);
+                $sekarang = $this->waktu->sekarang();
+                $path = 'izin/'.$karyawan->id.'/'.$sekarang->format('Y-m-d').'/skd-'.Str::lower(Str::random(12)).'.'.$ekstensi;
+                Storage::disk('local')->putFileAs(dirname($path), $lampiran, basename($path));
+                $berkasBaru[] = $path;
+                $data['lampiran'] = $path;
+            }
             $data['status'] = StatusKegiatan::Tercatat;
-            $data['lampiran'] = $path;
             $data['alasan'] = $alasan ?: null;
         } else {
             if ($alasan === null || mb_strlen($alasan) < 5) {
@@ -169,7 +181,7 @@ class KegiatanAbsensiService
     {
         $this->pastikanAdmin($admin);
 
-        if ($pengganti === null) {
+        if ($pengganti === null && Pengaturan::ambil('wajib_pengganti', '1') === '1') {
             throw new AbsensiException('Izin hanya dapat disetujui setelah memilih karyawan pengganti.', 422, 'pengganti_wajib');
         }
 
@@ -177,25 +189,20 @@ class KegiatanAbsensiService
             // Kunci baris: dua admin yang memutuskan bersamaan dilayani bergantian
             $izin = KegiatanAbsensi::whereKey($izin->id)->lockForUpdate()->firstOrFail();
             $this->pastikanMenunggu($izin);
+            Karyawan::whereKey(array_filter([$izin->karyawan_id, $pengganti?->id]))->orderBy('id')->lockForUpdate()->get(['id']);
+            $tanggal = $izin->tanggal->toDateString();
+            if (JadwalDriver::whereDate('tanggal', $tanggal)->where('driver_pengganti_id', $izin->karyawan_id)->exists()
+                || KegiatanAbsensi::whereDate('tanggal', $tanggal)->where('pengganti_id', $izin->karyawan_id)->where('status', StatusKegiatan::Disetujui)->exists()) {
+                throw new AbsensiException('Pemohon masih dijadwalkan sebagai pengganti. Periksa penugasan sebelum menyetujui izin.', 422, 'pemohon_ditugaskan');
+            }
 
-            if (! $pengganti->aktif) {
-                throw new AbsensiException('Karyawan pengganti tidak aktif.', 422, 'pengganti_tidak_valid');
-            }
-            if ($pengganti->id === $izin->karyawan_id) {
-                throw new AbsensiException('Karyawan pengganti tidak boleh orang yang sama dengan pemohon izin.', 422, 'pengganti_tidak_valid');
-            }
-            $sedangIzin = KegiatanAbsensi::where('karyawan_id', $pengganti->id)
-                ->where('jenis', JenisKegiatan::Izin->value)
-                ->whereIn('status', [StatusKegiatan::Tercatat->value, StatusKegiatan::Disetujui->value])
-                ->whereDate('tanggal', $izin->tanggal->toDateString())
-                ->exists();
-            if ($sedangIzin) {
-                throw new AbsensiException('Karyawan pengganti sendiri sedang izin pada tanggal tersebut.', 422, 'pengganti_tidak_valid');
+            if ($pengganti) {
+                $this->periksaPengganti($izin, $pengganti);
             }
 
             $izin->update([
                 'status' => StatusKegiatan::Disetujui,
-                'pengganti_id' => $pengganti->id,
+                'pengganti_id' => $pengganti?->id,
                 'diputuskan_oleh' => $admin->id,
                 'diputuskan_pada' => now(),
                 'alasan_penolakan' => null,
@@ -203,6 +210,51 @@ class KegiatanAbsensiService
 
             return $izin;
         });
+    }
+
+    public function tugaskanPengganti(KegiatanAbsensi $izin, Karyawan $pengganti, User $hrd): void
+    {
+        $this->pastikanAdmin($hrd);
+        DB::transaction(function () use ($izin, $pengganti, $hrd) {
+            $izin = KegiatanAbsensi::lockForUpdate()->findOrFail($izin->id);
+            if ($izin->kategori_izin !== KategoriIzin::Lainnya || $izin->status !== StatusKegiatan::Disetujui) {
+                throw new AbsensiException('Penugasan hanya tersedia untuk izin yang sudah disetujui.', 409, 'penugasan_ditutup');
+            }
+            if ($izin->pengganti_id === $pengganti->id) {
+                return;
+            }
+            $sebelumnya = $izin->pengganti_id;
+            $this->periksaPengganti($izin, $pengganti);
+            $izin->update(['pengganti_id' => $pengganti->id]);
+            \App\Models\ActivityLog::catat($hrd, 'pengganti_izin', "Menugaskan pengganti {$pengganti->nip} pada izin #{$izin->id}", ['pengganti_sebelumnya' => $sebelumnya, 'pengganti_baru' => $pengganti->id]);
+        }, 3);
+    }
+
+    private function periksaPengganti(KegiatanAbsensi $izin, Karyawan $pengganti): void
+    {
+        $pengganti = Karyawan::whereKey($pengganti->id)->lockForUpdate()->firstOrFail();
+        $tanggal = $izin->tanggal->toDateString();
+        if ($pengganti->tanggal_masuk->toDateString() > $tanggal ||
+            JadwalDriver::whereDate('tanggal', $tanggal)->where(fn ($q) => $q
+                ->where('driver_pengganti_id', $pengganti->id)
+                ->orWhere(fn ($libur) => $libur->where('karyawan_id', $pengganti->id)->where('status_jadwal', 'libur')))->exists()
+            || KegiatanAbsensi::whereDate('tanggal', $tanggal)->where('pengganti_id', $pengganti->id)->where('status', StatusKegiatan::Disetujui)->exists()) {
+            throw new AbsensiException('Pengganti belum tersedia, libur, atau sudah ditugaskan pada tanggal tersebut.', 422, 'pengganti_tidak_valid');
+        }
+        if (! $pengganti->aktif) {
+            throw new AbsensiException('Karyawan pengganti tidak aktif.', 422, 'pengganti_tidak_valid');
+        }
+        if ($pengganti->id === $izin->karyawan_id) {
+            throw new AbsensiException('Karyawan pengganti tidak boleh orang yang sama dengan pemohon izin.', 422, 'pengganti_tidak_valid');
+        }
+        $sedangIzin = KegiatanAbsensi::where('karyawan_id', $pengganti->id)
+            ->where('jenis', JenisKegiatan::Izin->value)
+            ->whereIn('status', [StatusKegiatan::Tercatat->value, StatusKegiatan::Disetujui->value])
+            ->whereDate('tanggal', $izin->tanggal->toDateString())
+            ->exists();
+        if ($sedangIzin) {
+            throw new AbsensiException('Karyawan pengganti sendiri sedang izin pada tanggal tersebut.', 422, 'pengganti_tidak_valid');
+        }
     }
 
     /** Admin menolak izin lain-lain (mis. tidak ada pengganti). Alasan wajib. */

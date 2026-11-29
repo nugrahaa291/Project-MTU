@@ -103,8 +103,8 @@ class JadwalDriverController extends Controller
 
         // Ambil daftar proyek unik dan seluruh driver aktif untuk form manual
         $daftarProyek = Karyawan::whereNotNull('proyek')->distinct()->pluck('proyek')->filter()->values()->all();
-        if (! in_array('Operasional MTU', $daftarProyek, true)) {
-            $daftarProyek[] = 'Operasional MTU';
+        if (! in_array(config('absensi.proyek_default'), $daftarProyek, true)) {
+            $daftarProyek[] = config('absensi.proyek_default');
         }
 
         $semuaDriver = Karyawan::aktif()->with('jabatan')->orderBy('nama')->get(['id', 'nama', 'nip', 'nik', 'proyek', 'jabatan_id']);
@@ -129,9 +129,21 @@ class JadwalDriverController extends Controller
 
         $defaultJatahLibur = (int) Pengaturan::ambil('jatah_libur_driver_bulanan', '7');
 
+        $periode = CarbonImmutable::create($tahun, $bulan, 1);
+        $penugasanIzin = \App\Models\KegiatanAbsensi::with(['karyawan', 'pengganti'])
+            ->where('status', 'disetujui')->whereNotNull('pengganti_id')
+            ->whereDate('tanggal', '>=', $tanggalPilihan ?: ($tanggalMulai ?: ($tanggalAkhir ? '1900-01-01' : $periode->toDateString())))
+            ->whereDate('tanggal', '<=', $tanggalPilihan ?: ($tanggalAkhir ?: ($tanggalMulai ? '9999-12-31' : $periode->endOfMonth()->toDateString())))
+            ->when($filter['proyek'], fn ($q, $proyek) => $q->whereHas('karyawan', fn ($pegawai) => $pegawai->where('proyek', $proyek)))
+            ->when($filter['cari'], fn ($q, $cari) => $q->where(fn ($nama) => $nama
+                ->whereHas('pengganti', fn ($pegawai) => $pegawai->where('nama', 'like', '%'.$cari.'%'))
+                ->orWhereHas('karyawan', fn ($pegawai) => $pegawai->where('nama', 'like', '%'.$cari.'%'))))
+            ->orderBy('tanggal')->get();
+
         return view('admin.jadwal-driver.index', compact(
             'kalender',
             'daftarJadwalTabel',
+            'penugasanIzin',
             'tahun',
             'bulan',
             'filter',
@@ -478,22 +490,24 @@ class JadwalDriverController extends Controller
             }
         }
 
-        $jadwal->update([
-            'tanggal' => $tanggalBaru,
-            'keterangan' => $data['keterangan'] ?? $jadwal->keterangan,
-        ]);
+        DB::transaction(function () use ($jadwal, $tanggalBaru, $tanggalLama, $data, $request) {
+            $jadwal->update([
+                'tanggal' => $tanggalBaru,
+                'keterangan' => $data['keterangan'] ?? $jadwal->keterangan,
+            ]);
 
-        JadwalRiwayatPerubahan::create([
-            'jadwal_id' => $jadwal->id,
-            'karyawan_id' => $jadwal->karyawan_id,
-            'tanggal' => $tanggalBaru,
-            'status_sebelumnya' => $jadwal->status_jadwal,
-            'status_baru' => $jadwal->status_jadwal,
-            'driver_pengganti_sebelumnya' => $jadwal->driver_pengganti_id,
-            'driver_pengganti_baru' => $jadwal->driver_pengganti_id,
-            'diubah_oleh' => $request->user()->id,
-            'alasan' => "Tanggal libur diubah dari {$tanggalLama} menjadi {$tanggalBaru} oleh Admin",
-        ]);
+            JadwalRiwayatPerubahan::create([
+                'jadwal_id' => $jadwal->id,
+                'karyawan_id' => $jadwal->karyawan_id,
+                'tanggal' => $tanggalBaru,
+                'status_sebelumnya' => $jadwal->status_jadwal,
+                'status_baru' => $jadwal->status_jadwal,
+                'driver_pengganti_sebelumnya' => $jadwal->driver_pengganti_id,
+                'driver_pengganti_baru' => $jadwal->driver_pengganti_id,
+                'diubah_oleh' => $request->user()->id,
+                'alasan' => "Tanggal libur diubah dari {$tanggalLama} menjadi {$tanggalBaru} oleh Admin",
+            ]);
+        }, 3);
 
         ActivityLog::catat(
             $request->user(),

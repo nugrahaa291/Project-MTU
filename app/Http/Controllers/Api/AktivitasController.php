@@ -39,9 +39,19 @@ class AktivitasController extends Controller
             ->where('kategori_izin', KategoriIzin::Lainnya->value)
             ->latest('dicatat_pada')->latest('id')->limit(5)->get();
 
+        $menggantikan = $karyawan->penugasanPengganti()->whereDate('tanggal', $sekarang->toDateString())->with('karyawan')->get()->pluck('karyawan.nama')
+            ->merge(KegiatanAbsensi::where('pengganti_id', $karyawan->id)->where('status', 'disetujui')
+                ->whereDate('tanggal', $sekarang->toDateString())->with('karyawan')->get()->pluck('karyawan.nama'))->unique()->values();
+        $jadwal = $karyawan->jadwalDriver()->whereDate('tanggal', $sekarang->toDateString())->value('status_jadwal');
+
         return response()->json([
             'tanggal' => $sekarang->toDateString(),
             'waktu_server' => $sekarang->toIso8601String(),
+            'jadwal' => $jadwal ?? ($menggantikan->isNotEmpty() ? 'kerja' : null),
+            'menggantikan' => $menggantikan,
+            'zona_waktu' => config('absensi.timezone'),
+            'wajib_skd' => \App\Models\Pengaturan::ambil('wajib_skd', '1') === '1',
+            'wajib_pengganti' => \App\Models\Pengaturan::ambil('wajib_pengganti', '1') === '1',
             'hari_ini' => KegiatanResource::collection($hariIni),
             'izin_lainnya' => KegiatanResource::collection($izinLainnya),
         ]);

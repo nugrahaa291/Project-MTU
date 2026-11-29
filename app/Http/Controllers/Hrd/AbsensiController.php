@@ -9,7 +9,7 @@ use App\Models\JadwalDriver;
 use App\Models\Karyawan;
 use App\Services\AbsensiService;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonPeriod;
+use App\Services\RekapKehadiran;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -18,7 +18,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
-use PhpOffice\PhpSpreadsheet\Style\Border;
+
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Csv;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -51,7 +51,7 @@ class AbsensiController extends Controller
     }
 
     /** Rekap absensi fleksibel berdasarkan rentang tanggal & filter driver. */
-    public function rekap(Request $request, AbsensiService $service): View|StreamedResponse
+    public function rekap(Request $request, AbsensiService $service, RekapKehadiran $rekap): View|StreamedResponse
     {
         $sekarang = $service->sekarang();
         $hariIni = $sekarang->toDateString();
@@ -99,38 +99,6 @@ class AbsensiController extends Controller
             $sampai = $dari;
         }
 
-        // 2. Query absensi dalam rentang tanggal
-        $hitung = Absensi::selectRaw('karyawan_id, status, count(*) as jumlah, sum(menit_terlambat) as menit')
-            ->whereDate('tanggal', '>=', $dari)
-            ->whereDate('tanggal', '<=', $sampai)
-            ->groupBy('karyawan_id', 'status')
-            ->get()
-            ->groupBy('karyawan_id');
-
-        // Query libur terjadwal driver dari tabel jadwal_driver
-        $liburTerjadwalMap = JadwalDriver::whereDate('tanggal', '>=', $dari)
-            ->whereDate('tanggal', '<=', $sampai)
-            ->where('status_jadwal', 'libur')
-            ->selectRaw('karyawan_id, count(*) as jumlah')
-            ->groupBy('karyawan_id')
-            ->pluck('jumlah', 'karyawan_id');
-
-        // Jadwal kerja eksplisit driver
-        $jadwalKerjaMap = JadwalDriver::whereDate('tanggal', '>=', $dari)
-            ->whereDate('tanggal', '<=', $sampai)
-            ->where('status_jadwal', 'kerja')
-            ->selectRaw('karyawan_id, count(*) as jumlah')
-            ->groupBy('karyawan_id')
-            ->pluck('jumlah', 'karyawan_id');
-
-        // Hitung total hari kerja kalender standar dalam rentang tanggal
-        $hariKalenderStandar = 0;
-        foreach (CarbonPeriod::create($cDari, $cSampai) as $d) {
-            if ($service->hariKerja($d)) {
-                $hariKalenderStandar++;
-            }
-        }
-
         // 3. Query Karyawan dengan search Nama/NIK/NIP dan filter Proyek
         $karyawanQuery = Karyawan::with('jabatan')->orderBy('nama');
 
@@ -144,7 +112,12 @@ class AbsensiController extends Controller
         }
 
         if ($request->filled('proyek')) {
-            $karyawanQuery->where('proyek', $request->input('proyek'));
+            $karyawanQuery->where(function ($q) use ($request) {
+                $q->where('proyek', $request->input('proyek'));
+                if ($request->input('proyek') === config('absensi.proyek_default')) {
+                    $q->orWhereNull('proyek');
+                }
+            });
         }
 
         $semuaKaryawan = $karyawanQuery->get();
@@ -156,52 +129,20 @@ class AbsensiController extends Controller
             ->filter()
             ->values()
             ->all();
-        if (! in_array('Operasional MTU', $daftarProyek, true)) {
-            $daftarProyek[] = 'Operasional MTU';
+        if (! in_array(config('absensi.proyek_default'), $daftarProyek, true)) {
+            $daftarProyek[] = config('absensi.proyek_default');
         }
 
-        $statusFilter = $request->input('status');
+        $statusFilter = $request->validate(['status' => ['nullable', Rule::in([...array_column(StatusAbsensi::cases(), 'value'), 'belum', 'menunggu', 'periksa', 'libur_terjadwal'])]])['status'] ?? null;
 
-        $baris = $semuaKaryawan->map(function (Karyawan $k) use ($hitung, $liburTerjadwalMap, $jadwalKerjaMap, $hariKalenderStandar) {
-            $data = $hitung->get($k->id, collect())->keyBy(fn ($r) => $r->status->value);
+        $baris = $rekap->hitung($semuaKaryawan, $dari, $sampai, $hariIni)
+            ->filter(function ($b) use ($statusFilter) {
+                if ($statusFilter) {
+                    return $b[$statusFilter] > 0;
+                }
 
-            $hadir = (int) ($data->get('hadir')->jumlah ?? 0);
-            $terlambat = (int) ($data->get('terlambat')->jumlah ?? 0);
-            $izin = (int) ($data->get('izin')->jumlah ?? 0);
-            $sakit = (int) ($data->get('sakit')->jumlah ?? 0);
-            $cuti = (int) ($data->get('cuti')->jumlah ?? 0);
-            $alpa = (int) ($data->get('alpa')->jumlah ?? 0);
-            $menitTerlambat = (int) ($data->get('terlambat')->menit ?? 0);
-            $liburTerjadwal = (int) ($liburTerjadwalMap->get($k->id) ?? 0);
-
-            // Jika karyawan memiliki jadwal kerja eksplisit dari import matriks pusat
-            $jadwalKerjaEksplisit = $jadwalKerjaMap->get($k->id);
-            $hariKerjaTerjadwal = $jadwalKerjaEksplisit !== null
-                ? (int) $jadwalKerjaEksplisit
-                : max(0, $hariKalenderStandar - $liburTerjadwal);
-
-            return [
-                'karyawan' => $k,
-                'proyek' => $k->proyek ?? 'Operasional MTU',
-                'hari_kerja_terjadwal' => $hariKerjaTerjadwal,
-                'hadir' => $hadir,
-                'terlambat' => $terlambat,
-                'izin' => $izin,
-                'sakit' => $sakit,
-                'cuti' => $cuti,
-                'libur_terjadwal' => $liburTerjadwal,
-                'alpa' => $alpa,
-                'menit_terlambat' => $menitTerlambat,
-                'jumlah' => collect(StatusAbsensi::cases())->mapWithKeys(
-                    fn ($s) => [$s->value => (int) ($data->get($s->value)->jumlah ?? 0)]
-                ),
-            ];
-        })->filter(function ($b) use ($statusFilter) {
-            if (! empty($statusFilter)) {
-                return ($b[$statusFilter] ?? 0) > 0;
-            }
-            return $b['karyawan']->aktif || ($b['hadir'] + $b['terlambat'] + $b['izin'] + $b['sakit'] + $b['cuti'] + $b['alpa'] + $b['libur_terjadwal']) > 0;
-        })->values();
+                return $b['karyawan']->aktif || $b['rincian'];
+            })->values();
 
         // 4. Fitur Ekspor Excel / CSV
         $exportFormat = strtolower((string) $request->input('export'));
@@ -231,11 +172,11 @@ class AbsensiController extends Controller
     {
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Rekap Absensi MTU');
+        $sheet->setTitle('Rekap Absensi');
 
         // Header Dokumen
         $sheet->setCellValue('A1', 'REKAPITULASI ABSENSI KARYAWAN & DRIVER');
-        $sheet->setCellValue('A2', 'PT Multi Talent Universal (MTU)');
+        $sheet->setCellValue('A2', \App\Models\Pengaturan::ambil('nama_perusahaan', config('app.name')));
         $sheet->setCellValue('A3', "Periode: {$dari} s/d {$sampai}");
         $sheet->getStyle('A1:A3')->getFont()->setBold(true);
 
@@ -243,11 +184,11 @@ class AbsensiController extends Controller
         $headers = [
             'No', 'Nama Karyawan', 'NIP', 'NIK', 'Proyek',
             'Hari Kerja Terjadwal', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Cuti',
-            'Libur Terjadwal', 'Alpa', 'Total Menit Telat',
+            'Libur Terjadwal', 'Alpa', 'Total Menit Telat', 'Jumlah Order', 'Belum ada laporan', 'Menunggu keputusan', 'Perlu diperiksa',
         ];
         $sheet->fromArray($headers, null, 'A5');
 
-        $sheet->getStyle('A5:N5')->applyFromArray([
+        $sheet->getStyle('A5:R5')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E293B']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
@@ -269,17 +210,17 @@ class AbsensiController extends Controller
                 $b['cuti'],
                 $b['libur_terjadwal'],
                 $b['alpa'],
-                $b['menit_terlambat'],
+                $b['menit_terlambat'], $b['order'], $b['belum'], $b['menunggu'], $b['periksa'],
             ], null, 'A' . $rowIdx);
             $rowIdx++;
         }
 
         // Auto width kolom
-        foreach (range('A', 'N') as $col) {
+        foreach (range('A', 'R') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
-        $namaFile = "Rekap_Absensi_MTU_{$dari}_sd_{$sampai}." . ($format === 'csv' ? 'csv' : 'xlsx');
+        $namaFile = "Rekap_Absensi_{$dari}_sd_{$sampai}." . ($format === 'csv' ? 'csv' : 'xlsx');
 
         return response()->streamDownload(function () use ($spreadsheet, $format) {
             if ($format === 'csv') {

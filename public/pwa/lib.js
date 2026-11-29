@@ -49,12 +49,12 @@ export function hitungOffset(waktuServerIso, sekarangMs) {
     return Number.isNaN(t) ? 0 : t - sekarangMs;
 }
 
-export function formatJamLengkap(date) {
-    return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(date);
+export function formatJamLengkap(date, zona = TZ) {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: zona, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(date);
 }
 
-export function formatTanggalPanjang(date) {
-    return new Intl.DateTimeFormat('id-ID', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+export function formatTanggalPanjang(date, zona = TZ) {
+    return new Intl.DateTimeFormat('id-ID', { timeZone: zona, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 }
 
 /** '2026-10-28' -> 'Rab, 28 Okt' (dibaca sebagai tanggal kalender, bebas pengaruh zona waktu perangkat). */
@@ -66,8 +66,8 @@ export function formatJam(hms) {
     return hms ? hms.slice(0, 5) : '-';
 }
 
-export function bulanSekarang(date) {
-    const bagian = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit' }).formatToParts(date);
+export function bulanSekarang(date, zona = TZ) {
+    const bagian = new Intl.DateTimeFormat('en-CA', { timeZone: zona, year: 'numeric', month: '2-digit' }).formatToParts(date);
     const ambil = (t) => bagian.find((p) => p.type === t).value;
     return `${ambil('year')}-${ambil('month')}`;
 }

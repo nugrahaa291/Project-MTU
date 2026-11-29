@@ -187,6 +187,7 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
             Route::get('kegiatan/{kegiatan}/foto', [Hrd\KegiatanController::class, 'foto'])->name('kegiatan.foto');
             Route::get('kegiatan/{kegiatan}/lampiran', [Hrd\KegiatanController::class, 'lampiran'])->name('kegiatan.lampiran');
             Route::get('izin', [Hrd\IzinController::class, 'index'])->name('izin.index');
+            Route::post('izin/{kegiatan}/pengganti', [Hrd\IzinController::class, 'pengganti'])->name('izin.pengganti');
             Route::post('izin/{kegiatan}/setujui', [Hrd\IzinController::class, 'setujui'])->name('izin.setujui');
             Route::post('izin/{kegiatan}/tolak', [Hrd\IzinController::class, 'tolak'])->name('izin.tolak');
 

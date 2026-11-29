@@ -25,6 +25,37 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class JadwalDriver extends Model
 {
+    protected static function booted(): void
+    {
+        static::saving(function (self $jadwal) {
+            if (! $jadwal->isDirty(['tanggal', 'status_jadwal', 'driver_pengganti_id', 'karyawan_id'])) {
+                return;
+            }
+            $tanggal = $jadwal->tanggal->toDateString();
+            $id = $jadwal->driver_pengganti_id;
+            Karyawan::whereKey(array_filter([$jadwal->karyawan_id, $id]))->orderBy('id')->lockForUpdate()->get(['id']);
+            $lain = self::whereDate('tanggal', $tanggal)
+                ->when($jadwal->exists, fn ($q) => $q->where('id', '!=', $jadwal->id));
+            if ($id && ((int) $id === (int) $jadwal->karyawan_id || (clone $lain)->where(fn ($q) => $q
+                ->where('driver_pengganti_id', $id)
+                ->orWhere(fn ($libur) => $libur->where('karyawan_id', $id)->where('status_jadwal', 'libur')))->lockForUpdate()->first())) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['driver_pengganti_id' => 'Pengganti bentrok dengan jadwal pada tanggal tersebut.']);
+            }
+            if ($jadwal->status_jadwal === 'libur' && (clone $lain)->where('driver_pengganti_id', $jadwal->karyawan_id)->lockForUpdate()->first()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['tanggal' => 'Driver sudah menjadi pengganti pada tanggal tersebut.']);
+            }
+            $izin = KegiatanAbsensi::whereDate('tanggal', $tanggal)->where('jenis', 'izin');
+            if ($jadwal->status_jadwal === 'libur' && (clone $izin)->where('status', 'disetujui')
+                ->where('pengganti_id', $jadwal->karyawan_id)->lockForUpdate()->first()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['tanggal' => 'Driver sudah ditugaskan sebagai pengganti izin pada tanggal tersebut.']);
+            }
+            if ($id && (clone $izin)->whereIn('status', ['tercatat', 'disetujui'])
+                ->where(fn ($q) => $q->where('karyawan_id', $id)->orWhere('pengganti_id', $id))->lockForUpdate()->first()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['driver_pengganti_id' => 'Driver pengganti sedang izin atau sudah memiliki penugasan pengganti.']);
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

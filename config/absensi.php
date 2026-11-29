@@ -3,6 +3,7 @@
 return [
 
     // Zona waktu untuk semua perhitungan absensi (terlepas dari timezone aplikasi)
+    'proyek_default' => env('ABSENSI_PROYEK_DEFAULT', 'Operasional MTU'),
     'timezone' => env('ABSENSI_TIMEZONE', 'Asia/Jakarta'),
 
     // Titik kantor. Pada alur baru, jarak ke kantor hanya DICATAT sebagai informasi untuk Order

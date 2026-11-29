@@ -76,7 +76,7 @@ class IzinPanelTest extends TestCase
         $this->assertSame(StatusKegiatan::Menunggu, $izin->fresh()->status);
         $this->assertNull($izin->fresh()->pengganti_id);
 
-        $this->actingAs($this->hrd())->post(route('hrd.izin.setujui', $izin), ['pengganti_id' => 99999])->assertSessionHas('error');
+        $this->actingAs($this->hrd())->post(route('hrd.izin.setujui', $izin), ['pengganti_id' => 99999])->assertSessionHasErrors('pengganti_id');
         $this->assertSame(StatusKegiatan::Menunggu, $izin->fresh()->status);
     }
 
@@ -94,6 +94,29 @@ class IzinPanelTest extends TestCase
         $this->assertSame($pengganti->id, $izin->pengganti_id);
         $this->assertSame($hrd->id, $izin->diputuskan_oleh);
         $this->assertNotNull($izin->diputuskan_pada);
+    }
+
+    public function test_kebijakan_opsional_dan_bentrok_pengganti(): void
+    {
+        $hrd = $this->hrd();
+        $pengganti = $this->karyawan();
+        $izin = $this->izin($this->karyawan());
+        $url = route('hrd.izin.setujui', $izin);
+        $libur = $pengganti->jadwalDriver()->create(['tanggal' => $izin->tanggal, 'status_jadwal' => 'libur', 'sumber' => 'manual_cabang']);
+        $this->actingAs($hrd)->post($url, ['pengganti_id' => $pengganti->id])->assertSessionHas('error');
+        $libur->delete();
+        $this->post($url, ['pengganti_id' => $pengganti->id])->assertSessionHas('success');
+        $kedua = $this->izin($this->karyawan());
+        $url = route('hrd.izin.setujui', $kedua);
+        $this->post($url, ['pengganti_id' => $pengganti->id])->assertSessionHas('error');
+        \App\Models\Pengaturan::simpan('wajib_pengganti', '0', 'absensi');
+        $this->post($url)->assertSessionHas('success');
+        $this->assertNull($kedua->fresh()->pengganti_id);
+        $cadangan = $this->karyawan();
+        $this->post(route('hrd.izin.pengganti', $kedua), ['pengganti_id' => $cadangan->id])->assertSessionHas('success');
+        $this->assertSame($cadangan->id, $kedua->fresh()->pengganti_id);
+        $this->actingAs($this->admin())->get(route('admin.jadwal-driver.index', ['tanggal' => $izin->tanggal->toDateString()]))
+            ->assertOk()->assertSee('Penugasan pengganti dari izin HRD')->assertSee($pengganti->nama);
     }
 
     public function test_pengganti_tidak_valid_ditolak(): void

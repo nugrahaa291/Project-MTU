@@ -3,8 +3,7 @@
 
 @section('content')
     <p class="mb-4 text-sm text-gray-600">
-        Pengajuan izin <strong>Lain-lain</strong> hanya dapat disetujui setelah kamu memilih <strong>karyawan pengganti</strong>.
-        Bila tidak ada pengganti, tolak pengajuan beserta alasannya.
+        {{ $wajibPengganti ? 'Pilih pengganti sebelum menyetujui izin lain-lain.' : 'Pengganti dapat ditambahkan saat menyetujui izin lain-lain.' }}
     </p>
 
     <h2 class="mb-3 text-lg font-bold">Menunggu keputusan ({{ $menunggu->count() }})</h2>
@@ -19,7 +18,7 @@
                     </div>
                     <div class="text-right text-sm text-gray-500">
                         <p>Izin tanggal <strong class="text-ink">{{ $g->tanggal->translatedFormat('d F Y') }}</strong></p>
-                        <p>Diajukan {{ $w->format('d/m/Y H:i') }} WIB</p>
+                        <p>Diajukan {{ $w->format('d/m/Y H:i T') }}</p>
                     </div>
                 </div>
                 <p class="mt-3 rounded-md bg-gray-50 p-3 text-sm whitespace-pre-line">{{ $g->alasan }}</p>
@@ -27,8 +26,8 @@
                 <div class="mt-4 grid gap-4 md:grid-cols-2">
                     <form method="POST" action="{{ route('hrd.izin.setujui', $g) }}" class="grid min-w-0 content-end gap-2 rounded-lg border-l-2 border-brand bg-slate-50 p-4" data-konfirmasi="Setujui izin {{ $g->karyawan->nama }} dengan pengganti yang dipilih?">
                         @csrf
-                        <label class="label" for="pengganti-{{ $g->id }}">Karyawan pengganti (wajib)</label>
-                        <select id="pengganti-{{ $g->id }}" name="pengganti_id" class="input" required>
+                        <label class="label" for="pengganti-{{ $g->id }}">Karyawan pengganti ({{ $wajibPengganti ? 'wajib' : 'opsional' }})</label>
+                        <select id="pengganti-{{ $g->id }}" name="pengganti_id" class="input" @required($wajibPengganti)>
                             <option value="">Pilih pengganti...</option>
                             @foreach ($kandidat as $k)
                                 @continue($k->id === $g->karyawan_id)
@@ -52,7 +51,7 @@
         @endforelse
     </div>
 
-    <h2 class="mt-8 mb-3 text-lg font-bold">Keputusan terakhir</h2>
+    <h2 class="mt-8 mb-3 text-lg font-bold">Riwayat keputusan</h2>
     <div class="table-wrap">
         <table class="table-base">
             <thead><tr><th>Karyawan</th><th>Tanggal izin</th><th>Keputusan</th><th>Keterangan</th><th>Oleh</th></tr></thead>
@@ -64,6 +63,18 @@
                         <td><x-badge :warna="$g->status->warna()">{{ $g->status->label() }}</x-badge></td>
                         <td class="text-sm">
                             @if ($g->pengganti) Pengganti: <strong>{{ $g->pengganti->nama }}</strong> @endif
+                            @if ($g->status === \App\Enums\StatusKegiatan::Disetujui)
+                                <form method="post" action="{{ route('hrd.izin.pengganti', $g) }}" class="flex gap-2">
+                                    @csrf
+                                    <select class="input" name="pengganti_id" aria-label="Pilih pengganti" required>
+                                        <option value="">Pilih pengganti</option>
+                                        @foreach ($kandidat as $k)
+                                            @if ($k->id !== $g->karyawan_id)<option value="{{ $k->id }}">{{ $k->nama }} ({{ $k->nip }})</option>@endif
+                                        @endforeach
+                                    </select>
+                                    <button class="btn btn-outline">{{ $g->pengganti_id ? 'Ganti petugas' : 'Tugaskan' }}</button>
+                                </form>
+                            @endif
                             @if ($g->alasan_penolakan) {{ $g->alasan_penolakan }} @endif
                         </td>
                         <td class="text-xs text-gray-500">{{ $g->pemutus?->name }}<br>{{ $g->diputuskan_pada?->copy()->timezone(config('absensi.timezone', 'Asia/Jakarta'))->format('d/m/Y H:i') }}</td>
@@ -74,4 +85,5 @@
             </tbody>
         </table>
     </div>
+    {{ $diputuskan->links() }}
 @endsection
