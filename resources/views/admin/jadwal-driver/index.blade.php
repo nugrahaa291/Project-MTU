@@ -193,7 +193,7 @@
     {{-- 3. TABEL UTAMA JADWAL LIBUR DRIVER (LANGSUNG DI BAWAH FILTER) --}}
     <div id="containerTabel">
     @if ($penugasanIzin->isNotEmpty())
-        <section class="card mb-4 p-4"><h3 class="font-semibold">Penugasan pengganti dari izin HRD</h3>
+        <section class="card mb-4 p-4"><h3 class="font-semibold">Penugasan pengganti dari izin Admin</h3>
             @foreach ($penugasanIzin as $izin)
                 <p>{{ $izin->tanggal->format('d/m/Y') }} · {{ $izin->pengganti->nama }} menggantikan {{ $izin->karyawan->nama }}</p>
             @endforeach

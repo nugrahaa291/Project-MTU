@@ -24,7 +24,7 @@
                 <p class="mt-3 rounded-md bg-gray-50 p-3 text-sm whitespace-pre-line">{{ $g->alasan }}</p>
 
                 <div class="mt-4 grid gap-4 md:grid-cols-2">
-                    <form method="POST" action="{{ route('hrd.izin.setujui', $g) }}" class="grid min-w-0 content-end gap-2 rounded-lg border-l-2 border-brand bg-slate-50 p-4" data-konfirmasi="Setujui izin {{ $g->karyawan->nama }} dengan pengganti yang dipilih?">
+                    <form method="POST" action="{{ route('admin.izin.setujui', $g) }}" class="grid min-w-0 content-end gap-2 rounded-lg border-l-2 border-brand bg-slate-50 p-4" data-konfirmasi="Setujui izin {{ $g->karyawan->nama }} dengan pengganti yang dipilih?">
                         @csrf
                         <label class="label" for="pengganti-{{ $g->id }}">Karyawan pengganti ({{ $wajibPengganti ? 'wajib' : 'opsional' }})</label>
                         <select id="pengganti-{{ $g->id }}" name="pengganti_id" class="input" @required($wajibPengganti)>
@@ -38,7 +38,7 @@
                         <button class="btn btn-primary w-full">Setujui</button>
                     </form>
 
-                    <form method="POST" action="{{ route('hrd.izin.tolak', $g) }}" class="grid min-w-0 content-end gap-2 rounded-lg border border-line p-4" data-konfirmasi="Tolak pengajuan izin {{ $g->karyawan->nama }}?">
+                    <form method="POST" action="{{ route('admin.izin.tolak', $g) }}" class="grid min-w-0 content-end gap-2 rounded-lg border border-line p-4" data-konfirmasi="Tolak pengajuan izin {{ $g->karyawan->nama }}?">
                         @csrf
                         <label class="label" for="alasan-{{ $g->id }}">Alasan penolakan (wajib bila ditolak)</label>
                         <input id="alasan-{{ $g->id }}" name="alasan_penolakan" class="input" placeholder="Contoh: belum ada karyawan pengganti" maxlength="500">
@@ -64,7 +64,7 @@
                         <td class="text-sm">
                             @if ($g->pengganti) Pengganti: <strong>{{ $g->pengganti->nama }}</strong> @endif
                             @if ($g->status === \App\Enums\StatusKegiatan::Disetujui)
-                                <form method="post" action="{{ route('hrd.izin.pengganti', $g) }}" class="flex gap-2">
+                                <form method="post" action="{{ route('admin.izin.pengganti', $g) }}" class="flex gap-2">
                                     @csrf
                                     <select class="input" name="pengganti_id" aria-label="Pilih pengganti" required>
                                         <option value="">Pilih pengganti</option>

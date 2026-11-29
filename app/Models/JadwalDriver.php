@@ -34,6 +34,10 @@ class JadwalDriver extends Model
             $tanggal = $jadwal->tanggal->toDateString();
             $id = $jadwal->driver_pengganti_id;
             Karyawan::whereKey(array_filter([$jadwal->karyawan_id, $id]))->orderBy('id')->lockForUpdate()->get(['id']);
+            if ($jadwal->status_jadwal === 'libur' && OrderDriver::where('karyawan_id', $jadwal->karyawan_id)
+                ->whereDate('berangkat', $tanggal)->whereNull('dibatalkan_pada')->whereNull('kegiatan_id')->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['tanggal' => 'Batalkan atau pindahkan order driver sebelum menjadwalkan libur.']);
+            }
             $lain = self::whereDate('tanggal', $tanggal)
                 ->when($jadwal->exists, fn ($q) => $q->where('id', '!=', $jadwal->id));
             if ($id && ((int) $id === (int) $jadwal->karyawan_id || (clone $lain)->where(fn ($q) => $q

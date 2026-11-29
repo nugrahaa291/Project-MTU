@@ -14,7 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** Keputusan admin atas pengajuan izin "Lain-lain". Seluruh grup route dibatasi role:hrd. */
+/** Keputusan admin atas pengajuan izin "Lain-lain". Seluruh grup route dibatasi role:admin. */
 class IzinController extends Controller
 {
     public function __construct(private KegiatanAbsensiService $service)

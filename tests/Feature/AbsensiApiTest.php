@@ -300,10 +300,10 @@ class AbsensiApiTest extends TestCase
         $this->absen('masuk', $this->masukApi($k))->assertCreated();
         $absensi = Absensi::firstOrFail();
 
-        $this->actingAs($this->hrd())->get(route('hrd.absensi.foto', [$absensi, 'masuk']))->assertOk();
-        $this->actingAs($this->hrd())->get(route('hrd.absensi.foto', [$absensi, 'pulang']))->assertNotFound();
+        $this->actingAs($this->admin())->get(route('admin.absensi.foto', [$absensi, 'masuk']))->assertOk();
+        $this->actingAs($this->admin())->get(route('admin.absensi.foto', [$absensi, 'pulang']))->assertNotFound();
 
         $this->app['auth']->forgetGuards();
-        $this->actingAs($this->karyawan()->user)->get(route('hrd.absensi.foto', [$absensi, 'masuk']))->assertForbidden();
+        $this->actingAs($this->karyawan()->user)->get(route('admin.absensi.foto', [$absensi, 'masuk']))->assertForbidden();
     }
 }

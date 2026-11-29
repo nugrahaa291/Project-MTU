@@ -31,31 +31,32 @@ class IzinPanelTest extends TestCase
 
     /* ----------------------------------------------------------- akses */
 
-    public function test_panel_hanya_untuk_hrd(): void
+    public function test_panel_hanya_untuk_admin(): void
     {
         $pemohon = $this->karyawan();
         $izin = $this->izin($pemohon);
         $karyawan = $this->karyawan();
         $url = [
-            ['get', route('hrd.izin.index')], ['get', route('hrd.kegiatan.index')],
-            ['post', route('hrd.izin.setujui', $izin)], ['post', route('hrd.izin.tolak', $izin)],
-            ['get', route('hrd.kegiatan.foto', $izin)], ['get', route('hrd.kegiatan.lampiran', $izin)],
+            ['get', route('admin.izin.index')], ['get', route('admin.kegiatan.index')],
+            ['post', route('admin.izin.setujui', $izin)], ['post', route('admin.izin.tolak', $izin)],
+            ['get', route('admin.kegiatan.foto', $izin)], ['get', route('admin.kegiatan.lampiran', $izin)],
         ];
 
         foreach ($url as [$metode, $alamat]) {
             $this->app['auth']->forgetGuards();
             $this->{$metode}($alamat)->assertRedirect('/login');                       // tamu
+            $this->actingAs($this->hrd())->{$metode}($alamat)->assertForbidden();
             $this->actingAs($karyawan->user)->{$metode}($alamat)->assertForbidden();   // karyawan
         }
 
         $this->assertSame(StatusKegiatan::Menunggu, $izin->fresh()->status);
     }
 
-    public function test_service_menolak_pemutus_yang_bukan_hrd_walau_route_terlewati(): void
+    public function test_service_menolak_pemutus_yang_bukan_admin_walau_route_terlewati(): void
     {
         $izin = $this->izin($this->karyawan());
         $pengganti = $this->karyawan();
-        $bukanAdmin = $this->karyawan()->user;
+        $bukanAdmin = $this->hrd();
 
         try {
             app(KegiatanAbsensiService::class)->setujui($izin, $pengganti, $bukanAdmin);
@@ -72,56 +73,56 @@ class IzinPanelTest extends TestCase
     {
         $izin = $this->izin($this->karyawan());
 
-        $this->actingAs($this->hrd())->post(route('hrd.izin.setujui', $izin), [])->assertSessionHas('error');
+        $this->actingAs($this->admin())->post(route('admin.izin.setujui', $izin), [])->assertSessionHas('error');
         $this->assertSame(StatusKegiatan::Menunggu, $izin->fresh()->status);
         $this->assertNull($izin->fresh()->pengganti_id);
 
-        $this->actingAs($this->hrd())->post(route('hrd.izin.setujui', $izin), ['pengganti_id' => 99999])->assertSessionHasErrors('pengganti_id');
+        $this->actingAs($this->admin())->post(route('admin.izin.setujui', $izin), ['pengganti_id' => 99999])->assertSessionHasErrors('pengganti_id');
         $this->assertSame(StatusKegiatan::Menunggu, $izin->fresh()->status);
     }
 
     public function test_izin_disetujui_setelah_memilih_pengganti(): void
     {
-        $hrd = $this->hrd();
+        $admin = $this->admin();
         $pemohon = $this->karyawan();
         $pengganti = $this->karyawan();
         $izin = $this->izin($pemohon);
 
-        $this->actingAs($hrd)->post(route('hrd.izin.setujui', $izin), ['pengganti_id' => $pengganti->id])->assertSessionHas('success');
+        $this->actingAs($admin)->post(route('admin.izin.setujui', $izin), ['pengganti_id' => $pengganti->id])->assertSessionHas('success');
 
         $izin->refresh();
         $this->assertSame(StatusKegiatan::Disetujui, $izin->status);
         $this->assertSame($pengganti->id, $izin->pengganti_id);
-        $this->assertSame($hrd->id, $izin->diputuskan_oleh);
+        $this->assertSame($admin->id, $izin->diputuskan_oleh);
         $this->assertNotNull($izin->diputuskan_pada);
     }
 
     public function test_kebijakan_opsional_dan_bentrok_pengganti(): void
     {
-        $hrd = $this->hrd();
+        $admin = $this->admin();
         $pengganti = $this->karyawan();
         $izin = $this->izin($this->karyawan());
-        $url = route('hrd.izin.setujui', $izin);
+        $url = route('admin.izin.setujui', $izin);
         $libur = $pengganti->jadwalDriver()->create(['tanggal' => $izin->tanggal, 'status_jadwal' => 'libur', 'sumber' => 'manual_cabang']);
-        $this->actingAs($hrd)->post($url, ['pengganti_id' => $pengganti->id])->assertSessionHas('error');
+        $this->actingAs($admin)->post($url, ['pengganti_id' => $pengganti->id])->assertSessionHas('error');
         $libur->delete();
         $this->post($url, ['pengganti_id' => $pengganti->id])->assertSessionHas('success');
         $kedua = $this->izin($this->karyawan());
-        $url = route('hrd.izin.setujui', $kedua);
+        $url = route('admin.izin.setujui', $kedua);
         $this->post($url, ['pengganti_id' => $pengganti->id])->assertSessionHas('error');
         \App\Models\Pengaturan::simpan('wajib_pengganti', '0', 'absensi');
         $this->post($url)->assertSessionHas('success');
         $this->assertNull($kedua->fresh()->pengganti_id);
         $cadangan = $this->karyawan();
-        $this->post(route('hrd.izin.pengganti', $kedua), ['pengganti_id' => $cadangan->id])->assertSessionHas('success');
+        $this->post(route('admin.izin.pengganti', $kedua), ['pengganti_id' => $cadangan->id])->assertSessionHas('success');
         $this->assertSame($cadangan->id, $kedua->fresh()->pengganti_id);
         $this->actingAs($this->admin())->get(route('admin.jadwal-driver.index', ['tanggal' => $izin->tanggal->toDateString()]))
-            ->assertOk()->assertSee('Penugasan pengganti dari izin HRD')->assertSee($pengganti->nama);
+            ->assertOk()->assertSee('Penugasan pengganti dari izin Admin')->assertSee($pengganti->nama);
     }
 
     public function test_pengganti_tidak_valid_ditolak(): void
     {
-        $hrd = $this->hrd();
+        $admin = $this->admin();
         $pemohon = $this->karyawan();
         $nonaktif = $this->karyawan();
         $nonaktif->update(['aktif' => false]);
@@ -130,7 +131,7 @@ class IzinPanelTest extends TestCase
         $izin = $this->izin($pemohon);
 
         foreach ([$pemohon->id => 'diri sendiri', $nonaktif->id => 'tidak aktif', $sedangIzin->id => 'sedang izin'] as $id => $alasan) {
-            $this->actingAs($hrd)->post(route('hrd.izin.setujui', $izin), ['pengganti_id' => $id])
+            $this->actingAs($admin)->post(route('admin.izin.setujui', $izin), ['pengganti_id' => $id])
                 ->assertSessionHas('error');
             $this->assertSame(StatusKegiatan::Menunggu, $izin->fresh()->status, "Pengganti $alasan tidak boleh diterima");
         }
@@ -138,40 +139,40 @@ class IzinPanelTest extends TestCase
 
     public function test_izin_ditolak_dengan_alasan_dan_alasan_wajib(): void
     {
-        $hrd = $this->hrd();
+        $admin = $this->admin();
         $izin = $this->izin($this->karyawan());
 
-        $this->actingAs($hrd)->post(route('hrd.izin.tolak', $izin), ['alasan_penolakan' => ''])->assertSessionHas('error');
+        $this->actingAs($admin)->post(route('admin.izin.tolak', $izin), ['alasan_penolakan' => ''])->assertSessionHas('error');
         $this->assertSame(StatusKegiatan::Menunggu, $izin->fresh()->status);
 
-        $this->actingAs($hrd)->post(route('hrd.izin.tolak', $izin), ['alasan_penolakan' => 'Tidak ada karyawan pengganti'])->assertSessionHas('success');
+        $this->actingAs($admin)->post(route('admin.izin.tolak', $izin), ['alasan_penolakan' => 'Tidak ada karyawan pengganti'])->assertSessionHas('success');
 
         $izin->refresh();
         $this->assertSame(StatusKegiatan::Ditolak, $izin->status);
         $this->assertSame('Tidak ada karyawan pengganti', $izin->alasan_penolakan);
         $this->assertNull($izin->pengganti_id);
-        $this->assertSame($hrd->id, $izin->diputuskan_oleh);
+        $this->assertSame($admin->id, $izin->diputuskan_oleh);
     }
 
     public function test_keputusan_bersifat_final(): void
     {
-        $hrd = $this->hrd();
+        $admin = $this->admin();
         $pengganti = $this->karyawan();
         $izin = $this->izin($this->karyawan());
 
-        $this->actingAs($hrd)->post(route('hrd.izin.tolak', $izin), ['alasan_penolakan' => 'Tidak ada pengganti']);
-        $this->actingAs($hrd)->post(route('hrd.izin.setujui', $izin), ['pengganti_id' => $pengganti->id])->assertSessionHas('error');
+        $this->actingAs($admin)->post(route('admin.izin.tolak', $izin), ['alasan_penolakan' => 'Tidak ada pengganti']);
+        $this->actingAs($admin)->post(route('admin.izin.setujui', $izin), ['pengganti_id' => $pengganti->id])->assertSessionHas('error');
         $this->assertSame(StatusKegiatan::Ditolak, $izin->fresh()->status);
 
         $lain = $this->izin($this->karyawan());
-        $this->actingAs($hrd)->post(route('hrd.izin.setujui', $lain), ['pengganti_id' => $pengganti->id]);
-        $this->actingAs($hrd)->post(route('hrd.izin.tolak', $lain), ['alasan_penolakan' => 'Berubah pikiran'])->assertSessionHas('error');
+        $this->actingAs($admin)->post(route('admin.izin.setujui', $lain), ['pengganti_id' => $pengganti->id]);
+        $this->actingAs($admin)->post(route('admin.izin.tolak', $lain), ['alasan_penolakan' => 'Berubah pikiran'])->assertSessionHas('error');
         $this->assertSame(StatusKegiatan::Disetujui, $lain->fresh()->status);
     }
 
     public function test_hanya_izin_lain_lain_yang_menunggu_yang_bisa_diputuskan(): void
     {
-        $hrd = $this->hrd();
+        $admin = $this->admin();
         $pengganti = $this->karyawan();
         $libur = $this->izin($this->karyawan(), ['kategori_izin' => 'libur', 'status' => 'tercatat']);
         $standby = KegiatanAbsensi::create([
@@ -180,18 +181,18 @@ class IzinPanelTest extends TestCase
         ]);
 
         foreach ([$libur, $standby] as $catatan) {
-            $this->actingAs($hrd)->post(route('hrd.izin.setujui', $catatan), ['pengganti_id' => $pengganti->id])->assertSessionHas('error');
-            $this->actingAs($hrd)->post(route('hrd.izin.tolak', $catatan), ['alasan_penolakan' => 'tes'])->assertSessionHas('error');
+            $this->actingAs($admin)->post(route('admin.izin.setujui', $catatan), ['pengganti_id' => $pengganti->id])->assertSessionHas('error');
+            $this->actingAs($admin)->post(route('admin.izin.tolak', $catatan), ['alasan_penolakan' => 'tes'])->assertSessionHas('error');
             $this->assertSame(StatusKegiatan::Tercatat, $catatan->fresh()->status);
         }
     }
 
     /* --------------------------------------------------------- tampilan */
 
-    public function test_halaman_admin_tampil_dan_berkas_hanya_untuk_hrd(): void
+    public function test_halaman_admin_tampil_dan_berkas_hanya_untuk_admin(): void
     {
         Storage::fake('local');
-        $hrd = $this->hrd();
+        $admin = $this->admin();
         $k = $this->karyawan();
         $this->izin($k);
         $order = KegiatanAbsensi::create([
@@ -201,11 +202,11 @@ class IzinPanelTest extends TestCase
         ]);
         Storage::disk('local')->put('kegiatan/order/1/uji.jpg', 'jpeg-uji');
 
-        $this->actingAs($hrd)->get(route('hrd.izin.index'))->assertOk()->assertSee('Keluarga sakit mendadak')->assertSee('Karyawan pengganti');
-        $this->actingAs($hrd)->get(route('hrd.kegiatan.index', ['dari' => '2026-11-14', 'sampai' => '2026-11-14']))
+        $this->actingAs($admin)->get(route('admin.izin.index'))->assertOk()->assertSee('Keluarga sakit mendadak')->assertSee('Karyawan pengganti');
+        $this->actingAs($admin)->get(route('admin.kegiatan.index', ['dari' => '2026-11-14', 'sampai' => '2026-11-14']))
             ->assertOk()->assertSee('Gudang X')->assertSee('Jalan Uji')->assertSee('Selfie');
-        $this->actingAs($hrd)->get(route('hrd.kegiatan.foto', $order))->assertOk();
-        $this->actingAs($hrd)->get(route('hrd.kegiatan.lampiran', $order))->assertNotFound(); // tidak ada SKD
-        $this->actingAs($hrd)->get(route('hrd.dashboard'))->assertOk()->assertSee('Izin menunggu keputusan');
+        $this->actingAs($admin)->get(route('admin.kegiatan.foto', $order))->assertOk();
+        $this->actingAs($admin)->get(route('admin.kegiatan.lampiran', $order))->assertNotFound(); // tidak ada SKD
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertSee('Izin menunggu keputusan');
     }
 }

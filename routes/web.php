@@ -107,6 +107,18 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
             Route::resource('karyawan', Hrd\KaryawanController::class)->except('destroy');
             Route::post('karyawan/{karyawan}/reset-password', [Hrd\KaryawanController::class, 'resetPassword'])->name('karyawan.reset-password');
 
+            Route::get('kegiatan', [Hrd\KegiatanController::class, 'index'])->name('kegiatan.index');
+            Route::get('kegiatan/{kegiatan}/foto', [Hrd\KegiatanController::class, 'foto'])->name('kegiatan.foto');
+            Route::get('kegiatan/{kegiatan}/lampiran', [Hrd\KegiatanController::class, 'lampiran'])->name('kegiatan.lampiran');
+            Route::get('izin', [Hrd\IzinController::class, 'index'])->name('izin.index');
+            Route::post('izin/{kegiatan}/pengganti', [Hrd\IzinController::class, 'pengganti'])->name('izin.pengganti');
+            Route::post('izin/{kegiatan}/setujui', [Hrd\IzinController::class, 'setujui'])->name('izin.setujui');
+            Route::post('izin/{kegiatan}/tolak', [Hrd\IzinController::class, 'tolak'])->name('izin.tolak');
+
+            Route::get('order-driver', [Admin\OrderDriverController::class, 'index'])->name('order.index');
+            Route::post('order-driver', [Admin\OrderDriverController::class, 'store'])->name('order.store');
+            Route::post('order-driver/{order}/batal', [Admin\OrderDriverController::class, 'batalkan'])->name('order.batal');
+
             // Absensi & Rekap
             Route::get('absensi', [Hrd\AbsensiController::class, 'index'])->name('absensi.index');
             Route::get('absensi/rekap', [Hrd\AbsensiController::class, 'rekap'])->name('absensi.rekap');
@@ -154,7 +166,6 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
         Route::middleware('role:hrd')->prefix('hrd')->name('hrd.')->group(function () {
             Route::get('/', Hrd\DashboardController::class)->name('dashboard');
 
-            Route::resource('jabatan', Hrd\JabatanController::class)->except('show');
             Route::resource('lowongan', Hrd\LowonganController::class);
 
             Route::get('interview', [Hrd\LamaranController::class, 'interview'])->name('interview.index');
@@ -173,30 +184,6 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
             Route::resource('karyawan', Hrd\KaryawanController::class)->except('destroy');
             Route::post('karyawan/{karyawan}/reset-password', [Hrd\KaryawanController::class, 'resetPassword'])->name('karyawan.reset-password');
 
-            /*
-            |------------------------------------------------------------------
-            | Absensi (pemantauan oleh HRD)
-            |------------------------------------------------------------------
-            */
-            /*
-            |------------------------------------------------------------------
-            | Absensi alur BARU: Standby / Order / Izin
-            |------------------------------------------------------------------
-            */
-            Route::get('kegiatan', [Hrd\KegiatanController::class, 'index'])->name('kegiatan.index');
-            Route::get('kegiatan/{kegiatan}/foto', [Hrd\KegiatanController::class, 'foto'])->name('kegiatan.foto');
-            Route::get('kegiatan/{kegiatan}/lampiran', [Hrd\KegiatanController::class, 'lampiran'])->name('kegiatan.lampiran');
-            Route::get('izin', [Hrd\IzinController::class, 'index'])->name('izin.index');
-            Route::post('izin/{kegiatan}/pengganti', [Hrd\IzinController::class, 'pengganti'])->name('izin.pengganti');
-            Route::post('izin/{kegiatan}/setujui', [Hrd\IzinController::class, 'setujui'])->name('izin.setujui');
-            Route::post('izin/{kegiatan}/tolak', [Hrd\IzinController::class, 'tolak'])->name('izin.tolak');
-
-            /* Absensi alur LAMA (masuk/pulang): riwayat dipertahankan */
-            Route::get('absensi', [Hrd\AbsensiController::class, 'index'])->name('absensi.index');
-            Route::get('absensi/rekap', [Hrd\AbsensiController::class, 'rekap'])->name('absensi.rekap');
-            Route::get('absensi/{absensi}/foto/{jenis}', [Hrd\AbsensiController::class, 'foto'])->name('absensi.foto');
-
-            Route::get('kalender', [Hrd\KalenderKerjaController::class, 'index'])->name('kalender.index');
         });
 
         /*

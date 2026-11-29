@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Karyawan;
+use App\Models\OrderDriver;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class OrderDriverController extends Controller
+{
+    public function index(): View
+    {
+        return view('admin.order-driver', [
+            'driver' => Karyawan::aktif()->orderBy('nama')->get(),
+            'daftar' => OrderDriver::with('karyawan')->latest('berangkat')->latest('id')->paginate(25),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'karyawan_id' => ['required', 'integer', 'exists:karyawan,id'],
+            'pemberi_instruksi' => ['required', 'string', 'max:255'],
+            'instruksi' => ['required', 'string', 'max:255'],
+            'tujuan' => ['required', 'string', 'min:3', 'max:255'],
+            'berangkat' => ['required', 'date_format:Y-m-d\TH:i'],
+        ]);
+        $tanggal = substr($data['berangkat'], 0, 10);
+        $data['berangkat'] = str_replace('T', ' ', $data['berangkat']).':00';
+        DB::transaction(function () use ($request, $data, $tanggal) {
+            $driver = Karyawan::lockForUpdate()->findOrFail($data['karyawan_id']);
+            if (! $driver->aktif || $driver->tanggal_masuk->toDateString() > $tanggal ||
+                $data['berangkat'] < now(config('absensi.timezone'))->startOfMinute()->format('Y-m-d H:i:s') ||
+                $driver->jadwalLibur()->whereDate('tanggal', $tanggal)->exists() ||
+                $driver->kegiatan()->whereDate('tanggal', $tanggal)->where('jenis', 'izin')->whereIn('status', ['tercatat', 'disetujui'])->exists()) {
+                throw ValidationException::withMessages(['berangkat' => 'Periksa waktu keberangkatan, masa kerja, jadwal libur, dan izin driver.']);
+            }
+            if (OrderDriver::where('karyawan_id', $driver->id)->where('berangkat', $data['berangkat'])->whereNull('dibatalkan_pada')->exists()) {
+                throw ValidationException::withMessages(['berangkat' => 'Driver sudah memiliki order pada jam tersebut.']);
+            }
+            OrderDriver::create([...$data, 'dibuat_oleh' => $request->user()->id]);
+        });
+
+        return back()->with('success', 'Order dijadwalkan dan tersedia di akun driver.');
+    }
+
+    public function batalkan(OrderDriver $order): RedirectResponse
+    {
+        $jumlah = OrderDriver::whereKey($order->id)->whereNull('kegiatan_id')->whereNull('dibatalkan_pada')
+            ->update(['dibatalkan_pada' => now()]);
+
+        return back()->with($jumlah ? 'success' : 'error', $jumlah ? 'Order dibatalkan.' : 'Status order sudah berubah.');
+    }
+}

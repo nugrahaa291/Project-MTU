@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Table('order_driver')]
+#[Fillable(['karyawan_id', 'dibuat_oleh', 'pemberi_instruksi', 'instruksi', 'tujuan', 'berangkat'])]
+class OrderDriver extends Model
+{
+    public function karyawan(): BelongsTo
+    {
+        return $this->belongsTo(Karyawan::class);
+    }
+}

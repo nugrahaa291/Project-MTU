@@ -44,10 +44,16 @@ class AktivitasController extends Controller
                 ->whereDate('tanggal', $sekarang->toDateString())->with('karyawan')->get()->pluck('karyawan.nama'))->unique()->values();
         $jadwal = $karyawan->jadwalDriver()->whereDate('tanggal', $sekarang->toDateString())->value('status_jadwal');
 
+        $orderDriver = \App\Models\OrderDriver::where('karyawan_id', $karyawan->id)
+                ->whereNull('dibatalkan_pada')->whereNull('kegiatan_id')->whereDate('berangkat', '>=', $sekarang->toDateString())
+                ->orderBy('berangkat')->get(['id', 'berangkat', 'tujuan', 'instruksi', 'pemberi_instruksi']);
+        $adaOrderHariIni = $orderDriver->contains(fn ($tugas) => substr($tugas->berangkat, 0, 10) === $sekarang->toDateString());
+
         return response()->json([
             'tanggal' => $sekarang->toDateString(),
             'waktu_server' => $sekarang->toIso8601String(),
-            'jadwal' => $jadwal ?? ($menggantikan->isNotEmpty() ? 'kerja' : null),
+            'order_driver' => $orderDriver,
+            'jadwal' => $jadwal ?? (($adaOrderHariIni || $menggantikan->isNotEmpty() || $hariIni->contains(fn ($k) => $k->jenis === \App\Enums\JenisKegiatan::Order)) ? 'kerja' : null),
             'menggantikan' => $menggantikan,
             'zona_waktu' => config('absensi.timezone'),
             'wajib_skd' => \App\Models\Pengaturan::ambil('wajib_skd', '1') === '1',
@@ -70,7 +76,7 @@ class AktivitasController extends Controller
     {
         $data = $request->validate([
             ...$this->aturanKunci(),
-            'tujuan' => ['required', 'string', 'min:3', 'max:255'],
+            'order_id' => ['required', 'integer', 'min:1'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             'akurasi' => ['nullable', 'numeric', 'min:0', 'max:100000'],
@@ -85,7 +91,7 @@ class AktivitasController extends Controller
         [$catatan, $baru] = $this->service->order(
             $request->user()->karyawan,
             $data['kunci'],
-            $data['tujuan'],
+            (int) $data['order_id'],
             (float) $data['latitude'],
             (float) $data['longitude'],
             isset($data['akurasi']) ? (float) $data['akurasi'] : null,

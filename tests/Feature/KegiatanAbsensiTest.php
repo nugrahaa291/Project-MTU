@@ -53,9 +53,12 @@ class KegiatanAbsensiTest extends TestCase
         $this->travelTo(CarbonImmutable::parse(self::WAKTU, 'Asia/Jakarta'));
     }
 
+    private Karyawan $driverUji;
+
     private function masukApi(?Karyawan $k = null): array
     {
         $k ??= $this->karyawan();
+        $this->driverUji = $k;
         $this->app['auth']->forgetGuards();
         $token = $this->postJson('/api/login', ['nip' => $k->nip, 'password' => self::PASSWORD_KARYAWAN, 'device_name' => 'hp-'.$k->id])
             ->assertOk()->json('token');
@@ -77,7 +80,13 @@ class KegiatanAbsensiTest extends TestCase
 
     private function dataOrder(array $o = []): array
     {
-        return ['kunci' => $this->kunci(), 'tujuan' => 'Gudang PT Maju Jaya, Cikarang', ...self::LOKASI, 'foto' => $this->png('selfie.png'), ...$o];
+        $kunci = $o['kunci'] ?? $this->kunci();
+        $tugas = \App\Models\OrderDriver::firstOrCreate(['instruksi' => $kunci], [
+            'dibuat_oleh' => $this->admin()->id, 'karyawan_id' => $this->driverUji->id,
+            'berangkat' => '2026-11-14 10:00:00', 'pemberi_instruksi' => 'PT Contoh',
+            'tujuan' => 'Gudang PT Maju Jaya, Cikarang',
+        ]);
+        return ['order_id' => $tugas->id, 'kunci' => $kunci, 'tujuan' => 'Gudang PT Maju Jaya, Cikarang', ...self::LOKASI, 'foto' => $this->png('selfie.png'), ...$o];
     }
 
     /* ------------------------------------------------------------- akses */
@@ -155,6 +164,36 @@ class KegiatanAbsensiTest extends TestCase
 
     /* ------------------------------------------------------------- order */
 
+    public function test_instruksi_pt_dijadwalkan_admin_dan_hanya_dijalankan_driver_yang_ditugaskan(): void
+    {
+        $driver = $this->karyawan();
+        $admin = $this->admin();
+        $data = ['karyawan_id' => $driver->id, 'pemberi_instruksi' => 'PT Contoh / Operasional',
+            'instruksi' => 'Surat jalan 17', 'berangkat' => '2026-11-14T11:00', 'tujuan' => 'Gudang Karawang'];
+        $this->actingAs($this->hrd())->post(route('admin.order.store'), $data)->assertForbidden();
+        $this->actingAs($admin)->get(route('admin.order.index'))->assertOk();
+        $this->post(route('admin.order.store'), [...$data, 'instruksi' => ''])->assertSessionHasErrors('instruksi');
+        $this->post(route('admin.order.store'), $data)->assertSessionHas('success');
+        $this->post(route('admin.order.store'), $data)->assertSessionHasErrors('berangkat');
+        $tugas = \App\Models\OrderDriver::sole();
+        $this->post(route('admin.order.store'), [...$data, 'berangkat' => '2026-11-15T09:00'])->assertSessionHas('success');
+        $besok = \App\Models\OrderDriver::latest('id')->first();
+        $lain = $this->masukApi();
+        $this->getJson('/api/aktivitas/ringkasan', $lain)->assertJsonCount(0, 'order_driver');
+        $payload = ['kunci' => $this->kunci(), ...self::LOKASI, 'foto' => $this->png(), 'order_id' => $tugas->id, 'tujuan' => 'Tujuan lain'];
+        $this->kirim('order', $lain, $payload)->assertNotFound();
+        $header = $this->masukApi($driver);
+        $this->getJson('/api/aktivitas/ringkasan', $header)->assertJsonCount(2, 'order_driver')->assertJsonPath('order_driver.0.instruksi', 'Surat jalan 17');
+        $this->kirim('order', $header, [...$payload, 'order_id' => $besok->id])->assertConflict();
+        $this->kirim('order', $header, $payload)->assertCreated()->assertJsonPath('kegiatan.tujuan', $data['tujuan']);
+        $this->kirim('order', $header, [...$payload, 'kunci' => $this->kunci()])->assertConflict();
+        $this->actingAs($admin)->post(route('admin.order.batal', $tugas))->assertSessionHas('error');
+        $this->post(route('admin.order.batal', $besok))->assertSessionHas('success');
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/aktivitas/ringkasan', $header)->assertJsonCount(0, 'order_driver');
+        $this->assertDatabaseCount('kegiatan_absensi', 1);
+    }
+
     public function test_order_lengkap_tersimpan_dengan_tujuan_dan_lokasi_aktual_terpisah(): void
     {
         $k = $this->karyawan();
@@ -222,8 +261,8 @@ class KegiatanAbsensiTest extends TestCase
         $header = $this->masukApi();
 
         foreach ([
-            'tanpa tujuan' => ['tujuan' => null, 'galat' => 'tujuan'],
-            'tujuan terlalu pendek' => ['tujuan' => 'ab', 'galat' => 'tujuan'],
+            'tanpa jadwal' => ['order_id' => null, 'galat' => 'order_id'],
+            'jadwal tidak valid' => ['order_id' => 'ab', 'galat' => 'order_id'],
             'tanpa latitude' => ['latitude' => null, 'galat' => 'latitude'],
             'tanpa longitude' => ['longitude' => null, 'galat' => 'longitude'],
             'tanpa selfie' => ['foto' => null, 'galat' => 'foto'],
@@ -272,11 +311,12 @@ class KegiatanAbsensiTest extends TestCase
 
         // Saat permintaan pertama masih memproses (menunggu geocoder), permintaan lain dengan kunci sama sudah tersimpan
         $this->balasGeocoder = function () use ($k, $kunci) {
-            KegiatanAbsensi::create([
+            $pemenang = KegiatanAbsensi::create([
                 'karyawan_id' => $k->id, 'kunci' => $kunci, 'jenis' => 'order', 'status' => 'tercatat',
                 'tanggal' => '2026-11-14', 'dicatat_pada' => now(), 'tujuan' => 'Pemenang balapan',
             ]);
 
+            \App\Models\OrderDriver::where('instruksi', $kunci)->update(['kegiatan_id' => $pemenang->id]);
             return Http::response(['address' => ['road' => 'Jalan X']]);
         };
 
@@ -423,7 +463,7 @@ class KegiatanAbsensiTest extends TestCase
         $k = $this->karyawan();
         $pengganti = $this->karyawan();
         $header = $this->masukApi($k);
-        $hrd = $this->hrd();
+        $admin = $this->admin();
 
         $this->kirim('izin', $header, ['kunci' => $this->kunci(), 'kategori' => 'lainnya', 'alasan' => 'Keperluan keluarga mendadak'])->assertCreated();
         $this->app['auth']->forgetGuards();
@@ -431,7 +471,7 @@ class KegiatanAbsensiTest extends TestCase
             ->assertJsonPath('izin_lainnya.0.status', 'menunggu');
 
         $izin = KegiatanAbsensi::firstOrFail();
-        $this->actingAs($hrd)->post(route('hrd.izin.setujui', $izin), ['pengganti_id' => $pengganti->id])->assertSessionHas('success');
+        $this->actingAs($admin)->post(route('admin.izin.setujui', $izin), ['pengganti_id' => $pengganti->id])->assertSessionHas('success');
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/aktivitas/ringkasan', $header)->assertOk()
             ->assertJsonPath('izin_lainnya.0.status', 'disetujui')
@@ -441,7 +481,7 @@ class KegiatanAbsensiTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->kirim('izin', $header, ['kunci' => $this->kunci(), 'kategori' => 'lainnya', 'alasan' => 'Urusan pribadi lain'])->assertCreated();
         $kedua = KegiatanAbsensi::latest('id')->firstOrFail();
-        $this->actingAs($hrd)->post(route('hrd.izin.tolak', $kedua), ['alasan_penolakan' => 'Belum ada pengganti'])->assertSessionHas('success');
+        $this->actingAs($admin)->post(route('admin.izin.tolak', $kedua), ['alasan_penolakan' => 'Belum ada pengganti'])->assertSessionHas('success');
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/aktivitas/ringkasan', $header)->assertOk()
             ->assertJsonPath('izin_lainnya.0.status', 'ditolak')

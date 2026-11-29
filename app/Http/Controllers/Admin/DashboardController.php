@@ -27,6 +27,7 @@ class DashboardController extends Controller
             'lamaran_baru' => Lamaran::where('status', StatusLamaran::Diajukan->value)->count(),
             'lamaran_seleksi' => Lamaran::where('status', StatusLamaran::Seleksi->value)->count(),
             'karyawan_aktif' => $karyawanAktif,
+            'izin_menunggu' => \App\Models\KegiatanAbsensi::izinMenunggu()->count(),
             'sudah_absen' => Absensi::whereDate('tanggal', $hariIni)
                 ->whereIn('status', [StatusAbsensi::Hadir->value, StatusAbsensi::Terlambat->value])->count(),
             'terlambat' => Absensi::whereDate('tanggal', $hariIni)

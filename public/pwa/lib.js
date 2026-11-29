@@ -101,7 +101,7 @@ export function ringkasHariIni(hariIni) {
             : { judul: 'Hari ini libur', rinci: 'Bukan hari kerja. Tidak perlu absen.', warna: 'blue' };
     }
     if (!a.jam_masuk) {
-        return { judul: a.status_label, rinci: a.keterangan || 'Dicatat oleh HRD', warna: a.status === 'alpa' ? 'red' : 'blue' };
+        return { judul: a.status_label, rinci: a.keterangan || 'Dicatat oleh Admin', warna: a.status === 'alpa' ? 'red' : 'blue' };
     }
     const telat = a.menit_terlambat > 0 ? ` (terlambat ${a.menit_terlambat} menit)` : '';
     if (a.jam_pulang) {
@@ -178,9 +178,10 @@ export function bangunFormStandby() {
     return null; // Standby hanya butuh kunci (JSON); tidak ada lokasi, selfie, atau keterangan
 }
 
-export function bangunFormOrder({ kunci, tujuan, foto, latitude, longitude, akurasi }) {
+export function bangunFormOrder({ kunci, orderId, tujuan, foto, latitude, longitude, akurasi }) {
     const form = new FormData();
     form.append('kunci', kunci);
+    form.append('order_id', String(orderId));
     form.append('tujuan', tujuan);
     form.append('foto', foto, 'selfie.jpg');
     form.append('latitude', String(latitude));
@@ -211,7 +212,7 @@ export function ringkasKegiatan(k) {
 
     const kategori = k.kategori_label || 'Izin';
     let rinci = '';
-    if (k.status === 'menunggu') rinci = 'Menunggu keputusan HRD';
+    if (k.status === 'menunggu') rinci = 'Menunggu keputusan Admin';
     else if (k.status === 'disetujui') rinci = k.pengganti ? `Disetujui. Pengganti: ${k.pengganti}` : 'Disetujui';
     else if (k.status === 'ditolak') rinci = k.alasan_penolakan ? `Ditolak: ${k.alasan_penolakan}` : 'Ditolak';
     else if (k.kategori_izin === 'sakit') rinci = 'SKD terlampir';

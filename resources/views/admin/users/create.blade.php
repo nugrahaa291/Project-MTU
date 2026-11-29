@@ -26,7 +26,7 @@
                     @endforeach
                 </select>
                 <p class="mt-1 text-xs text-gray-500">
-                    Administrator: kontrol penuh sistem &bull; HRD: kelola rekrutmen & absensi &bull; Karyawan: akun pegawai.
+                    Administrator: kontrol penuh sistem &bull; HRD: kelola rekrutmen dan lihat data karyawan &bull; Karyawan: akun pegawai.
                 </p>
                 @error('role') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
             </div>

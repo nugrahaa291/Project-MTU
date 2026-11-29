@@ -38,7 +38,7 @@ Cek semuanya: `php artisan test` (50 pengujian PHP) dan `node --test tests/pwa/*
 | Fase | Halaman / endpoint | Isi |
 |---|---|---|
 | 1 | `/lowongan`, `/lowongan/{id}`, `/lowongan/{id}/lamar`, `/cek-status` | Portal publik: daftar lowongan, form lamaran + upload CV/foto/KTP/ijazah, kode lamaran, cek status |
-| 2 | `/login`, `/hrd/...` | Dashboard HRD: CRUD lowongan & jabatan, tinjau lamaran, ubah status, lihat berkas, kalender libur, absensi & rekap |
+| 2 | `/login`, `/hrd/...` | Dashboard HRD: kelola lowongan, seleksi lamaran sampai penerimaan, lihat data karyawan |
 | 3 | HRD memilih **Terima Pelamar**, lalu pelamar memilih **Aktifkan Akun Karyawan** | Setelah aktivasi, pelamar mendapat akses absensi dan lamaran lain yang masih berjalan ditutup. Mantan karyawan yang bergabung kembali memakai NIP lama. |
 | 4 | `/api/...` | API mobile absensi GPS + selfie (Sanctum) |
 
@@ -66,7 +66,7 @@ Penolakan memakai kode HTTP + `kode` mesin: `di_luar_radius` (422), `akurasi_ren
 ## 3b. Aplikasi absensi karyawan (PWA) - buka `/absen`
 
 Aplikasi HP berupa PWA yang disajikan Laravel sendiri (satu server, tanpa CORS). Karyawan membuka
-`https://domain-kamu/absen`, login dengan akun yang diberikan HRD, lalu bisa **dipasang ke layar utama**
+`https://domain-kamu/absen`, login dengan akun karyawan aktif, lalu bisa **dipasang ke layar utama**
 (Android: tombol "Pasang di layar utama" di tab Akun; iPhone: Safari > Bagikan > Tambah ke Layar Utama).
 
 Layar: login -> (ganti password sementara) -> Beranda (jam WIB mengikuti server, jarak langsung ke kantor,
@@ -89,25 +89,25 @@ Desain yang disengaja:
 
 Batasan jujur versi web:
 - Browser **tidak bisa mendeteksi lokasi palsu** (aplikasi native bisa lewat `isMock`). Karena itu `lokasi_palsu` tidak dikirim;
-  pertahanan yang tersisa adalah radius, batas akurasi GPS, selfie langsung dari kamera, dan audit foto oleh HRD.
+  pertahanan yang tersisa adalah radius, batas akurasi GPS, selfie langsung dari kamera, dan audit foto oleh Admin.
   Bila kecurangan lokasi menjadi masalah nyata, aplikasi native adalah langkah berikutnya.
 - Izin lokasi/kamera harus diberikan karyawan; bila ditolak, aplikasi menampilkan cara memperbaikinya.
 - Belum diuji di perangkat dan browser sungguhan (Chrome Android, Safari iOS): lihat catatan pengujian di bawah.
 
 ## 4. Absensi driver
 
-Driver melihat jadwal di halaman Absen. Standby berarti siap bertugas dan tercatat satu kali per hari. Untuk tugas langsung, driver dapat memilih Order dan mengisi tujuan, lokasi aktual serta selfie sebelum berangkat ketika kendaraan berhenti. Order boleh dicatat di luar kantor. HRD dapat memeriksa bukti melalui menu kegiatan.
+Driver melihat jadwal di halaman Absen. Standby berarti siap bertugas dan tercatat satu kali per hari. Admin mencatat pemberi instruksi PT, isi instruksi atau referensi surat jalan, tujuan, driver, dan waktu keberangkatan melalui Jadwal Order Driver. Driver melihat tugas di HP, memilih order hari ini, lalu merekam lokasi aktual dan selfie sebelum berangkat ketika kendaraan berhenti. Admin dapat membatalkan order yang belum dijalankan dan membuat jadwal penggantinya. Order boleh dicatat di luar kantor. Admin dapat memeriksa bukti melalui menu kegiatan.
 
-Admin mengelola jadwal kerja dan libur. Driver melaporkan sakit atau mengajukan izin lain-lain. HRD memutuskan izin lain-lain. Syarat surat dokter dan pengganti tersedia di Pengaturan. Jika pengganti opsional, HRD dapat menugaskannya kemudian melalui riwayat keputusan. Perubahan petugas tercatat di log. Keputusan HRD yang memuat pengganti tampil pada jadwal Admin dan beranda pengganti pada tanggal tugasnya.
+Admin mengelola jadwal kerja dan libur. Driver melaporkan sakit atau mengajukan izin lain-lain. Admin memutuskan izin lain-lain. Syarat surat dokter dan pengganti tersedia di Pengaturan. Jika pengganti opsional, Admin dapat menugaskannya kemudian melalui riwayat keputusan. Perubahan petugas tercatat di log. Keputusan Admin yang memuat pengganti tampil pada jadwal Admin dan beranda pengganti pada tanggal tugasnya.
 
 Klik nama driver di Rekap Absensi untuk melihat dasar hasil hariannya. Hari kerja tanpa catatan sampai hari ini berstatus **Belum ada laporan**. Hari kerja terjadwal dihitung dari jadwal eksplisit dan penugasan pengganti. Periksa jadwal dan konfirmasi keadaan driver sebelum mencatat alpa. Penjadwalan alpa otomatis dimatikan.
 
 ### Demo pameran
 
-Gunakan akun dan data contoh di instalasi demo. Admin membuat jadwal kerja hari ini untuk driver contoh. Dari HP, driver mencatat Standby dan dua Order. Buka rekap hari ini dari panel dan klik nama driver. Hasil yang diharapkan adalah satu hari hadir, dua order, dan tiga aktivitas. Pada perangkat pameran gunakan HTTPS agar kamera dan lokasi bisa diakses. Atur nama perusahaan di Pengaturan, serta `ABSENSI_PROYEK_DEFAULT` dan `ABSENSI_TIMEZONE` di lingkungan instalasi.
+Gunakan akun dan data contoh di instalasi demo. Admin mencatat dua instruksi order untuk driver contoh hari ini dengan jam keberangkatan berbeda. Dari HP, driver mencatat Standby dan dua Order. Buka rekap hari ini dari panel dan klik nama driver. Hasil yang diharapkan adalah satu hari hadir, dua order, dan tiga aktivitas. Pada perangkat pameran gunakan HTTPS agar kamera dan lokasi bisa diakses. Atur nama perusahaan di Pengaturan, serta `ABSENSI_PROYEK_DEFAULT` dan `ABSENSI_TIMEZONE` di lingkungan instalasi.
 
 Batasan jujur: server tidak bisa membuktikan GPS asli. Flag `lokasi_palsu` dikirim oleh aplikasi
-(bisa dilewati perangkat yang di-root). Selfie + jarak tersimpan agar HRD bisa mengaudit.
+(bisa dilewati perangkat yang di-root). Selfie + jarak tersimpan agar Admin bisa mengaudit.
 
 ## 5. Dari MTU: yang dipakai, diubah, dibuang
 
@@ -115,7 +115,7 @@ Dipakai: lowongan dengan kuota & periode, larangan melamar dua kali, validasi ti
 data karyawan (NIK, jabatan, tanggal masuk/keluar), kalender libur, satu absensi per hari, pengecekan akun aktif.
 
 Diperbaiki:
-- Route terima/tolak/proses lamaran di MTU **tanpa login** (siapa pun bisa menerima/menolak) -> kini hanya HRD.
+- Route terima/tolak/proses lamaran di MTU **tanpa login** (siapa pun bisa menerima/menolak) -> kini hanya petugas rekrutmen yang berwenang.
 - Berkas KTP/SKCK dll. disimpan di disk **publik** -> kini privat, diunduh lewat route ber-login.
 - Status "penuh" diubah di database saat halaman form dibuka (GET) -> kini dihitung dari kuota dan dikunci saat menerima.
 - Status tersimpan ganda (`pelamar.status` dan `lamaran.status`) dan data pelamar saling menimpa -> satu status per lamaran.

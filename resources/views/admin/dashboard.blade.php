@@ -20,6 +20,7 @@
             ['Lamaran baru', $statistik['lamaran_baru'], route('admin.lamaran.index', ['status' => 'diajukan']), 'border-l-blue-500'],
             ['Dalam seleksi', $statistik['lamaran_seleksi'], route('admin.lamaran.index', ['status' => 'seleksi']), 'border-l-amber-500'],
             ['Karyawan aktif', $statistik['karyawan_aktif'], route('admin.karyawan.index'), 'border-l-emerald-600'],
+            ['Izin menunggu keputusan', $statistik['izin_menunggu'], route('admin.izin.index'), 'border-l-amber-500'],
             ['Sudah absen hari ini', $statistik['sudah_absen'], route('admin.absensi.index'), 'border-l-teal-600'],
             ['Terlambat hari ini', $statistik['terlambat'], route('admin.absensi.index', ['status' => 'terlambat']), 'border-l-rose-500'],
         ];

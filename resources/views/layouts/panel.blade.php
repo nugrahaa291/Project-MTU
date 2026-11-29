@@ -18,6 +18,9 @@
         ['admin.lamaran.index', 'Lamaran Masuk', 'admin.lamaran.*'],
         ['admin.interview.index', 'Hasil Interview', 'admin.interview.*'],
         ['admin.karyawan.index', 'Karyawan', 'admin.karyawan.*'],
+        ['admin.kegiatan.index', 'Aktivitas Absensi', 'admin.kegiatan.*'],
+        ['admin.izin.index', 'Pengajuan Izin', 'admin.izin.*'],
+        ['admin.order.index', 'Jadwal Order Driver', 'admin.order.*'],
         ['admin.absensi.index', 'Absensi', 'admin.absensi.index'],
         ['admin.absensi.rekap', 'Rekap Absensi', 'admin.absensi.rekap'],
         ['admin.jabatan.index', 'Unit', 'admin.jabatan.*'],
@@ -27,8 +30,6 @@
     ];
     $menuHrd = [
         ['hrd.dashboard', 'Dashboard', 'hrd.dashboard'],
-        ['hrd.kegiatan.index', 'Aktivitas Absensi', 'hrd.kegiatan.*'],
-        ['hrd.izin.index', 'Pengajuan Izin', 'hrd.izin.*'],
         ['hrd.lowongan.index', 'Lowongan', 'hrd.lowongan.*'],
         ['hrd.lamaran.index', 'Lamaran Masuk', 'hrd.lamaran.*'],
         ['hrd.interview.index', 'Hasil Interview', 'hrd.interview.*'],

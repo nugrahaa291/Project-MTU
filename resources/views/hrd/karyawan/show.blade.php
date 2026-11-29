@@ -53,6 +53,7 @@
             @endif
         </div>
 
+        @if ($absensi !== null)
         <div class="card p-6">
             <h3 class="mb-3 font-bold">10 Absensi Terakhir</h3>
             <ul class="divide-y divide-line text-sm">
@@ -66,5 +67,6 @@
                 @endforelse
             </ul>
         </div>
+        @endif
     </div>
 @endsection

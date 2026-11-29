@@ -9,7 +9,7 @@ import {
 
 const KUNCI_TOKEN = 'pt.token';
 const KUNCI_PERANGKAT = 'pt.perangkat';
-const CATATAN_IZIN_LAIN = 'Izin ini hanya dapat disetujui jika HRD sudah menemukan karyawan pengganti. Jika tidak ada pengganti, izin akan ditolak.';
+const CATATAN_IZIN_LAIN = 'Izin ini hanya dapat disetujui jika Admin sudah menemukan karyawan pengganti. Jika tidak ada pengganti, izin akan ditolak.';
 
 /* ------------------------------------------------------------------ util */
 const simpan = {
@@ -254,6 +254,8 @@ function tabBeranda() {
             h('div', { class: 'tgl' }, formatTanggalPanjang(sekarang, r?.zona_waktu)),
             h('div', { class: 'jam', id: 'jam' }, formatJamLengkap(sekarang, r?.zona_waktu)),
             h('div', { class: 'muted' }, 'Waktu server · ' + (r?.zona_waktu ?? 'Asia/Jakarta'))),
+        r?.order_driver?.length ? h('div', { class: 'kartu' }, h('h2', {}, 'Jadwal order saya'),
+            r.order_driver.map(t => h('p', {}, t.berangkat.slice(0, 16) + ' · ' + t.tujuan + ' · ' + t.pemberi_instruksi + ' · ' + t.instruksi))) : null,
         r ? h('div', { class: 'kartu' },
             h('strong', {}, ({ kerja: 'Hari ini dijadwalkan kerja', libur: 'Libur terjadwal' })[r.jadwal] ?? 'Jadwal belum tersedia'),
             r.jadwal === 'libur' ? h('p', {}, 'Libur sudah tercatat di jadwal.') : null,
@@ -292,7 +294,7 @@ function tabRiwayat() {
     const baris = [...perTanggal].map(([tanggal, daftar]) => h('section', {}, h('h3', { class: 'tanggal-grup' }, formatTanggalPendek(tanggal)), daftar));
     const lama = (S.riwayat.absensi_lama || []).map((a) => h('div', { class: 'item-riwayat' },
         h('div', {}, h('div', { class: 't' }, formatTanggalPendek(a.tanggal)),
-            h('div', { class: 'j' }, a.jam_masuk ? `Masuk ${formatJam(a.jam_masuk)} · Pulang ${formatJam(a.jam_pulang)}` : (a.keterangan || 'Dicatat HRD'))),
+            h('div', { class: 'j' }, a.jam_masuk ? `Masuk ${formatJam(a.jam_masuk)} · Pulang ${formatJam(a.jam_pulang)}` : (a.keterangan || 'Dicatat Admin'))),
         h('span', { class: `lencana ${warnaStatus(a.status)}` }, a.status_label)));
 
     return h('div', {}, nav, chip.length ? h('div', { class: 'ringkas' }, chip) : null,
@@ -456,7 +458,13 @@ function ambilPosisi({ umurMaks = 0, batas = 20000 } = {}) {
     });
 }
 
-function alurOrder() {
+async function alurOrder() {
+    try {
+        await muatRingkasan();
+    } catch {
+        return toast('Jadwal belum bisa dimuat. Periksa koneksi lalu coba lagi.', 'err');
+    }
+    if (S.layar !== 'utama') return;
     const s = bukaSheet('Order');
     const o = { kunci: buatKunci(), tujuan: '', posisi: null, janjiPosisi: null, posisiSelfie: null, galatPosisiSelfie: null, stream: null, blob: null, url: null, percobaan: 0 };
 
@@ -472,18 +480,22 @@ function alurOrder() {
         o.percobaan++;
         s.judul.textContent = 'Tujuan pengantaran';
         const galat = kotakGalat();
-        const input = h('input', { type: 'text', id: 'tujuan', maxlength: '255', value: o.tujuan, placeholder: 'Contoh: Gudang PT Maju Jaya, Cikarang', autocomplete: 'off' });
-        const lanjut = h('button', { class: 'tombol', id: 'lanjut-tujuan', type: 'button' }, 'Lanjut ke lokasi');
+        const tugas = (S.ringkasan?.order_driver ?? []).filter(t => t.berangkat.slice(0, 10) === S.ringkasan.tanggal);
+        const input = h('select', { id: 'tujuan' }, h('option', { value: '' }, 'Pilih order dari Admin'),
+            tugas.map(t => h('option', { value: t.id }, t.berangkat.slice(11, 16) + ' · ' + t.tujuan + ' · ' + t.instruksi)));
+        input.value = o.orderId ?? '';
+        const lanjut = h('button', { class: 'tombol', id: 'lanjut-tujuan', type: 'button', disabled: !tugas.length }, 'Lanjut ke lokasi');
         lanjut.onclick = () => {
-            const nilai = input.value.replace(/\s+/g, ' ').trim();
-            if (nilai.length < 3) {
-                galat.textContent = 'Lokasi tujuan pengantaran wajib diisi.';
+            const terpilih = tugas.find(t => String(t.id) === input.value);
+            if (!terpilih) {
+                galat.textContent = 'Pilih order dari Admin terlebih dahulu.';
                 return galat.classList.remove('hidden');
             }
-            o.tujuan = nilai;
+            o.orderId = terpilih.id;
+            o.tujuan = terpilih.tujuan;
             tahapLokasi();
         };
-        isiSheet(langkah(0), h('label', { for: 'tujuan' }, 'Nama tempat atau alamat'), input, h('p', { class: 'petunjuk' }, 'Catat sebelum berangkat, saat kendaraan masih berhenti. Lokasi HP diperiksa sebelum kamera dibuka.'), galat,
+        isiSheet(langkah(0), h('label', { for: 'tujuan' }, tugas.length ? 'Order hari ini' : 'Belum ada order untuk hari ini'), input, h('p', { class: 'petunjuk' }, 'Catat sebelum berangkat, saat kendaraan masih berhenti. Lokasi HP diperiksa sebelum kamera dibuka.'), galat,
             h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: bukaPilihan }, 'Kembali'), lanjut));
     }
 
@@ -631,7 +643,7 @@ function alurOrder() {
             tombol: kirimBtn,
             galat,
             jalankan: () => api.order(bangunFormOrder({
-                kunci: o.kunci, tujuan: o.tujuan, foto: o.blob,
+                kunci: o.kunci, orderId: o.orderId, tujuan: o.tujuan, foto: o.blob,
                 latitude: o.posisiSelfie.latitude, longitude: o.posisiSelfie.longitude, akurasi: o.posisiSelfie.akurasi,
             })),
         });
@@ -699,7 +711,7 @@ function alurIzin() {
             });
             isi = [
                 h('label', { for: 'alasan' }, 'Alasan (wajib)'), alasan, hitung,
-                h('div', { class: 'info', id: 'catatan-izin' }, S.ringkasan?.wajib_pengganti === false ? 'HRD akan meninjau pengajuan Anda.' : CATATAN_IZIN_LAIN),
+                h('div', { class: 'info', id: 'catatan-izin' }, S.ringkasan?.wajib_pengganti === false ? 'Admin akan meninjau pengajuan Anda.' : CATATAN_IZIN_LAIN),
             ];
             ambilNilai = () => ({ kategori, kunci, alasan: alasan.value.trim() });
         }

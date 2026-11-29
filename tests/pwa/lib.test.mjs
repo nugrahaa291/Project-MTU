@@ -122,8 +122,8 @@ test('validasiLampiran: hanya foto/PDF, tidak kosong, maksimal 5 MB', () => {
 });
 
 test('bangunFormOrder: tujuan, lokasi aktual, selfie, dan kunci; tanpa jam dari HP', () => {
-    const form = bangunFormOrder({ kunci: 'kunci-order-0123456789', tujuan: 'Gudang X', foto: new Blob(['x'], { type: 'image/jpeg' }), latitude: -6.3019925, longitude: 107.3054416, akurasi: 12.4 });
-    assert.deepEqual([...form.keys()].sort(), ['akurasi', 'foto', 'kunci', 'latitude', 'longitude', 'tujuan']);
+    const form = bangunFormOrder({ kunci: 'kunci-order-0123456789', orderId: 1, tujuan: 'Gudang X', foto: new Blob(['x'], { type: 'image/jpeg' }), latitude: -6.3019925, longitude: 107.3054416, akurasi: 12.4 });
+    assert.deepEqual([...form.keys()].sort(), ['akurasi', 'foto', 'kunci', 'latitude', 'longitude', 'order_id', 'tujuan']);
     assert.equal(form.get('tujuan'), 'Gudang X');
     assert.equal(form.get('latitude'), '-6.3019925');
     assert.equal(form.get('akurasi'), '12');
@@ -150,7 +150,7 @@ test('ringkasKegiatan untuk tiap jenis dan status', () => {
     assert.match(order.rinci, /Jalan Tuparev/);
     assert.match(ringkasKegiatan({ jenis: 'order', status: 'tercatat', tujuan: 'G', nama_lokasi: null, lokasi_aktual: { latitude: -6.3, longitude: 107.3 } }).rinci, /-6\.300000, 107\.300000/);
 
-    assert.match(ringkasKegiatan({ jenis: 'izin', kategori_label: 'Lain-lain', kategori_izin: 'lainnya', status: 'menunggu' }).rinci, /Menunggu keputusan HRD/);
+    assert.match(ringkasKegiatan({ jenis: 'izin', kategori_label: 'Lain-lain', kategori_izin: 'lainnya', status: 'menunggu' }).rinci, /Menunggu keputusan Admin/);
     const setuju = ringkasKegiatan({ jenis: 'izin', kategori_label: 'Lain-lain', kategori_izin: 'lainnya', status: 'disetujui', pengganti: 'Budi' });
     assert.match(setuju.rinci, /Pengganti: Budi/);
     assert.equal(setuju.warna, 'blue');

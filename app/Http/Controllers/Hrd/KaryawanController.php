@@ -83,7 +83,7 @@ class KaryawanController extends Controller
     public function show(Karyawan $karyawan): View
     {
         $karyawan->load(['jabatan', 'user', 'lamaran.lowongan']);
-        $absensi = $karyawan->absensi()->latest('tanggal')->limit(10)->get();
+        $absensi = auth()->user()->isAdmin() ? $karyawan->absensi()->latest('tanggal')->limit(10)->get() : null;
 
         return view('hrd.karyawan.show', compact('karyawan', 'absensi'));
     }

@@ -6,6 +6,7 @@ use App\Enums\StatusAbsensi;
 use App\Models\Absensi;
 use App\Models\JadwalDriver;
 use App\Models\Karyawan;
+use App\Models\OrderDriver;
 use App\Models\KegiatanAbsensi;
 use Illuminate\Database\Eloquent\Collection as KaryawanCollection;
 use Illuminate\Support\Collection;
@@ -17,6 +18,11 @@ class RekapKehadiran
     {
         $hari = [];
         $ids = $karyawan->modelKeys();
+        $tugas = OrderDriver::whereIntegerInRaw('karyawan_id', $ids)->whereNull('dibatalkan_pada')
+            ->whereDate('berangkat', '>=', $dari)->whereDate('berangkat', '<=', $sampai)->cursor();
+        foreach ($tugas as $order) {
+            $hari[$order->karyawan_id][substr($order->berangkat, 0, 10)]['order_terjadwal'] = true;
+        }
         foreach ([Absensi::class, JadwalDriver::class, KegiatanAbsensi::class] as $model) {
             $rows = $model::where(function ($q) use ($model, $ids) {
                 $q->whereIntegerInRaw('karyawan_id', $ids);
@@ -65,7 +71,7 @@ class RekapKehadiran
             $tanggal = $hari[$k->id] ?? [];
             krsort($tanggal);
             foreach ($tanggal as $tgl => $data) {
-                $jadwal = $data['jadwal'] ?? (isset($data['pengganti']) ? 'kerja' : null);
+                $jadwal = $data['jadwal'] ?? ((isset($data['pengganti']) || isset($data['order_terjadwal'])) ? 'kerja' : null);
                 $lama = $data['lama'] ?? null;
                 $kerja = isset($data['kerja']) || in_array($lama, ['hadir', 'terlambat']);
                 $izin = $data['izin'] ?? [];

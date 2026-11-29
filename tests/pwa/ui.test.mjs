@@ -56,7 +56,7 @@ function buatDunia({ geo = ['ok'], posisi = 'dekat', mustChange = false, izinLai
         if (path === '/aktivitas/ringkasan') {
             return server.mustChange
                 ? json(403, { message: 'Ganti Password dulu.', kode: 'wajib_ganti_password' })
-                : json(200, { tanggal: '2026-11-14', waktu_server: '2026-11-14T10:32:05+07:00', hari_ini: server.hariIni, izin_lainnya: server.izinLainnya, ...ringkasan });
+                : json(200, { tanggal: '2026-11-14', waktu_server: '2026-11-14T10:32:05+07:00', hari_ini: server.hariIni, izin_lainnya: server.izinLainnya, order_driver: [{id: 1, berangkat: '2026-11-14 10:00:00', tujuan: 'Gudang PT Maju Jaya, Cikarang', instruksi: 'Antar barang', pemberi_instruksi: 'PT Contoh'}], ...ringkasan });
         }
         if (path.startsWith('/aktivitas?bulan=')) {
             return json(200, { bulan: '2026-11', ringkasan: { standby: 1 }, data: server.hariIni, absensi_lama: [{ id: 1, tanggal: '2026-11-03', status: 'hadir', status_label: 'Hadir', jam_masuk: '07:55:00', jam_pulang: '17:01:00' }] });
@@ -241,7 +241,7 @@ test('Order: lokasi tujuan wajib diisi sebelum lanjut', { skip: lewati }, async 
     await tunggu(() => $(d, '#lanjut-tujuan'));
 
     $(d, '#lanjut-tujuan').click();
-    assert.match($(d, '#sheet .galat').textContent, /wajib diisi/);
+    assert.match($(d, '#sheet .galat').textContent, /Pilih order/);
     assert.equal(d.gps.panggilan, 0, 'lokasi belum diminta sebelum tujuan terisi');
     d.w.close();
 });
@@ -251,7 +251,7 @@ test('Order: kamera TERKUNCI selama lokasi belum terbaca, ada pesan jelas dan to
     await keBeranda(d);
     await bukaJenis(d, 'pilih-order');
     await tunggu(() => $(d, '#tujuan'));
-    $(d, '#tujuan').value = 'Gudang PT Maju Jaya, Cikarang';
+    $(d, '#tujuan').value = '1';
     $(d, '#lanjut-tujuan').click();
 
     await tunggu(() => $(d, '#coba-lagi-lokasi'), 'tombol Coba Lagi');
@@ -275,7 +275,7 @@ test('Order: lokasi gagal karena sinyal/timeout juga mengunci kamera', { skip: l
         await keBeranda(d);
         await bukaJenis(d, 'pilih-order');
         await tunggu(() => $(d, '#tujuan'));
-        $(d, '#tujuan').value = 'Gudang X';
+        $(d, '#tujuan').value = '1';
         $(d, '#lanjut-tujuan').click();
         await tunggu(() => $(d, '#coba-lagi-lokasi'));
         assert.equal(d.server.kameraDibuka, 0, `kamera tidak boleh terbuka (${mode})`);
@@ -289,7 +289,7 @@ test('Order lengkap dikirim dari luar radius kantor: tujuan, lokasi aktual, self
     await keBeranda(d);
     await bukaJenis(d, 'pilih-order');
     await tunggu(() => $(d, '#tujuan'));
-    $(d, '#tujuan').value = '  Gudang PT Maju Jaya,   Cikarang ';
+    $(d, '#tujuan').value = '1';
     $(d, '#lanjut-tujuan').click();
 
     await tunggu(() => $(d, '#ambil-foto'), 'kamera');
@@ -307,12 +307,13 @@ test('Order lengkap dikirim dari luar radius kantor: tujuan, lokasi aktual, self
 
     const f = d.server.order;
     assert.equal(f.get('tujuan'), 'Gudang PT Maju Jaya, Cikarang'); // spasi dirapikan
+    assert.equal(f.get('order_id'), '1');
     assert.equal(f.get('latitude'), '-6');
     assert.equal(f.get('longitude'), '106.5');
     assert.equal(f.get('akurasi'), '15');
     assert.equal(f.get('foto').type, 'image/jpeg');
     assert.match(f.get('kunci'), /^[A-Za-z0-9_-]{16,64}$/);
-    assert.deepEqual([...f.keys()].sort(), ['akurasi', 'foto', 'kunci', 'latitude', 'longitude', 'tujuan'], 'tidak ada jam/waktu dari HP');
+    assert.deepEqual([...f.keys()].sort(), ['akurasi', 'foto', 'kunci', 'latitude', 'longitude', 'order_id', 'tujuan'], 'tidak ada jam/waktu dari HP');
     assert.match($(d, '#kartu-hari-ini').textContent, /Order ke Gudang PT Maju Jaya, Cikarang/);
     d.w.close();
 });
@@ -322,7 +323,7 @@ test('Order: Kirim ditekan dua kali mengirim satu permintaan', { skip: lewati },
     await keBeranda(d);
     await bukaJenis(d, 'pilih-order');
     await tunggu(() => $(d, '#tujuan'));
-    $(d, '#tujuan').value = 'Gudang X';
+    $(d, '#tujuan').value = '1';
     $(d, '#lanjut-tujuan').click();
     await tunggu(() => $(d, '#ambil-foto'));
     $(d, '#ambil-foto').click();
@@ -398,7 +399,7 @@ test('Izin Lain-lain: wajib alasan, catatan syarat pengganti tampil, status Menu
     $(d, '#izin-lain').click();
     await tunggu(() => $(d, '#alasan'));
 
-    assert.equal($(d, '#catatan-izin').textContent, 'Izin ini hanya dapat disetujui jika HRD sudah menemukan karyawan pengganti. Jika tidak ada pengganti, izin akan ditolak.');
+    assert.equal($(d, '#catatan-izin').textContent, 'Izin ini hanya dapat disetujui jika Admin sudah menemukan karyawan pengganti. Jika tidak ada pengganti, izin akan ditolak.');
     assert.equal($(d, '#kirim-izin').disabled, true);
     $(d, '#alasan').value = 'ya';
     $(d, '#alasan').dispatchEvent(new d.w.Event('input'));
@@ -411,7 +412,7 @@ test('Izin Lain-lain: wajib alasan, catatan syarat pengganti tampil, status Menu
     await tunggu(() => !$(d, '#sheet') && $(d, '#kartu-izin'), 'kartu status izin tampil');
 
     assert.equal(d.server.izin.get('alasan'), 'Rumah keluarga terkena banjir');
-    assert.match($(d, '#kartu-izin').textContent, /Menunggu keputusan HRD/);
+    assert.match($(d, '#kartu-izin').textContent, /Menunggu keputusan Admin/);
     assert.match($(d, '#kartu-izin').textContent, /Menunggu Keputusan/);
     d.w.close();
 });
@@ -428,7 +429,7 @@ test('hasil keputusan izin tampil di halaman karyawan: pengganti atau alasan pen
     const kartu = $(d, '#kartu-izin').textContent;
     assert.match(kartu, /Disetujui\. Pengganti: Tono Wijaya/);
     assert.match(kartu, /Ditolak: Belum ada pengganti/);
-    assert.match(kartu, /Menunggu keputusan HRD/);
+    assert.match(kartu, /Menunggu keputusan Admin/);
     d.w.close();
 });
 

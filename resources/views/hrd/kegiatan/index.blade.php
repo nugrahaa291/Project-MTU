@@ -71,8 +71,8 @@
                         </td>
                         <td><x-badge :warna="$g->status->warna()">{{ $g->status->label() }}</x-badge></td>
                         <td class="space-x-2 whitespace-nowrap text-xs font-semibold">
-                            @if ($g->foto)<a class="text-brand" target="_blank" href="{{ route('hrd.kegiatan.foto', $g) }}">Selfie</a>@endif
-                            @if ($g->lampiran)<a class="text-brand" target="_blank" href="{{ route('hrd.kegiatan.lampiran', $g) }}">SKD</a>@endif
+                            @if ($g->foto)<a class="text-brand" target="_blank" href="{{ route('admin.kegiatan.foto', $g) }}">Selfie</a>@endif
+                            @if ($g->lampiran)<a class="text-brand" target="_blank" href="{{ route('admin.kegiatan.lampiran', $g) }}">SKD</a>@endif
                         </td>
                     </tr>
                 @empty
