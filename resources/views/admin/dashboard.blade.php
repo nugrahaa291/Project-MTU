@@ -24,8 +24,8 @@
     @php
         $kartuOperasional = [
             ['Lowongan dibuka', $statistik['lowongan_dibuka'], route('admin.lowongan.index'), 'border-l-brand'],
-            ['Lamaran baru', $statistik['lamaran_baru'], route('admin.lamaran.index', ['status' => 'diajukan']), 'border-l-blue-500'],
-            ['Dalam seleksi', $statistik['lamaran_seleksi'], route('admin.lamaran.index', ['status' => 'seleksi']), 'border-l-amber-500'],
+            ['Lamaran baru', $statistik['lamaran_baru'], route('admin.seleksi.index', ['tab' => 'lamaran', 'status' => 'diajukan']), 'border-l-blue-500'],
+            ['Tahap Interview', $statistik['lamaran_seleksi'], route('admin.seleksi.index', ['tab' => 'interview']), 'border-l-amber-500'],
             ['Karyawan aktif', $statistik['karyawan_aktif'], route('admin.karyawan.index'), 'border-l-emerald-600'],
             ['Izin menunggu keputusan', $statistik['izin_menunggu'], route('admin.izin.index'), 'border-l-amber-500'],
         ];
@@ -43,7 +43,7 @@
     <div class="mt-8">
             <div class="mb-3 flex items-center justify-between">
                 <h3 class="font-bold text-gray-900">Lamaran Masuk Terbaru</h3>
-                <a href="{{ route('admin.lamaran.index') }}" class="text-xs font-semibold text-brand hover:underline">Lihat Semua &rarr;</a>
+                <a href="{{ route('admin.seleksi.index') }}" class="text-xs font-semibold text-brand hover:underline">Lihat Semua &rarr;</a>
             </div>
             <div class="table-wrap">
                 <table class="table-base">

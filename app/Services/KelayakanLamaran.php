@@ -42,7 +42,12 @@ class KelayakanLamaran
             }
         })->whereNull('aktivasi_pada')
             ->whereDoesntHave('karyawan')
-            ->where(fn ($query) => $query->whereIn('status', [StatusLamaran::Diajukan, StatusLamaran::Seleksi])
+            ->where(fn ($query) => $query->whereIn('status', [
+                StatusLamaran::Diajukan,
+                StatusLamaran::Seleksi,
+                StatusLamaran::LolosInterview,
+                StatusLamaran::LolosPemberkasan,
+            ])
                 ->orWhere(fn ($pending) => $pending->where('status', StatusLamaran::Diterima)->whereNotNull('mulai_kerja')))
             ->update(['status_sebelum_ditutup' => DB::raw('status'), 'status' => StatusLamaran::Ditutup]);
     }

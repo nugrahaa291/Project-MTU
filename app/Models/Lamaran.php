@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'tanggal_lahir', 'alamat', 'pendidikan',
     'cv', 'pas_foto', 'ktp', 'sim', 'kk', 'skck', 'domisili', 'paklaring',
     'ijazah', 'akte_lahir', 'buku_nikah', 'surat_lamaran',
-    'jadwal_interview', 'lokasi_interview', 'kontak_interview', 'konfirmasi_pada', 'kehadiran',
+    'jadwal_interview', 'undangan_interview_pada', 'lokasi_interview', 'kontak_interview', 'kehadiran',
     'mulai_kerja', 'lokasi_kerja', 'kontak_kerja', 'lokasi_seragam', 'aktivasi_pada',
     'status', 'catatan', 'diputuskan_pada', 'diputuskan_oleh',
     'verifikasi_berkas', 'alasan_seleksi', 'diperiksa_oleh', 'lolos_berkas_pada',
@@ -23,6 +23,24 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 ])]
 class Lamaran extends Model
 {
+    public function scopeTahapInterview(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->where(function ($q) {
+            $q->where(fn ($seleksi) => $seleksi->where('status', StatusLamaran::Seleksi)->whereNotNull('lolos_berkas_pada'))
+                ->orWhereIn('status', [StatusLamaran::LolosInterview, StatusLamaran::LolosPemberkasan]);
+        });
+    }
+
+    public function siapDiterima(): bool
+    {
+        return match ($this->status) {
+            StatusLamaran::Seleksi, StatusLamaran::LolosInterview => $this->lolos_berkas_pada
+                && $this->dinilai_pada && $this->rekomendasi_interview === 'lanjut' && $this->kehadiran === 'hadir',
+            StatusLamaran::LolosPemberkasan => (bool) $this->diputuskan_pada,
+            default => false,
+        };
+    }
+
     /** Kolom berkas => label tampilan. */
     public const DOKUMEN = [
         'cv' => 'CV',
@@ -52,6 +70,7 @@ class Lamaran extends Model
         return [
             'mulai_kerja' => 'datetime',
             'jadwal_interview' => 'datetime',
+            'undangan_interview_pada' => 'datetime',
             'tanggal_lahir' => 'date',
             'status' => StatusLamaran::class,
             'diputuskan_pada' => 'datetime',
@@ -65,6 +84,11 @@ class Lamaran extends Model
     public function lowongan(): BelongsTo
     {
         return $this->belongsTo(Lowongan::class);
+    }
+
+    public function pelamar(): BelongsTo
+    {
+        return $this->belongsTo(Pelamar::class);
     }
 
     public function pemeriksa(): BelongsTo
@@ -85,13 +109,27 @@ class Lamaran extends Model
     public function statusPublik(): string
     {
         if ($this->status === StatusLamaran::Diterima && $this->mulai_kerja) {
-            return $this->aktivasi_pada ? 'Lolos Seleksi · Sudah bergabung' : 'Lolos Seleksi · Menunggu Aktivasi';
+            return $this->aktivasi_pada
+                ? 'Lolos Seleksi · Sudah bergabung'
+                : 'Lolos Seleksi · Menunggu Pembuatan Akun Karyawan';
         }
         if ($this->status === StatusLamaran::Seleksi && $this->lolos_berkas_pada) {
             return $this->dinilai_pada ? 'Menunggu keputusan akhir' : 'Lolos berkas · tahap interview';
         }
 
         return $this->status->label();
+    }
+
+    public function warnaPublik(): string
+    {
+        if ($this->status === StatusLamaran::Seleksi && $this->lolos_berkas_pada) {
+            return 'green';
+        }
+        if ($this->status === StatusLamaran::Diajukan || $this->status === StatusLamaran::Seleksi) {
+            return 'amber';
+        }
+
+        return $this->status->warna();
     }
 
     public function karyawan(): HasOne

@@ -7,8 +7,129 @@ document.addEventListener('click', (e) => {
 
 // Konfirmasi sebelum aksi berbahaya: <form data-konfirmasi="Yakin?">
 document.addEventListener('submit', (e) => {
-    const pesan = e.target.dataset?.konfirmasi;
+    if (e.defaultPrevented) return;
+    const pesan = e.submitter?.dataset?.konfirmasi || e.target.dataset?.konfirmasi;
     if (pesan && !window.confirm(pesan)) e.preventDefault();
+});
+
+document.querySelectorAll('form[data-berkas-selection]').forEach((form) => {
+    const inputs = [...form.querySelectorAll('[data-berkas-check]')];
+    const tombolLanjut = form.querySelector('[data-lanjut-interview]');
+    if (!tombolLanjut) return;
+
+    const periksaKelengkapan = () => {
+        const wajibSesuai = inputs.filter((input) => input.hasAttribute('data-berkas-wajib')).every((input) => input.checked);
+        const grupPilihan = [...new Set(inputs.map((input) => input.dataset.berkasPilihan).filter(Boolean))];
+        const pilihanSesuai = grupPilihan.every((grup) => inputs.some((input) => input.dataset.berkasPilihan === grup && input.checked));
+        tombolLanjut.disabled = !wajibSesuai || !pilihanSesuai;
+    };
+
+    form.addEventListener('change', periksaKelengkapan);
+    periksaKelengkapan();
+});
+
+document.querySelectorAll('form[data-autosave-pemeriksaan]').forEach((form) => {
+    const url = form.dataset.autosaveUrl;
+    const token = form.querySelector('input[name="_token"]')?.value;
+    const catatan = form.querySelector('[name="alasan_seleksi"]');
+    const status = form.querySelector('[data-autosave-status]');
+    if (!url || !token || !catatan || !status) return;
+
+    let antrian = Promise.resolve();
+    let timerCatatan;
+    let lanjutSubmit = false;
+
+    const simpan = (dokumen = null, sesuai = null) => {
+        const body = new URLSearchParams({
+            _token: token,
+            alasan_seleksi: catatan.value,
+        });
+        if (dokumen) {
+            body.set('dokumen', dokumen);
+            body.set('sesuai', sesuai ? '1' : '0');
+        }
+
+        antrian = antrian.then(async () => {
+            status.textContent = 'Menyimpan perubahan...';
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body,
+                credentials: 'same-origin',
+            });
+            const hasil = await response.json();
+            if (!response.ok) throw new Error(hasil.message || 'Pemeriksaan tidak dapat disimpan.');
+            status.textContent = hasil.message;
+        }).catch((error) => {
+            status.textContent = error.message || 'Gagal menyimpan pemeriksaan.';
+            console.error('Autosave pemeriksaan berkas gagal:', error);
+        });
+
+        return antrian;
+    };
+
+    const simpanCatatan = () => {
+        clearTimeout(timerCatatan);
+        timerCatatan = setTimeout(() => simpan(), 350);
+    };
+
+    form.addEventListener('change', (event) => {
+        const input = event.target.closest('[data-berkas-check]');
+        if (!input) return;
+        clearTimeout(timerCatatan);
+        const label = input.closest('label')?.querySelector('[data-berkas-status]');
+        if (label) label.textContent = input.checked ? 'Sudah diperiksa dan sesuai' : 'Belum sesuai';
+        simpan(input.dataset.berkasKey, input.checked);
+    });
+
+    catatan.addEventListener('input', simpanCatatan);
+
+    form.addEventListener('submit', async (event) => {
+        if (lanjutSubmit) {
+            lanjutSubmit = false;
+            return;
+        }
+        event.preventDefault();
+        clearTimeout(timerCatatan);
+        await simpan();
+        await antrian;
+        lanjutSubmit = true;
+        if (event.submitter) {
+            form.requestSubmit(event.submitter);
+        } else {
+            form.requestSubmit();
+        }
+    });
+});
+
+document.querySelectorAll('form[data-interview-qualification]').forEach((form) => {
+    const checkbox = form.querySelector('[data-lolos-interview]');
+    const tombol = form.querySelector('[data-kirim-info]');
+    if (!checkbox || !tombol) return;
+
+    const perbaruiTombol = () => {
+        tombol.hidden = !checkbox.checked;
+    };
+
+    checkbox.addEventListener('change', perbaruiTombol);
+    perbaruiTombol();
+});
+
+document.querySelectorAll('form[data-persetujuan-aktivasi]').forEach((form) => {
+    const checkbox = form.querySelector('[data-persetujuan-aktivasi-checkbox]');
+    const tombol = form.querySelector('[data-persetujuan-aktivasi-submit]');
+    if (!checkbox || !tombol) return;
+
+    const perbaruiTombol = () => {
+        tombol.disabled = !checkbox.checked;
+    };
+
+    checkbox.addEventListener('change', perbaruiTombol);
+    perbaruiTombol();
 });
 
 // Konfirmasi saat uncheck checkbox sensitif: <input type="checkbox" data-confirm-uncheck="Yakin?">

@@ -19,8 +19,7 @@
         ]],
         'Rekrutmen' => ['document', [
             ['Lowongan', "$prefix.lowongan.index", ["$prefix.lowongan.*"]],
-            ['Lamaran', "$prefix.lamaran.index", ["$prefix.lamaran.*"]],
-            ['Interview', "$prefix.interview.index", ["$prefix.interview.*"]],
+            ['Seleksi', "$prefix.seleksi.index", ["$prefix.seleksi.*", "$prefix.lamaran.*", "$prefix.interview.*"]],
         ]],
     ];
     $pegawai = [['Data Karyawan', "$prefix.karyawan.index", ["$prefix.karyawan.*"]]];

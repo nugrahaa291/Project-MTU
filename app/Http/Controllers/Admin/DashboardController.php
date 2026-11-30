@@ -20,7 +20,7 @@ class DashboardController extends Controller
             // Statistik Operasional (Dasar Dashboard Admin HRD sebelumnya)
             'lowongan_dibuka' => Lowongan::terbuka()->count(),
             'lamaran_baru' => Lamaran::where('status', StatusLamaran::Diajukan->value)->count(),
-            'lamaran_seleksi' => Lamaran::where('status', StatusLamaran::Seleksi->value)->count(),
+            'lamaran_seleksi' => Lamaran::tahapInterview()->count(),
             'karyawan_aktif' => $karyawanAktif,
             'izin_menunggu' => \App\Models\KegiatanAbsensi::izinMenunggu()->count(),
             'total_user_aktif' => User::where('is_active', true)->count(),

@@ -12,6 +12,8 @@
 <body class="flex min-h-screen flex-col">
     @php
         $pelamarMasuk = auth('pelamar')->check();
+        $jumlahNotifikasi = $pelamarMasuk ? auth('pelamar')->user()->unreadNotifications()->count() : 0;
+        $labelNotifikasi = $jumlahNotifikasi.' notifikasi belum dibaca';
         $menu = $pelamarMasuk ? [
             ['pelamar.riwayat', 'Lamaran Saya', 'pelamar.riwayat'],
         ] : [
@@ -19,7 +21,6 @@
             ['tentang', 'Tentang Kami', 'tentang'],
             ['lowongan.index', 'Lowongan Kerja', 'lowongan.*|lamaran.*'],
             ['status.form', 'Cek Status', 'status.*'],
-            ['pelamar.login', 'Masuk Pelamar', 'pelamar.*'],
         ];
     @endphp
 
@@ -37,19 +38,48 @@
                        @if ($aktif) aria-current="page" @endif
                        class="rounded-md px-3 py-2 transition {{ $aktif ? 'bg-brand-soft text-brand-dark' : 'text-ink hover:text-brand' }}">{{ $label }}</a>
                 @endforeach
-                @if (! $pelamarMasuk && auth('web')->check())
+                @if ($pelamarMasuk)
+                    <a href="{{ route('pelamar.notifikasi') }}" aria-label="{{ $jumlahNotifikasi ? $labelNotifikasi : 'Notifikasi' }}" title="{{ $jumlahNotifikasi ? $labelNotifikasi : 'Notifikasi' }}"
+                       class="relative rounded-md p-2 text-ink transition hover:bg-gray-100 hover:text-brand">
+                        <x-ikon nama="bell" class="h-5 w-5" />
+                        @if ($jumlahNotifikasi)<span class="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{{ $jumlahNotifikasi > 99 ? '99+' : $jumlahNotifikasi }}</span>@endif
+                    </a>
+                    <details class="relative">
+                        <summary aria-label="Menu akun pelamar"
+                                 class="flex cursor-pointer list-none items-center rounded-md p-2 text-ink transition hover:bg-gray-100 hover:text-brand">
+                            <x-ikon nama="user" class="h-5 w-5" />
+                            <x-ikon nama="chevron" class="ml-1 h-4 w-4" />
+                        </summary>
+                        <div class="absolute right-0 top-full z-50 mt-2 w-52 rounded-lg border border-line bg-white p-2 shadow-lg">
+                            <a href="{{ route('pelamar.profil') }}" class="block rounded-md px-3 py-2 text-sm hover:bg-gray-50">Profil Saya</a>
+                            <form method="post" action="{{ route('pelamar.keluar') }}">
+                                @csrf
+                                <button type="submit" class="w-full rounded-md px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50">Logout</button>
+                            </form>
+                        </div>
+                    </details>
+                @elseif (auth('web')->check())
                     <a href="{{ route('dashboard') }}" class="btn btn-primary btn-sm ml-3">Dashboard</a>
-                @elseif (! $pelamarMasuk)
-                    <a href="{{ route('login') }}" class="btn btn-primary btn-sm ml-3">Login Panel</a>
+                @else
+                    <a href="{{ route('pelamar.login') }}" class="btn btn-primary btn-sm ml-3">Login</a>
                 @endif
             </nav>
 
-            {{-- Tombol menu layar kecil --}}
-            <button type="button" data-toggle-menu aria-controls="menu-publik" aria-expanded="false" aria-label="Buka menu"
-                    class="rounded-md p-2 text-ink hover:bg-gray-100 lg:hidden">
-                <x-ikon nama="menu" data-ikon-buka />
-                <x-ikon nama="close" class="hidden h-6 w-6" data-ikon-tutup />
-            </button>
+            <div class="flex items-center gap-2 lg:hidden">
+                @if ($pelamarMasuk)
+                    <a href="{{ route('pelamar.notifikasi') }}" aria-label="{{ $jumlahNotifikasi ? $labelNotifikasi : 'Notifikasi' }}" title="{{ $jumlahNotifikasi ? $labelNotifikasi : 'Notifikasi' }}"
+                       class="relative rounded-md p-2 text-ink transition hover:bg-gray-100 hover:text-brand">
+                        <x-ikon nama="bell" class="h-5 w-5" />
+                        @if ($jumlahNotifikasi)<span class="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{{ $jumlahNotifikasi > 99 ? '99+' : $jumlahNotifikasi }}</span>@endif
+                    </a>
+                @endif
+                {{-- Tombol menu layar kecil --}}
+                <button type="button" data-toggle-menu aria-controls="menu-publik" aria-expanded="false" aria-label="Buka menu"
+                        class="rounded-md p-2 text-ink hover:bg-gray-100">
+                    <x-ikon nama="menu" data-ikon-buka />
+                    <x-ikon nama="close" class="hidden h-6 w-6" data-ikon-tutup />
+                </button>
+            </div>
         </div>
 
         <nav id="menu-publik" class="hidden border-t border-line bg-white px-4 pb-4 lg:hidden" aria-label="Menu utama seluler">
@@ -57,12 +87,21 @@
                 @foreach ($menu as [$rute, $label, $pola])
                     @php $aktif = request()->routeIs(...explode('|', $pola)); @endphp
                     <a href="{{ route($rute) }}"
+                       @if ($aktif) aria-current="page" @endif
                        class="rounded-md px-3 py-2.5 {{ $aktif ? 'bg-brand-soft text-brand-dark' : 'hover:bg-gray-50' }}">{{ $label }}</a>
                 @endforeach
-                @if (! $pelamarMasuk && auth('web')->check())
+                @if ($pelamarMasuk)
+                    <div class="mt-2 border-t border-line pt-3">
+                        <a href="{{ route('pelamar.profil') }}" class="block rounded-md px-3 py-2.5 hover:bg-gray-50">Profil Saya</a>
+                        <form method="post" action="{{ route('pelamar.keluar') }}">
+                            @csrf
+                            <button type="submit" class="w-full rounded-md px-3 py-2.5 text-left text-red-600 hover:bg-red-50">Logout</button>
+                        </form>
+                    </div>
+                @elseif (auth('web')->check())
                     <a href="{{ route('dashboard') }}" class="btn btn-primary mt-2">Dashboard</a>
-                @elseif (! $pelamarMasuk)
-                    <a href="{{ route('login') }}" class="btn btn-primary mt-2">Login Panel</a>
+                @else
+                    <a href="{{ route('pelamar.login') }}" class="btn btn-primary mt-2">Login</a>
                 @endif
             </div>
         </nav>

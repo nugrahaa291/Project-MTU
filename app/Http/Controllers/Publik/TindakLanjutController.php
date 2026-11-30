@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Publik;
 
-use App\Enums\StatusLamaran;
 use App\Exceptions\RekrutmenException;
 use App\Http\Controllers\Controller;
 use App\Models\Lamaran;
@@ -14,16 +13,6 @@ use Illuminate\Validation\Rules\Password;
 
 class TindakLanjutController extends Controller
 {
-    public function konfirmasi(Request $request, Lamaran $lamaran): RedirectResponse
-    {
-        abort_unless($lamaran->pelamar_id === $request->user('pelamar')->id, 404);
-        $jumlah = Lamaran::whereKey($lamaran->id)->where('status', StatusLamaran::Seleksi)
-            ->where('jadwal_interview', '>', now())->whereNull('kehadiran')->whereNull('konfirmasi_pada')
-            ->update(['konfirmasi_pada' => now()]);
-
-        return back()->with($jumlah ? 'success' : 'error', $jumlah ? 'Kehadiran dikonfirmasi.' : 'Undangan sudah ditutup atau dikonfirmasi.');
-    }
-
     public function aktivasi(Request $request, Lamaran $lamaran, RekrutmenService $service): RedirectResponse
     {
         $pelamar = $request->user('pelamar');

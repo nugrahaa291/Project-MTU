@@ -16,7 +16,7 @@ class DashboardController extends Controller
         $statistik = [
             'lowongan_dibuka' => Lowongan::terbuka()->count(),
             'lamaran_baru' => Lamaran::where('status', StatusLamaran::Diajukan->value)->count(),
-            'lamaran_seleksi' => Lamaran::where('status', StatusLamaran::Seleksi->value)->count(),
+            'lamaran_seleksi' => Lamaran::tahapInterview()->count(),
             'karyawan_aktif' => Karyawan::aktif()->count(),
         ];
 

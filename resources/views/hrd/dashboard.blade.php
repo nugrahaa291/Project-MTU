@@ -5,8 +5,8 @@
     @php
         $kartu = [
             ['Lowongan dibuka', $statistik['lowongan_dibuka'], route('hrd.lowongan.index')],
-            ['Lamaran baru', $statistik['lamaran_baru'], route('hrd.lamaran.index', ['status' => 'diajukan'])],
-            ['Dalam seleksi', $statistik['lamaran_seleksi'], route('hrd.lamaran.index', ['status' => 'seleksi'])],
+            ['Lamaran baru', $statistik['lamaran_baru'], route('hrd.seleksi.index', ['tab' => 'lamaran', 'status' => 'diajukan'])],
+            ['Tahap Interview', $statistik['lamaran_seleksi'], route('hrd.seleksi.index', ['tab' => 'interview'])],
             ['Karyawan terdaftar', $statistik['karyawan_aktif'], route('hrd.karyawan.index')],
         ];
     @endphp

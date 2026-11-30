@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -200,12 +201,68 @@ class AkunPelamarController extends Controller
     {
         $pelamar = $request->user('pelamar');
         $asalKaryawan = $pelamar->user?->karyawan?->lamaran_id;
-        $daftar = Lamaran::where('pelamar_id', $pelamar->id)
+        $daftar = $pelamar->lamaran()
             ->when($asalKaryawan, fn ($query) => $query->orWhere(fn ($asal) => $asal
                 ->whereKey($asalKaryawan)->whereNull('pelamar_id')))
             ->with('lowongan')->latest()->orderByDesc('id')->paginate(12);
 
         return view('pelamar.riwayat', compact('pelamar', 'daftar'));
+    }
+
+    public function notifikasi(Request $request): View
+    {
+        $notifikasi = $request->user('pelamar')->notifications()->latest()->paginate(20);
+
+        return view('pelamar.notifikasi', compact('notifikasi'));
+    }
+
+    public function bacaNotifikasi(Request $request, string $notifikasi): RedirectResponse
+    {
+        $request->user('pelamar')->notifications()->findOrFail($notifikasi)->markAsRead();
+
+        return back()->with('success', 'Notifikasi ditandai sudah dibaca.');
+    }
+
+    public function profil(Request $request): View
+    {
+        $pelamar = $request->user('pelamar')->loadMissing('user.karyawan');
+
+        return view('pelamar.profil', compact('pelamar'));
+    }
+
+    public function ubahPassword(Request $request): RedirectResponse
+    {
+        $pelamar = $request->user('pelamar');
+        $user = $pelamar->user;
+        $passwordSaatIni = $user?->password ?? $pelamar->password;
+        $data = $request->validate([
+            'current_password' => ['bail', $passwordSaatIni ? 'required' : 'nullable', 'string', 'max:255'],
+            'password' => ['bail', 'required', 'string', 'confirmed', 'different:current_password',
+                Password::min(8)->letters()->numbers(), 'max:72',
+                function ($attribute, $value, $fail) {
+                    if (strlen($value) > 72 || str_contains($value, "\0")) {
+                        $fail('Gunakan password teks maksimal 72 byte.');
+                    }
+                }],
+        ]);
+
+        if ($passwordSaatIni && ! Hash::check($data['current_password'], $passwordSaatIni)) {
+            throw ValidationException::withMessages(['current_password' => 'Password saat ini tidak sesuai.']);
+        }
+
+        if ($user) {
+            $user->password = $data['password'];
+            $user->must_change_password = false;
+            $user->save();
+            $user->tokens()->delete();
+            $pelamar->setRelation('user', $user);
+            $request->session()->put('pelamar.sidik', $pelamar->sidikPasswordKaryawan());
+        } else {
+            $pelamar->password = $data['password'];
+            $pelamar->save();
+        }
+
+        return back()->with('success', 'Password berhasil diperbarui.');
     }
 
     public function keluar(Request $request): RedirectResponse
