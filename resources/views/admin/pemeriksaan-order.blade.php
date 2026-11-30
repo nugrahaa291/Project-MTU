@@ -10,11 +10,15 @@
     @php $bukti = $order->bukti->keyBy('tahap_order'); $awal = $bukti->get('berangkat'); @endphp
     <article class="card mb-5 p-5">
         <h2 class="text-lg font-bold">#{{ $order->id }} · {{ $order->karyawan->nama }} · {{ $order->tujuan }}</h2>
-        <p>{{ $order->berangkat }} · {{ $order->pemberi_instruksi }} · {{ $order->instruksi }}</p>
+        <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+            <div><dt class="text-gray-500">Jadwal keberangkatan</dt><dd>{{ $order->berangkat }}</dd></div>
+            <div><dt class="text-gray-500">Pemberi instruksi</dt><dd>{{ $order->pemberi_instruksi }}</dd></div>
+            <div><dt class="text-gray-500">Instruksi PT</dt><dd>{{ $order->instruksi }}</dd></div>
+        </dl>
         <div class="mt-4 grid gap-5 md:grid-cols-2">
         @foreach (['berangkat', 'selesai'] as $tahap)
             @php $b = $bukti->get($tahap); @endphp
-            <section id="bukti-{{ $order->id }}-{{ $tahap }}">
+            <section class="min-w-0 space-y-2 rounded-xl border border-line p-4" id="bukti-{{ $order->id }}-{{ $tahap }}">
             <h3 class="font-bold">Bukti {{ $tahap }}</h3>
             @if (! $b)
                 <p>Belum dikirim.</p>
@@ -38,7 +42,11 @@
                         <input type="hidden" name="revisi" value="{{ $order->revisi }}">
                         <input type="hidden" name="tahap" value="{{ $tahap }}">
                         <input type="hidden" name="gabungan" value="{{ (int) $gabungan }}">
-                        <label class="block">Catatan pemeriksaan<textarea name="alasan" maxlength="1000" class="input" placeholder="Wajib untuk klarifikasi, penolakan, atau perubahan penolakan"></textarea></label>
+                        <label class="label">Catatan pemeriksaan
+                            <textarea name="alasan" maxlength="1000" class="input mt-1" aria-describedby="petunjuk-{{ $b->id }}"></textarea>
+                        </label>
+                        <p id="petunjuk-{{ $b->id }}" class="text-xs text-gray-600">Wajib untuk klarifikasi, penolakan, atau perubahan penolakan.</p>
+                        <div class="flex flex-wrap gap-2 pt-2">
                         @if ($terhalang)
                             <a class="btn btn-outline" href="#bukti-{{ $order->id }}-berangkat">Tinjau Bukti Berangkat</a>
                         @else
@@ -46,6 +54,7 @@
                         @endif
                         <button class="btn btn-outline" name="aksi" value="klarifikasi">Minta klarifikasi</button>
                         <button class="btn btn-outline" name="aksi" value="tolak">Tolak bukti</button>
+                        </div>
                     </form>
                 @endif
             @endif

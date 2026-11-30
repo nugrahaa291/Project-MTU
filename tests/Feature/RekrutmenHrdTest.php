@@ -348,13 +348,12 @@ class RekrutmenHrdTest extends TestCase
         }
 
         // HRD dilarang mengakses form create dan edit karyawan (View Only)
-        $this->actingAs($hrd)->get(route('hrd.karyawan.create'))->assertForbidden();
         $this->actingAs($hrd)->get(route('hrd.karyawan.edit', $karyawan))->assertForbidden();
 
         // Halaman Admin (Akses Penuh termasuk Karyawan CRUD, Absensi, Kalender, Jabatan)
         foreach ([
             route('admin.dashboard'), route('admin.lowongan.index'), route('admin.lamaran.index'),
-            route('admin.karyawan.index'), route('admin.karyawan.create'), route('admin.karyawan.show', $karyawan),
+            route('admin.karyawan.index'), route('admin.karyawan.show', $karyawan),
             route('admin.karyawan.edit', $karyawan), route('admin.absensi.index'), route('admin.absensi.rekap'),
             route('admin.kalender.index'), route('admin.jabatan.index'), route('admin.jabatan.create'),
         ] as $url) {

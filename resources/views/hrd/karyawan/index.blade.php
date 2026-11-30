@@ -3,24 +3,24 @@
 
 @section('content')
     @php $rute = request()->routeIs('admin.*') ? 'admin' : 'hrd'; @endphp
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <form method="GET" data-ajax-filter data-ajax-target="#ajax-results" class="flex flex-wrap items-center gap-2">
-            <input name="q" value="{{ request('q') }}" placeholder="Cari nama / NIP" class="input w-64">
-            <select name="aktif" class="input w-36">
-                <option value="">Semua</option>
+    <p class="mb-4 text-sm text-gray-600">Karyawan baru muncul di sini setelah pelamar yang diterima mengaktifkan akun karyawan.</p>
+    <form method="GET" data-ajax-filter data-ajax-target="#ajax-results" class="card mb-5 grid gap-4 p-4 sm:grid-cols-2">
+        <label class="label">Cari karyawan
+            <input name="q" value="{{ request('q') }}" placeholder="Nama atau NIP" class="input mt-1">
+        </label>
+        <label class="label">Status karyawan
+            <select name="aktif" class="input mt-1">
+                <option value="">Semua status</option>
                 <option value="1" @selected(request('aktif') === '1')>Aktif</option>
                 <option value="0" @selected(request('aktif') === '0')>Nonaktif</option>
             </select>
-        </form>
-        @if (auth()->user()?->isAdmin())
-            <a href="{{ route($rute.'.karyawan.create') }}" class="btn btn-primary">+ Tambah Karyawan</a>
-        @endif
-    </div>
+        </label>
+    </form>
 
     <div id="ajax-results">
     <div class="table-wrap">
         <table class="table-base">
-            <thead><tr><th>NIP</th><th>Nama</th><th>Unit</th><th>Tgl Masuk</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>NIP</th><th>Nama</th><th>Unit</th><th>Tgl Masuk</th><th>Status</th><th class="text-right">Tindakan</th></tr></thead>
             <tbody>
                 @forelse ($karyawan as $k)
                     <tr>

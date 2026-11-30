@@ -37,7 +37,7 @@ class UserController extends Controller
     public function create(): View
     {
         return view('admin.users.create', [
-            'roles' => Role::cases(),
+            'roles' => [Role::Admin, Role::Hrd],
         ]);
     }
 
@@ -46,7 +46,7 @@ class UserController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
-            'role' => ['required', Rule::enum(Role::class)],
+            'role' => ['required', Rule::enum(Role::class)->except(Role::Karyawan)],
             'password' => ['nullable', 'string', 'min:8'],
         ]);
 
@@ -83,7 +83,7 @@ class UserController extends Controller
 
         return view('admin.users.edit', [
             'user' => $user,
-            'roles' => Role::cases(),
+            'roles' => $user->role === Role::Karyawan ? Role::cases() : [Role::Admin, Role::Hrd],
         ]);
     }
 
@@ -92,7 +92,7 @@ class UserController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user)],
-            'role' => ['required', Rule::enum(Role::class)],
+            'role' => ['required', Rule::enum(Role::class)->except($user->role === Role::Karyawan ? [] : [Role::Karyawan])],
         ]);
 
         $newRole = Role::from($data['role']);

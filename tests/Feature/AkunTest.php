@@ -2,9 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Jabatan;
-use App\Models\Karyawan;
-use App\Models\User;
 use App\Services\KaryawanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -150,38 +147,22 @@ class AkunTest extends TestCase
         $this->assertFalse(Hash::check(self::PASSWORD_KARYAWAN, $user->password));
     }
 
-    public function test_admin_bisa_menambah_karyawan_manual_dan_hrd_dilarang(): void
+    public function test_karyawan_baru_hanya_dapat_dibuat_melalui_aktivasi(): void
     {
         $admin = $this->admin();
         $hrd = $this->hrd();
-        $jabatan = Jabatan::create(['nama' => 'Driver', 'aktif' => true]);
-        $dasar = ['jabatan_id' => $jabatan->id, 'tanggal_masuk' => '2026-10-01', 'no_hp' => '+6281234500001'];
+        foreach (['admin' => $admin, 'hrd' => $hrd] as $prefix => $user) {
+            $this->actingAs($user)->get("/$prefix/karyawan/create")->assertNotFound();
+            $this->post("/$prefix/karyawan", [])->assertMethodNotAllowed();
+        }
 
-        // HRD dilarang menambah karyawan (View Only)
-        $this->actingAs($hrd)->post(route('hrd.karyawan.store'), [
-            'nama' => 'Agus Salim', 'email' => 'agus@example.com', 'nik' => '3215030303900001',
-            'no_hp' => '+6281234500001', 'jabatan_id' => $jabatan->id, 'tanggal_masuk' => '2026-10-01',
-        ])->assertForbidden();
-
-        // Admin berhasil menambah karyawan
-        $this->actingAs($admin)->post(route('admin.karyawan.store'), [
-            ...$dasar, 'nama' => 'Agus Salim', 'email' => 'agus@example.com', 'nik' => '3215030303900001', 'nip' => 'MTU-0123',
-        ])->assertSessionHas('password_sementara');
-        $this->assertDatabaseHas('karyawan', ['nik' => '3215030303900001', 'nip' => 'MTU-0123', 'no_hp' => '081234500001']);
-        $this->assertTrue(User::where('email', 'agus@example.com')->firstOrFail()->must_change_password);
-
-        // NIP kosong => dibuat otomatis
-        $this->actingAs($admin)->post(route('admin.karyawan.store'), [
-            ...$dasar, 'nama' => 'Tono', 'email' => 'tono@example.com', 'nik' => '3215030303900002', 'nip' => '',
-        ])->assertSessionHas('password_sementara');
-        $this->assertNotEmpty(Karyawan::where('nik', '3215030303900002')->value('nip'));
-
-        // NIK ganda dan NIP ganda ditolak
-        $this->actingAs($admin)->post(route('admin.karyawan.store'), [
-            ...$dasar, 'nama' => 'Dua', 'email' => 'dua@example.com', 'nik' => '3215030303900001',
-        ])->assertSessionHasErrors('nik');
-        $this->actingAs($admin)->post(route('admin.karyawan.store'), [
-            ...$dasar, 'nama' => 'Tiga', 'email' => 'tiga@example.com', 'nik' => '3215030303900003', 'nip' => 'MTU-0123',
-        ])->assertSessionHasErrors('nip');
+        $this->actingAs($admin)->post(route('admin.users.store'), [
+            'name' => 'Agus', 'email' => 'agus@example.com', 'role' => 'karyawan',
+        ])->assertSessionHasErrors('role');
+        $this->put(route('admin.users.update', $hrd), [
+            'name' => $hrd->name, 'email' => $hrd->email, 'role' => 'karyawan',
+        ])->assertSessionHasErrors('role');
+        $this->assertDatabaseCount('karyawan', 0);
+        $this->assertDatabaseMissing('users', ['email' => 'agus@example.com']);
     }
 }

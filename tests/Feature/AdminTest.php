@@ -60,19 +60,7 @@ class AdminTest extends TestCase
         $this->actingAs($admin)->get(route('admin.karyawan.index'))->assertOk();
         $this->actingAs($admin)->get(route('admin.karyawan.show', $karyawan))->assertOk();
 
-        // 3. Admin bisa membuka form tambah dan edit karyawan
-        $this->actingAs($admin)->get(route('admin.karyawan.create'))->assertOk();
         $this->actingAs($admin)->get(route('admin.karyawan.edit', $karyawan))->assertOk();
-
-        // 4. Admin bisa menambah karyawan
-        $this->actingAs($admin)->post(route('admin.karyawan.store'), [
-            'nama' => 'Karyawan Baru Admin',
-            'email' => 'karyawan.admin@example.com',
-            'nik' => '3215090909990001',
-            'no_hp' => '081299990001',
-            'jabatan_id' => $jabatan->id,
-            'tanggal_masuk' => '2026-11-01',
-        ])->assertSessionHas('password_sementara');
 
         // 5. Admin bisa akses Absensi, Kalender, Jabatan
         $this->actingAs($admin)->get(route('admin.absensi.index'))->assertOk();
@@ -90,17 +78,6 @@ class AdminTest extends TestCase
         // HRD bisa melihat daftar dan detail
         $this->actingAs($hrd)->get(route('hrd.karyawan.index'))->assertOk()->assertDontSee('+ Tambah Karyawan');
         $this->actingAs($hrd)->get(route('hrd.karyawan.show', $karyawan))->assertOk()->assertDontSee('Reset Password');
-
-        // HRD ditolak backend (403) saat mencoba Tambah Karyawan
-        $this->actingAs($hrd)->get(route('hrd.karyawan.create'))->assertForbidden();
-        $this->actingAs($hrd)->post(route('hrd.karyawan.store'), [
-            'nama' => 'Hacker HRD',
-            'email' => 'hack@example.com',
-            'nik' => '3215090909990099',
-            'no_hp' => '081299990099',
-            'jabatan_id' => $jabatan->id,
-            'tanggal_masuk' => '2026-11-01',
-        ])->assertForbidden();
 
         // HRD ditolak backend (403) saat mencoba Edit Karyawan
         $this->actingAs($hrd)->get(route('hrd.karyawan.edit', $karyawan))->assertForbidden();
@@ -240,7 +217,7 @@ class AdminTest extends TestCase
         $this->actingAs($admin1)->put(route('admin.users.update', $admin1), [
             'name' => $admin1->name,
             'email' => $admin1->email,
-            'role' => 'karyawan',
+            'role' => 'hrd',
         ])->assertSessionHas('error');
 
         $this->assertSame(Role::Admin, $admin1->fresh()->role);

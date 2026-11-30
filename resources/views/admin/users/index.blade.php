@@ -11,19 +11,25 @@
     @endif
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <form method="GET" data-ajax-filter data-ajax-target="#ajax-results" class="flex flex-wrap items-center gap-2">
-            <input name="q" value="{{ request('q') }}" placeholder="Cari nama atau email..." class="input w-64">
-            <select name="role" class="input w-40">
+        <form method="GET" data-ajax-filter data-ajax-target="#ajax-results" class="flex flex-wrap items-end gap-3">
+            <label class="label">Cari pengguna
+                <input name="q" value="{{ request('q') }}" placeholder="Cari nama atau email..." class="input mt-1 w-64">
+            </label>
+            <label class="label">Peran
+                <select name="role" class="input mt-1 w-40">
                 <option value="">Semua Peran</option>
                 <option value="admin" @selected(request('role') === 'admin')>Administrator</option>
                 <option value="hrd" @selected(request('role') === 'hrd')>HRD</option>
                 <option value="karyawan" @selected(request('role') === 'karyawan')>Karyawan</option>
             </select>
-            <select name="status" class="input w-36">
+            </label>
+            <label class="label">Status akun
+                <select name="status" class="input mt-1 w-36">
                 <option value="">Semua Status</option>
                 <option value="1" @selected(request('status') === '1')>Aktif</option>
                 <option value="0" @selected(request('status') === '0')>Nonaktif</option>
             </select>
+            </label>
             @if (request()->hasAny(['q', 'role', 'status']))
                 <a href="{{ route('admin.users.index') }}" class="btn btn-outline">Reset</a>
             @endif

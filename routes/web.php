@@ -104,7 +104,7 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
             Route::post('lamaran/{lamaran}/tolak', [Hrd\LamaranController::class, 'tolak'])->name('lamaran.tolak');
 
             // Karyawan (CRUD Penuh)
-            Route::resource('karyawan', Hrd\KaryawanController::class)->except('destroy');
+            Route::resource('karyawan', Hrd\KaryawanController::class)->only(['index', 'show', 'edit', 'update']);
             Route::post('karyawan/{karyawan}/reset-password', [Hrd\KaryawanController::class, 'resetPassword'])->name('karyawan.reset-password');
 
             Route::get('kegiatan', [Hrd\KegiatanController::class, 'index'])->name('kegiatan.index');
@@ -185,7 +185,7 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
             Route::post('lamaran/{lamaran}/terima', [Hrd\LamaranController::class, 'terima'])->name('lamaran.terima');
             Route::post('lamaran/{lamaran}/tolak', [Hrd\LamaranController::class, 'tolak'])->name('lamaran.tolak');
 
-            Route::resource('karyawan', Hrd\KaryawanController::class)->except('destroy');
+            Route::resource('karyawan', Hrd\KaryawanController::class)->only(['index', 'show', 'edit', 'update']);
             Route::post('karyawan/{karyawan}/reset-password', [Hrd\KaryawanController::class, 'resetPassword'])->name('karyawan.reset-password');
 
         });

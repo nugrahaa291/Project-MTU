@@ -4,20 +4,28 @@
 @section('content')
     @php $rute = request()->routeIs('admin.*') ? 'admin' : 'hrd'; @endphp
     <form method="GET" data-ajax-filter data-ajax-target="#ajax-results" class="card mb-4 grid gap-3 p-4 sm:grid-cols-4">
-        <input type="date" name="dari" value="{{ $dari }}" class="input">
-        <input type="date" name="sampai" value="{{ $sampai }}" class="input">
-        <select name="karyawan_id" class="input">
+        <label class="label">Dari tanggal
+            <input type="date" name="dari" value="{{ $dari }}" class="input mt-1">
+        </label>
+        <label class="label">Sampai tanggal
+            <input type="date" name="sampai" value="{{ $sampai }}" class="input mt-1">
+        </label>
+        <label class="label">Karyawan
+            <select name="karyawan_id" class="input mt-1">
             <option value="">Semua karyawan</option>
             @foreach ($karyawan as $k)
                 <option value="{{ $k->id }}" @selected(request('karyawan_id') == $k->id)>{{ $k->nama }}</option>
             @endforeach
         </select>
-        <select name="status" class="input">
+        </label>
+        <label class="label">Status kehadiran
+            <select name="status" class="input mt-1">
             <option value="">Semua status</option>
             @foreach (\App\Enums\StatusAbsensi::cases() as $s)
                 <option value="{{ $s->value }}" @selected(request('status') === $s->value)>{{ $s->label() }}</option>
             @endforeach
         </select>
+        </label>
     </form>
 
     <div id="ajax-results">

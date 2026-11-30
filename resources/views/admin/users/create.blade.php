@@ -17,16 +17,16 @@
             <x-field name="email" label="Alamat Email" type="email" placeholder="contoh: user@portal-pt.test" required />
 
             <div>
-                <label for="role" class="mb-1 block text-sm font-semibold text-gray-700">Peran Pengguna (Role) <span class="text-red-500">*</span></label>
+                <label for="role" class="mb-1 block text-sm font-semibold text-gray-700">Peran pengguna <span class="text-red-500">*</span></label>
                 <select name="role" id="role" class="input w-full" required>
                     @foreach ($roles as $r)
                         <option value="{{ $r->value }}" @selected(old('role') === $r->value)>
-                            {{ $r->label() }} ({{ $r->value }})
+                            {{ $r->label() }}
                         </option>
                     @endforeach
                 </select>
                 <p class="mt-1 text-xs text-gray-500">
-                    Administrator: kontrol penuh sistem &bull; HRD: kelola rekrutmen dan lihat data karyawan &bull; Karyawan: akun pegawai.
+                    Akun ini untuk Administrator atau HRD. Pelamar yang diterima mengaktifkan akun karyawan dari Lamaran Saya.
                 </p>
                 @error('role') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
             </div>
