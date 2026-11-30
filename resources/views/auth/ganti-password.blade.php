@@ -15,5 +15,8 @@
                  hint="Minimal 8 karakter, mengandung huruf dan angka." required />
         <x-field name="password_confirmation" label="Ulangi password baru" type="password" autocomplete="new-password" required />
         <button class="btn btn-primary">Simpan Password</button>
+        @unless ($wajib)
+            <a href="{{ route('dashboard') }}" class="btn btn-outline">Batal</a>
+        @endunless
     </form>
 @endsection

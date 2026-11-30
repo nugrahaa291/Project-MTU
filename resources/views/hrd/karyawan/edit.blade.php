@@ -23,7 +23,7 @@
 
         <label class="flex items-center gap-2 text-sm">
             <input type="checkbox" name="aktif" value="1" @checked(old('aktif', $karyawan->aktif))
-                   data-confirm-uncheck="Akhiri status kerja karyawan ini? Akses absensi akan ditutup dan karyawan dapat melamar kembali."
+                   data-confirm-uncheck="Akses absensi akan ditutup dan karyawan dapat melamar kembali."
                    class="rounded border-gray-300 text-brand focus:ring-brand">
             Karyawan aktif <span class="text-gray-500">(hapus centang jika masa kerja sudah berakhir)</span>
         </label>

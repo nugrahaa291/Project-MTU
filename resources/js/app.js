@@ -1,15 +1,11 @@
+import './alerts';
+import './notifikasi-panel';
+
 // Menu samping (panel) pada layar kecil
 document.addEventListener('click', (e) => {
     const tombol = e.target.closest('[data-toggle-sidebar]');
     if (!tombol) return;
     document.getElementById('sidebar')?.classList.toggle('hidden');
-});
-
-// Konfirmasi sebelum aksi berbahaya: <form data-konfirmasi="Yakin?">
-document.addEventListener('submit', (e) => {
-    if (e.defaultPrevented) return;
-    const pesan = e.submitter?.dataset?.konfirmasi || e.target.dataset?.konfirmasi;
-    if (pesan && !window.confirm(pesan)) e.preventDefault();
 });
 
 document.querySelectorAll('[data-syarat-dokumen]').forEach((grup) => {
@@ -149,18 +145,6 @@ document.querySelectorAll('form[data-persetujuan-aktivasi]').forEach((form) => {
 
     checkbox.addEventListener('change', perbaruiTombol);
     perbaruiTombol();
-});
-
-// Konfirmasi saat uncheck checkbox sensitif: <input type="checkbox" data-confirm-uncheck="Yakin?">
-document.addEventListener('change', (e) => {
-    const cb = e.target;
-    if (!cb.matches('input[type="checkbox"][data-confirm-uncheck]')) return;
-    if (!cb.checked) {
-        const pesan = cb.dataset.confirmUncheck;
-        if (pesan && !window.confirm(pesan)) {
-            cb.checked = true;
-        }
-    }
 });
 
 // Real-time AJAX search & filter: <form data-ajax-filter data-ajax-target="#ajax-results">

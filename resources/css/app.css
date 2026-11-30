@@ -133,3 +133,5 @@ dialog::backdrop { background: #14141ca6; backdrop-filter: blur(5px); }
     border-color: var(--mtu-elevated);
     color: white;
 }
+
+[aria-invalid="true"] { outline: 2px solid #b42318; }

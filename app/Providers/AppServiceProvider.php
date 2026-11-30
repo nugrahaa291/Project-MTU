@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\KegiatanAbsensi;
+use App\Models\Lamaran;
+use App\Notifications\AktivitasPanel;
 use App\Support\WatermarkFoto;
 use Illuminate\Support\ServiceProvider;
 
@@ -21,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Lamaran::created(AktivitasPanel::lamaranBaru(...));
+        KegiatanAbsensi::created(AktivitasPanel::kegiatanBaru(...));
     }
 }

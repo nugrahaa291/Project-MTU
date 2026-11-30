@@ -81,6 +81,11 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
     Route::put('/password', [PasswordController::class, 'update'])->name('password.update');
 
     Route::middleware('password.diganti')->group(function () {
+        Route::middleware('role:admin,hrd')->group(function () {
+            Route::get('panel/notifikasi', [\App\Http\Controllers\NotifikasiPanelController::class, 'index'])->name('panel.notifikasi');
+            Route::post('panel/notifikasi/{id}', [\App\Http\Controllers\NotifikasiPanelController::class, 'buka'])->whereUuid('id')->name('panel.notifikasi.buka');
+        });
+
         // Mengarahkan ke dashboard yang sesuai peran
         Route::get('/dashboard', DashboardController::class)->name('dashboard');
 

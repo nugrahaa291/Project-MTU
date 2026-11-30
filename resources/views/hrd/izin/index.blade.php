@@ -10,7 +10,7 @@
     <div class="space-y-4">
         @forelse ($menunggu as $g)
             @php $tgl = $g->tanggal->toDateString(); $w = $g->waktuWib(); @endphp
-            <div class="card p-5">
+            <div id="izin-{{ $g->id }}" class="card p-5">
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <div>
                         <p class="text-lg font-bold">{{ $g->karyawan->nama }}</p>

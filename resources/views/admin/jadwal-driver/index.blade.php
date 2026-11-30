@@ -648,7 +648,7 @@
             if (!input.files || input.files.length === 0) return;
             const file = input.files[0];
             if (file.size > 10 * 1024 * 1024) {
-                alert('Ukuran berkas maksimal 10MB.');
+                input.dispatchEvent(new CustomEvent('peringatan-form', { bubbles: true, detail: 'Ukuran berkas maksimal 10 MB.' }));
                 input.value = '';
                 return;
             }

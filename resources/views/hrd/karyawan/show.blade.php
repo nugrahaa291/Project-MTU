@@ -3,6 +3,7 @@
 
 @section('content')
     @php $rute = request()->routeIs('admin.*') ? 'admin' : 'hrd'; @endphp
+    <a href="{{ route($rute.'.karyawan.index') }}" class="btn btn-outline btn-sm mb-3">&larr; Kembali ke Data Karyawan</a>
     {{-- password sementara hanya tampil SEKALI (flash), tidak disimpan di mana pun dalam bentuk asli --}}
     @if (session('password_sementara'))
         <div class="mb-6 rounded-xl border-2 border-amber-300 bg-amber-50 p-5">

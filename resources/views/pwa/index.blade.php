@@ -17,6 +17,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/pwa/theme.css?v={{ $versi }}">
     <link rel="stylesheet" href="/pwa/style.css?v={{ $versi }}">
+    @vite('resources/js/alerts.js')
 </head>
 <body>
     <main id="app">

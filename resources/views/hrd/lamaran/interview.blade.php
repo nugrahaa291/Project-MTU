@@ -4,6 +4,7 @@
             <tr>
                 <th>Pelamar</th><th>Lowongan</th><th>Status</th>
                 <th>{{ $tahap === 'interview' ? 'Jadwal interview' : 'Diperbarui' }}</th>
+                <th class="text-right">Tindakan</th>
             </tr>
         </thead>
         <tbody>
@@ -18,8 +19,8 @@
                     <td>{{ $tahap === 'interview' ? ($item->jadwal_interview?->translatedFormat('d M Y, H:i') ?? 'Belum dijadwalkan') : $item->updated_at->translatedFormat('d M Y, H:i') }}</td>
                     <td class="text-right">
                         <a href="{{ route($rute.'.lamaran.show', [$item, 'tab' => $tahap, 'page' => $lamaran->currentPage(), ...request()->only('status')]) }}"
-                           class="btn btn-outline btn-sm whitespace-nowrap" aria-label="Cek Detail {{ $item->nama }}">
-                            Cek Detail
+                           class="btn btn-outline btn-sm whitespace-nowrap" aria-label="Tinjau {{ $item->nama }}">
+                            Tinjau
                         </a>
                     </td>
                 </tr>

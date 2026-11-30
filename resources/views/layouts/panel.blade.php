@@ -60,7 +60,7 @@
 
 <div class="min-h-screen lg:flex">
     {{-- SIDEBAR --}}
-    <aside id="sidebar" class="hidden w-full shrink-0 bg-ink text-gray-300 lg:block lg:min-h-screen lg:w-64">
+    <aside id="sidebar" class="hidden w-full shrink-0 bg-ink text-gray-300 lg:block lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:overflow-y-auto lg:w-64">
         <div class="px-6 py-5 text-2xl font-bold text-white">{{ config('app.name') }}<span class="text-brand">.</span></div>
         <p class="px-6 pb-2 text-[11px] font-semibold tracking-widest text-gray-400 uppercase">Menu</p>
         <nav class="space-y-1 px-3 pb-6">
@@ -81,7 +81,10 @@
         <header class="flex items-center justify-between border-b border-line bg-white px-4 py-3 lg:px-8">
             <button type="button" data-toggle-sidebar class="btn btn-outline btn-sm lg:hidden">&#9776; Menu</button>
             <h1 class="hidden text-lg font-bold lg:block">@yield('judul', 'Dashboard')</h1>
-            <div class="flex items-center gap-3 text-sm">
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+                @if (($user->isAdmin() || $user->isHrd()) && ! $user->must_change_password)
+                    @include('components.notifikasi-panel')
+                @endif
                 <div class="text-right leading-tight">
                     <p class="font-semibold">{{ $user->name }}</p>
                     <p class="text-xs text-gray-500">{{ $user->role->label() }}</p>
