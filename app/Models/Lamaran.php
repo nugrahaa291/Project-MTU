@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'cv', 'pas_foto', 'ktp', 'sim', 'kk', 'skck', 'domisili', 'paklaring',
     'ijazah', 'akte_lahir', 'buku_nikah', 'surat_lamaran',
     'jadwal_interview', 'undangan_interview_pada', 'lokasi_interview', 'kontak_interview', 'kehadiran',
-    'mulai_kerja', 'lokasi_kerja', 'kontak_kerja', 'lokasi_seragam', 'aktivasi_pada',
+    'mulai_kerja', 'lokasi_kerja', 'kontak_kerja', 'aktivasi_pada',
     'status', 'catatan', 'diputuskan_pada', 'diputuskan_oleh',
     'verifikasi_berkas', 'alasan_seleksi', 'diperiksa_oleh', 'lolos_berkas_pada',
     'tanggal_interview', 'pewawancara', 'hasil_interview', 'rekomendasi_interview', 'dinilai_oleh', 'dinilai_pada',

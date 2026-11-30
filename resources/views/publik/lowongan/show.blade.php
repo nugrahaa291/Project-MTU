@@ -13,29 +13,11 @@
     <div class="mx-auto grid max-w-4xl gap-6 px-4 py-10 md:grid-cols-3">
         <div class="space-y-6 md:col-span-2">
             <div class="card p-6">
-                <h2 class="mb-2 text-lg font-bold">Dokumen yang Dipersiapkan</h2>
-
                 @if (filled($lowongan->deskripsi))
-                    <p class="whitespace-pre-line text-gray-700">{{ $lowongan->deskripsi }}</p>
-                @else
-                    {{-- Belum diisi HRD: tampilkan daftar standar sesuai unit --}}
-                    <ul class="space-y-2 text-gray-700">
-                        @foreach ($lowongan->daftarDokumen() as $d)
-                            <li class="flex gap-2">
-                                <x-ikon nama="check" class="mt-0.5 h-5 w-5 shrink-0 text-brand" />
-                                <span>
-                                    {{ $d['label'] }}
-                                    @if ($d['wajib'])
-                                        <span class="font-bold text-red-600">*</span>
-                                    @else
-                                        <span class="text-sm text-gray-400">(opsional)</span>
-                                    @endif
-                                </span>
-                            </li>
-                        @endforeach
-                    </ul>
-                    <p class="mt-3 text-xs text-gray-500"><span class="font-bold text-red-600">*</span> wajib diisi.</p>
+                    <h3 class="font-bold">Deskripsi pekerjaan</h3>
+                    <p class="mb-3 whitespace-pre-line text-gray-700">{{ $lowongan->deskripsi }}</p>
                 @endif
+                @include('components.syarat-dokumen', ['lowongan' => $lowongan])
             </div>
 
             <div class="card p-6">

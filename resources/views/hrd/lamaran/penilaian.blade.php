@@ -1,4 +1,4 @@
-<section id="interview" class="card space-y-3 p-6">
+<section id="interview" class="card space-y-3 p-4">
     <h3 class="font-bold">Undangan Interview</h3>
     @if ($lamaran->jadwal_interview)
         <p>Jadwal: {{ $lamaran->jadwal_interview->translatedFormat('l, d F Y, H.i') }} WIB</p>

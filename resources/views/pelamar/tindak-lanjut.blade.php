@@ -15,9 +15,6 @@
         <h3 class="font-bold">Selamat, Anda lolos seleksi sebagai {{ $lamaran->lowongan->judul }}.</h3>
         <p>Mulai kerja: {{ $lamaran->mulai_kerja->translatedFormat('l, d F Y, H.i') }} WIB</p>
         <p>Lokasi kerja: {{ $lamaran->lokasi_kerja }}</p>
-        @if ($lamaran->lokasi_seragam)
-            <p>Pengambilan seragam: Batas pengambilan sampai {{ $lamaran->mulai_kerja->copy()->subDay()->translatedFormat('d F Y') }} pukul 15.00 WIB di {{ $lamaran->lokasi_seragam }}.</p>
-        @endif
         <p>Narahubung: {{ $lamaran->kontak_kerja }}</p>
         @if ($lamaran->aktivasi_pada)
             <p>NIP: <strong>{{ $pelamar->user?->karyawan?->nip }}</strong></p>

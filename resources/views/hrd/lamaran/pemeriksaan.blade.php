@@ -1,4 +1,4 @@
-<section class="card space-y-4 p-6">
+<section class="{{ $bisaPeriksa ? 'card p-4' : 'pt-4' }} space-y-3">
     <h3 class="font-bold">Pemeriksaan kualifikasi dan berkas</h3>
     @if ($lamaran->lowongan->persyaratan)
         <div><p class="label">Persyaratan {{ $lamaran->lowongan->judul }}</p><p class="whitespace-pre-line text-sm">{{ $lamaran->lowongan->persyaratan }}</p></div>

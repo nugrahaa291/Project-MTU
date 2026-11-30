@@ -127,3 +127,9 @@ dialog::backdrop { background: #14141ca6; backdrop-filter: blur(5px); }
 :is(a.card[href], .shortcut-grid a[href]):is(:hover, :focus-visible, :active) > p {
     color: inherit;
 }
+
+:is(.btn-outline, button[data-toggle-menu], a.bg-white, button.bg-white):not(:disabled):is(:hover, :focus-visible) {
+    background: var(--mtu-elevated);
+    border-color: var(--mtu-elevated);
+    color: white;
+}

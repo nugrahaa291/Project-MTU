@@ -175,12 +175,12 @@ class PortalPublikTest extends TestCase
 
         $this->get(route('lowongan.show', $lowongan))
             ->assertOk()
-            ->assertSee('Dokumen yang Dipersiapkan')
+            ->assertSee('Syarat Dokumen')
             ->assertSee('SIM')
             ->assertSee('Ijazah / Akte Lahir / Buku Nikah');
     }
 
-    public function test_hrd_memilih_unit_dan_paket_dokumen_mengikuti_unit(): void
+    public function test_hrd_memilih_dokumen_wajib_dan_tanggal_buka(): void
     {
         $hrd = $this->hrd();
         $jabatan = Jabatan::firstOrCreate(['nama' => 'Driver'], ['aktif' => true]);
@@ -193,12 +193,33 @@ class PortalPublikTest extends TestCase
             'status' => 'dibuka',
         ];
 
-        foreach (['Driver Trailer' => 'trailer', 'Driver Wingbox' => 'wingbox', 'Driver CDD' => 'cdd_fuso', 'Driver Fuso' => 'cdd_fuso'] as $unit => $paket) {
-            $this->actingAs($hrd)->post(route('hrd.lowongan.store'), [...$dasar, 'judul' => $unit])
-                ->assertSessionHasNoErrors();
+        $data = [...$dasar, 'judul' => 'Driver Trailer', 'syarat_dokumen' => ['sim']];
+        $this->actingAs($hrd)->post(route('hrd.lowongan.store'), [...$data, 'tanggal_buka' => today()->subDay()->toDateString()])
+            ->assertSessionHasErrors('tanggal_buka');
+        $this->post(route('hrd.lowongan.store'), $data)->assertSessionHasNoErrors();
+        $lowongan = Lowongan::where('judul', 'Driver Trailer')->firstOrFail();
+        $this->assertSame(['sim' => true], $lowongan->paketDokumen());
+        $this->travel(1)->days();
+        $this->put(route('hrd.lowongan.update', $lowongan), [...$data, 'tanggal_buka' => ''])
+            ->assertSessionHasNoErrors();
+        $this->assertEquals($lowongan->tanggal_buka, $lowongan->fresh()->tanggal_buka);
+    }
 
-            $this->assertSame($paket, Lowongan::where('judul', $unit)->value('paket_dokumen'));
-        }
+    public function test_pelamar_hanya_perlu_mengunggah_dokumen_yang_dicentang(): void
+    {
+        Storage::fake('local');
+        $this->masukSebagaiPelamar();
+        $lowongan = $this->lowongan(['paket_dokumen' => 'pilihan', 'berkas_tambahan' => ['cv']]);
+        $data = $this->dataLamaran();
+        unset($data['pas_foto'], $data['ktp']);
+
+        $this->get(route('lamaran.create', $lowongan))->assertOk()
+            ->assertSee('name="cv"', false)->assertDontSee('name="ktp"', false);
+        $this->post(route('lamaran.store', $lowongan), $data)->assertSessionHasNoErrors();
+        $lamaran = Lamaran::sole();
+        Storage::disk('local')->assertExists($lamaran->cv);
+        $this->assertNull($lamaran->ktp);
+        $this->assertNull($lamaran->pas_foto);
     }
 
     public function test_lowongan_baru_bisa_memakai_posisi_administrasi(): void
@@ -207,6 +228,7 @@ class PortalPublikTest extends TestCase
 
         $this->actingAs($this->hrd())->post(route('hrd.lowongan.store'), [
             'judul' => 'Staff IT',
+            'syarat_dokumen' => ['cv'],
             'jabatan_id' => $jabatan->id,
             'lokasi' => 'Karawang',
             'kuota' => 1,
@@ -214,7 +236,7 @@ class PortalPublikTest extends TestCase
             'tanggal_tutup' => today()->addDays(10)->toDateString(),
             'status' => 'dibuka',
         ])->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('lowongan', ['judul' => 'Staff IT', 'paket_dokumen' => 'umum']);
+        $this->assertDatabaseHas('lowongan', ['judul' => 'Staff IT', 'paket_dokumen' => 'pilihan']);
     }
 
     public function test_kirim_lamaran_lewat_fetch_membalas_json_berisi_alamat_tujuan(): void

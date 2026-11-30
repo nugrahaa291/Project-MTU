@@ -23,29 +23,36 @@
                     <option value="{{ $s->value }}" @selected(old('status', $lowongan->status?->value) === $s->value)>{{ $s->label() }}</option>
                 @endforeach
             </x-field>
-            <x-field name="tanggal_buka" label="Tanggal Dibuka" type="date" :value="$lowongan->tanggal_buka?->toDateString()" required />
-                        <x-field name="tanggal_tutup" label="Tanggal Ditutup" type="date" :value="$lowongan->tanggal_tutup?->toDateString()" required />
+            @php
+                $tanggal = $lowongan->tanggal_buka?->toDateString();
+                $sudahDibuka = $lowongan->exists && $tanggal < today()->toDateString();
+            @endphp
+            <x-field name="tanggal_buka" label="Tanggal Dibuka" type="date" :min="today()->toDateString()"
+                     :value="$sudahDibuka ? null : $tanggal" :required="! $sudahDibuka"
+                     :hint="$sudahDibuka ? 'Kosongkan untuk mempertahankan tanggal '.$lowongan->tanggal_buka->format('d/m/Y').'.' : null" />
+            <x-field name="tanggal_tutup" label="Tanggal Ditutup" type="date" :value="$lowongan->tanggal_tutup?->toDateString()" required />
         </div>
-        <x-field name="paket_dokumen" label="Paket dokumen" as="select" data-unit-pilih required>
-            @foreach (config('dokumen_lamaran.paket') as $kode => $paket)
-                <option value="{{ $kode }}" @selected(old('paket_dokumen', $lowongan->paket_dokumen ?: 'umum') === $kode)>{{ $paket['label'] }}</option>
-            @endforeach
-        </x-field>
-        <details><summary>Lihat isi paket dokumen</summary>
-        @foreach (config('dokumen_lamaran.paket') as $kode => $paket)
-            <p class="font-semibold">{{ $paket['label'] }}</p>
-            <ul data-unit-dokumen="{{ $kode }}" class="text-sm">
-                @foreach ((new \App\Models\Lowongan(['paket_dokumen' => $kode]))->daftarDokumen() as $dokumen)
-                    <li>{{ $dokumen['label'] }} · {{ $dokumen['wajib'] ? 'Wajib' : 'Opsional' }}</li>
+        @php
+            $syaratLama = array_keys(array_filter($lowongan->paketDokumen()));
+            $pilihan = array_intersect_key(\App\Models\Lamaran::DOKUMEN, config('dokumen_lamaran.berkas'));
+            if (in_array('pendukung', $syaratLama, true)) {
+                $pilihan['pendukung'] = config('dokumen_lamaran.pendukung.label');
+            }
+            $tercentang = session()->hasOldInput() ? (array) old('syarat_dokumen', []) : $syaratLama;
+        @endphp
+        <fieldset>
+            <legend class="label">Syarat Dokumen</legend>
+            <p class="mb-2 text-sm text-gray-500">Centang dokumen yang wajib diunggah pelamar.</p>
+            <div class="grid gap-2 sm:grid-cols-2">
+                @foreach ($pilihan as $kode => $label)
+                    <label class="flex cursor-pointer items-center gap-3 rounded-md border border-line px-3 py-2 text-sm">
+                        <input type="checkbox" name="syarat_dokumen[]" value="{{ $kode }}" @checked(in_array($kode, $tercentang, true))>
+                        {{ $label }}
+                    </label>
                 @endforeach
-            </ul>
-        @endforeach
-        </details>
-        <details><summary>Dokumen wajib tambahan</summary>
-            @foreach (array_keys(config('dokumen_lamaran.berkas')) as $kode)
-                <label class="block"><input type="checkbox" name="berkas_tambahan[]" value="{{ $kode }}" @checked(in_array($kode, old('berkas_tambahan', $lowongan->berkas_tambahan ?? [])))> {{ \App\Models\Lamaran::DOKUMEN[$kode] }}</label>
-            @endforeach
-        </details>
+            </div>
+            @error('syarat_dokumen') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+        </fieldset>
         <x-field name="deskripsi" label="Deskripsi pekerjaan" as="textarea" :value="$lowongan->deskripsi" />
         <x-field name="persyaratan" label="Persyaratan" as="textarea" rows="5" :value="$lowongan->persyaratan" hint="Satu persyaratan per baris." />
         <div class="flex gap-2">

@@ -19,34 +19,12 @@
             <div><dt class="text-gray-500">Total lamaran</dt><dd class="font-medium">{{ $lowongan->lamaran_count }}</dd></div>
         </dl>
 
-        <div class="text-sm">
-            <span class="text-gray-500">Paket dokumen pelamar:</span>
-            <span class="font-medium">{{ config('dokumen_lamaran.paket.'.($lowongan->paket_dokumen ?: 'umum').'.label') }}</span>
-        </div>
-
         <div>
-            <h3 class="font-bold">Dokumen yang Dipersiapkan</h3>
             @if (filled($lowongan->deskripsi))
-                <p class="whitespace-pre-line text-gray-700">{{ $lowongan->deskripsi }}</p>
-            @else
-                {{-- Belum diisi manual: tampilkan daftar standar sesuai unit --}}
-                <ul class="mt-1 space-y-1.5 text-gray-700">
-                    @foreach ($lowongan->daftarDokumen() as $d)
-                        <li class="flex gap-2">
-                            <x-ikon nama="check" class="mt-0.5 h-5 w-5 shrink-0 text-brand" />
-                            <span>
-                                {{ $d['label'] }}
-                                @if ($d['wajib'])
-                                    <span class="font-bold text-red-600">*</span>
-                                @else
-                                    <span class="text-sm text-gray-400">(opsional)</span>
-                                @endif
-                            </span>
-                        </li>
-                    @endforeach
-                </ul>
-                <p class="mt-2 text-xs text-gray-500"><span class="font-bold text-red-600">*</span> wajib diisi pelamar.</p>
+                <h3 class="font-bold">Deskripsi pekerjaan</h3>
+                <p class="mb-3 whitespace-pre-line text-gray-700">{{ $lowongan->deskripsi }}</p>
             @endif
+            @include('components.syarat-dokumen', ['lowongan' => $lowongan])
         </div>
 
         <div>

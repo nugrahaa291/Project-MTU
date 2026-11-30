@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -345,13 +344,8 @@ class LamaranController extends Controller
             'mulai_kerja' => ['required', 'date', 'after:now'],
             'lokasi_kerja' => ['required', 'string', 'max:255'],
             'kontak_kerja' => ['required', 'string', 'max:150'],
-            'lokasi_seragam' => ['nullable', 'string', 'max:255'],
             ...($keputusan ? ['catatan' => ['required', 'string', 'max:1000']] : []),
         ]);
-
-        if (! empty($data['lokasi_seragam']) && now()->greaterThan(Carbon::parse($data['mulai_kerja'])->subDay()->setTime(15, 0))) {
-            throw ValidationException::withMessages(['mulai_kerja' => 'Jadwal mulai kerja harus menyisakan waktu pengambilan seragam sampai H-1 pukul 15.00 WIB.']);
-        }
 
         $data['mulai_kerja'] = Carbon::parse($data['mulai_kerja'])->toDateTimeString();
 

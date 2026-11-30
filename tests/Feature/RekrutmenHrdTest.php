@@ -151,7 +151,8 @@ class RekrutmenHrdTest extends TestCase
             ->assertDontSee('Tolak Lamaran');
         $this->actingAs($pelamar, 'pelamar')->get(route('pelamar.riwayat'))
             ->assertSee('Buat Akun Karyawan')
-            ->assertSee('Ruang administrasi')
+            ->assertDontSee('Ruang administrasi')
+            ->assertDontSee('Pengambilan seragam')
             ->assertSee('name="bersedia"', false)
             ->assertSee('data-persetujuan-aktivasi-submit disabled', false);
         $aktivasi = ['bersedia' => 1, 'password' => 'TestKerja123', 'password_confirmation' => 'TestKerja123'];
@@ -538,6 +539,9 @@ class RekrutmenHrdTest extends TestCase
             ->assertSee($lamaran->nama)
             ->assertSee($lamaran->kode)
             ->assertSee($lamaran->lowongan->judul)
+            ->assertDontSee('data-kirim-info hidden', false);
+        $this->get(route('hrd.lamaran.show', [$lamaran, 'tab' => 'interview']))
+            ->assertSee('Kembali ke Interview')
             ->assertSee('Waktu ACC Admin')
             ->assertSee('Hadir')
             ->assertSee('Tidak Hadir')
@@ -545,12 +549,12 @@ class RekrutmenHrdTest extends TestCase
 
         $this->travel(2)->hours();
         $this->post(route('hrd.interview.kehadiran', $lamaran), ['kehadiran' => 'hadir'])->assertSessionHas('success');
-        $this->get(route('hrd.interview.index'))->assertSee('Tidak Lolos Interview');
+        $this->get(route('hrd.lamaran.show', $lamaran))->assertSee('Tidak Lolos Interview');
         $this->post(route('hrd.interview.store', $lamaran), $this->penilaian())->assertSessionHas('success');
         $this->assertSame(StatusLamaran::LolosInterview, $lamaran->fresh()->status);
         $this->get(route('hrd.interview.index', ['tahap' => 'pemberkasan']))
             ->assertOk()
-            ->assertSee('proses penerimaan')
+            ->assertSee($lamaran->nama)
             ->assertDontSee('Pemberkasan')
             ->assertDontSee('Tidak Hadir');
         $this->actingAs($pelamar, 'pelamar')->post(route('status.cek'), ['kode' => $lamaran->kode, 'no_hp' => $lamaran->no_hp])

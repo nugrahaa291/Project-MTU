@@ -188,3 +188,11 @@ body, #app { background: linear-gradient(150deg, white, var(--latar) 65%); }
 .lencana { min-height: 28px; display: inline-flex; align-items: center; }
 @media (min-width:768px) { .sheet .panel { border-radius: 28px; } }
 @media (hover:hover) { .tombol:enabled:hover { transform: translateY(-1px); } }
+
+:is(.tombol.garis, .pilihan, .nav button:not(.aktif)):not(:disabled):is(:hover, :focus-visible) {
+    background: var(--mtu-elevated);
+    border-color: var(--mtu-elevated);
+    color: white;
+}
+
+.pilihan:is(:hover, :focus-visible) .muted { color: inherit; }

@@ -39,6 +39,10 @@ class Lowongan extends Model
     /** Dokumen yang diminta lowongan ini: [kunci => wajib?]. */
     public function paketDokumen(): array
     {
+        if ($this->paket_dokumen === 'pilihan') {
+            return array_fill_keys($this->berkas_tambahan ?? [], true);
+        }
+
         $dasar = config('dokumen_lamaran.paket.'.($this->paket_dokumen ?: 'umum').'.berkas')
             ?? config('dokumen_lamaran.paket.umum.berkas');
 
