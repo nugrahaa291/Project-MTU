@@ -5,46 +5,35 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\StatusLamaran;
 use App\Http\Controllers\Controller;
 use App\Models\Karyawan;
+use App\Models\KegiatanAbsensi;
 use App\Models\Lamaran;
 use App\Models\Lowongan;
-use App\Models\User;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
     public function __invoke(): View
     {
-        $karyawanAktif = Karyawan::aktif()->count();
-
         $statistik = [
-            // Statistik Operasional (Dasar Dashboard Admin HRD sebelumnya)
             'lowongan_dibuka' => Lowongan::terbuka()->count(),
             'lamaran_baru' => Lamaran::where('status', StatusLamaran::Diajukan->value)->count(),
             'lamaran_seleksi' => Lamaran::tahapInterview()->count(),
-            'karyawan_aktif' => $karyawanAktif,
-            'izin_menunggu' => \App\Models\KegiatanAbsensi::izinMenunggu()->count(),
-            'total_user_aktif' => User::where('is_active', true)->count(),
-            'total_user_nonaktif' => User::where('is_active', false)->count(),
+            'karyawan_aktif' => Karyawan::aktif()->count(),
+            'izin_menunggu' => KegiatanAbsensi::izinMenunggu()->count(),
         ];
 
+        $sekarang = now();
         $lamaranTerbaru = Lamaran::with('lowongan')
-            ->where(function ($q) {
-                $q->where('status', '!=', StatusLamaran::Diterima->value)
-                    ->orWhere(function ($sub) {
-                        $sub->where('status', StatusLamaran::Diterima->value)
-                            ->where(function ($tgl) {
-                                $batas = now()->subDays(3);
-                                $tgl->where('diputuskan_pada', '>=', $batas)
-                                    ->orWhere(function ($fallback) use ($batas) {
-                                        $fallback->whereNull('diputuskan_pada')
-                                            ->where('updated_at', '>=', $batas);
-                                    });
-                            });
-                    });
-            })
+            // Dahulukan tanggal lolos berkas. Keputusan dan penilaian menangani catatan lama.
+            // Autosave tidak mengisi salah satu tanggal ini, sehingga lamaran tetap tampil.
+            ->whereRaw(
+                'COALESCE(lolos_berkas_pada, diputuskan_pada, dinilai_pada, CASE WHEN status = ? THEN updated_at END, ?) >= ?',
+                [StatusLamaran::Diterima->value, $sekarang, $sekarang->copy()->subDays(3)],
+            )
             ->latest()
-            ->limit(6)
-            ->get();
+            ->orderByDesc('id')
+            ->simplePaginate(5, pageName: 'lamaran_page')
+            ->fragment('lamaran-masuk-terbaru');
 
         return view('admin.dashboard', compact('statistik', 'lamaranTerbaru'));
     }

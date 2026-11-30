@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Enums\StatusLamaran;
 use App\Models\Jabatan;
 use App\Models\Pengaturan;
 use App\Models\User;
@@ -29,6 +30,71 @@ class AdminTest extends TestCase
             ->assertSee('Admin')
             ->assertSee('Lowongan dibuka')
             ->assertSee('Karyawan aktif');
+    }
+
+    public function test_dashboard_menampilkan_lima_lamaran_terbaru_per_halaman(): void
+    {
+        $this->freezeTime();
+        $lowongan = $this->lowongan();
+        $daftar = collect();
+        for ($i = 0; $i < 7; $i++) {
+            $lamaran = $this->lamaran($lowongan);
+            $lamaran->forceFill(['created_at' => now()->subMinutes(intdiv($i, 2))])->save();
+            $daftar->push($lamaran);
+        }
+
+        $pertama = $this->actingAs($this->admin())->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Berikutnya')
+            ->assertDontSee('Sebelumnya')
+            ->assertDontSee('Total pengguna')
+            ->assertSee('class="btn btn-outline btn-sm">Lihat Semua', false)
+            ->assertSee('class="btn btn-outline btn-sm">Buka', false)
+            ->viewData('lamaranTerbaru');
+
+        $urutan = $daftar->sortByDesc(fn ($item) => [$item->created_at->getTimestamp(), $item->id])->values();
+        $this->assertSame($urutan->take(5)->pluck('id')->all(), $pertama->pluck('id')->all());
+
+        $kedua = $this->get($pertama->nextPageUrl())->assertOk()
+            ->assertSee('Sebelumnya')->assertDontSee('Berikutnya')->viewData('lamaranTerbaru');
+        $this->assertSame($urutan->skip(5)->pluck('id')->all(), $kedua->pluck('id')->all());
+    }
+
+    public function test_dashboard_memakai_batas_tiga_hari_dari_pemeriksaan_berkas(): void
+    {
+        $this->freezeSecond();
+        $lowongan = $this->lowongan();
+
+        $draft = $this->lamaran($lowongan, ['alasan_seleksi' => 'Draf pemeriksaan']);
+        $draft->forceFill(['created_at' => now()->subWeek(), 'updated_at' => now()->subDays(4)])->save();
+        $tepatBatas = $this->lamaran($lowongan, [
+            'status' => StatusLamaran::Seleksi,
+            'lolos_berkas_pada' => now()->subDays(3),
+        ]);
+        $lewatBatas = $this->lamaran($lowongan, [
+            'status' => StatusLamaran::Diterima,
+            'lolos_berkas_pada' => now()->subDays(3)->subSecond(),
+            'diputuskan_pada' => now(),
+        ]);
+        $ditolakBaru = $this->lamaran($lowongan, [
+            'status' => StatusLamaran::DitolakBerkas,
+            'diputuskan_pada' => now()->subDay(),
+        ]);
+        $ditolakLama = $this->lamaran($lowongan, [
+            'status' => StatusLamaran::DitolakBerkas,
+            'diputuskan_pada' => now()->subDays(4),
+        ]);
+
+        $this->karyawan();
+        $this->karyawan()->update(['aktif' => false]);
+        $response = $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk();
+        $this->assertSame(1, $response->viewData('statistik')['karyawan_aktif']);
+        $this->assertEqualsCanonicalizing(
+            [$draft->id, $tepatBatas->id, $ditolakBaru->id],
+            $response->viewData('lamaranTerbaru')->pluck('id')->all(),
+        );
+        $this->get(route('admin.lamaran.show', $lewatBatas))->assertOk();
+        $this->get(route('admin.lamaran.show', $ditolakLama))->assertOk();
     }
 
     public function test_hrd_dapat_login_dan_diarahkan_ke_hrd_dashboard(): void

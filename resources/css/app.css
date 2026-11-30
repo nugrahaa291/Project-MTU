@@ -106,10 +106,6 @@ header nav a { border-radius: 14px; }
 .metric-hero { border-radius: 24px; padding: clamp(22px, 3vw, 38px); display: flex; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 8px 24px #18182129; }
 .metric-hero h2, .shortcut-panel h2 { font-weight: 700; font-size: 1rem; }
 .metric-hero strong { display: block; font-size: clamp(40px, 5vw, 64px); line-height: 1.2; letter-spacing: -.055em; }
-.metric-hero p { font-size: .84rem; color: #e5dee0; }
-.metric-ring { width: 84px; aspect-ratio: 1; flex: none; padding: 6px; border-radius: 50%; background: conic-gradient(var(--mtu-light) var(--share), #ffffff32 0); }
-.metric-ring span { display: grid; place-content: center; height: 100%; background: var(--mtu-elevated); border-radius: inherit; text-align: center; font-weight: 700; }
-.metric-ring small { color: #ece1df; font-size: .7rem; }
 .shortcut-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-top: 12px; }
 .shortcut-grid a { display: grid; justify-items: center; align-content: center; gap: 12px; padding: 18px 6px; font-size: .79rem; font-weight: 650; text-align: center; background: linear-gradient(white, #faf8f6); border: 1px solid var(--mtu-line); border-radius: 18px; box-shadow: var(--mtu-shadow); }
 .shortcut-grid span, .metric-icon { background: linear-gradient(145deg,white,var(--mtu-tint)); color: var(--mtu-action); border: 1px solid var(--mtu-edge); border-radius: 13px; padding: 9px; }
