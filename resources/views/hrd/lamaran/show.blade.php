@@ -23,7 +23,7 @@
 
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {{-- DATA PELAMAR --}}
-        <div class="min-w-0">
+        <div class="min-w-0 space-y-3">
             <div class="card border-l-4 p-4 {{ $statusCardBorder }}">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -49,7 +49,7 @@
                     <div class="sm:col-span-2"><dt class="text-gray-500">Alamat</dt><dd class="font-medium">{{ $lamaran->alamat }}</dd></div>
                 </dl>
             </div>
-
+            @include('hrd.lamaran.pemeriksaan')
         </div>
         <div class="min-w-0 space-y-3">
             @if ($lamaran->siapDiterima())
@@ -87,14 +87,6 @@
                     <p class="text-gray-500">{{ $lamaran->pengambilKeputusan?->name }} {{ $lamaran->diputuskan_pada?->translatedFormat('d F Y, H:i') }}</p>
                     <p class="mt-1 whitespace-pre-line">{{ $lamaran->catatan ?: '-' }}</p>
                 </div>
-            @endif
-            @if ($bisaPeriksa)
-                @include('hrd.lamaran.pemeriksaan')
-            @else
-                <details class="card p-4">
-                    <summary class="cursor-pointer font-semibold">Lihat berkas dan catatan pemeriksaan</summary>
-                    @include('hrd.lamaran.pemeriksaan')
-                </details>
             @endif
         </div>
     </div>

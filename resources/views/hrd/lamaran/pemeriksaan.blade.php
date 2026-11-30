@@ -1,5 +1,5 @@
-<section class="{{ $bisaPeriksa ? 'card p-4' : 'pt-4' }} space-y-3">
-    <h3 class="font-bold">Pemeriksaan kualifikasi dan berkas</h3>
+<section class="card space-y-3 p-4">
+    <h3 class="font-bold">{{ $bisaPeriksa ? 'Pemeriksaan kualifikasi dan berkas' : 'Berkas dan catatan pemeriksaan' }}</h3>
     @if ($lamaran->lowongan->persyaratan)
         <div><p class="label">Persyaratan {{ $lamaran->lowongan->judul }}</p><p class="whitespace-pre-line text-sm">{{ $lamaran->lowongan->persyaratan }}</p></div>
     @endif
@@ -31,7 +31,7 @@
           @if ($bisaPeriksa) data-autosave-pemeriksaan data-autosave-url="{{ route($rute.'.lamaran.berkas', $lamaran) }}" @endif>
         @csrf
         @foreach ($lamaran->berkasTampil() as $kolom => $label)
-            <div class="grid items-center gap-2 border-b border-line pb-2 text-sm sm:grid-cols-2">
+            <div class="grid items-center gap-2 border-b border-line pb-2 text-sm xl:grid-cols-2">
                 <div>
                     @if ($lamaran->{$kolom})
                         <a href="{{ route($rute.'.lamaran.dokumen', [$lamaran, $kolom]) }}" target="_blank" rel="noopener" class="font-semibold text-brand-dark underline">{{ $label }} &nearr;</a>

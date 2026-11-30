@@ -40,9 +40,12 @@
             }
             $tercentang = session()->hasOldInput() ? (array) old('syarat_dokumen', []) : $syaratLama;
         @endphp
-        <fieldset>
+        <fieldset data-syarat-dokumen>
             <legend class="label">Syarat Dokumen</legend>
             <p class="mb-2 text-sm text-gray-500">Centang dokumen yang wajib diunggah pelamar.</p>
+            <label class="mb-2 block rounded-md border border-line bg-gray-50 px-3 py-2 text-sm font-semibold" hidden data-pilih-semua-label>
+                <input type="checkbox" class="mr-2" data-pilih-semua> Pilih semua
+            </label>
             <div class="grid gap-2 sm:grid-cols-2">
                 @foreach ($pilihan as $kode => $label)
                     <label class="flex cursor-pointer items-center gap-3 rounded-md border border-line px-3 py-2 text-sm">

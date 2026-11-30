@@ -12,6 +12,25 @@ document.addEventListener('submit', (e) => {
     if (pesan && !window.confirm(pesan)) e.preventDefault();
 });
 
+document.querySelectorAll('[data-syarat-dokumen]').forEach((grup) => {
+    const semua = grup.querySelector('[data-pilih-semua]');
+    const dokumen = [...grup.querySelectorAll('input[name="syarat_dokumen[]"]')];
+
+    const perbaruiPilihan = () => {
+        semua.checked = dokumen.every((input) => input.checked);
+        semua.indeterminate = !semua.checked && dokumen.some((input) => input.checked);
+    };
+
+    grup.addEventListener('change', (event) => {
+        if (event.target === semua) {
+            dokumen.forEach((input) => { input.checked = semua.checked; });
+        }
+        perbaruiPilihan();
+    });
+    perbaruiPilihan();
+    grup.querySelector('[data-pilih-semua-label]').hidden = false;
+});
+
 document.querySelectorAll('form[data-berkas-selection]').forEach((form) => {
     const inputs = [...form.querySelectorAll('[data-berkas-check]')];
     const tombolLanjut = form.querySelector('[data-lanjut-interview]');
