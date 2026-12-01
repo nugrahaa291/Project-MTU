@@ -61,7 +61,13 @@
 <div class="min-h-screen lg:flex">
     {{-- SIDEBAR --}}
     <aside id="sidebar" class="hidden w-full shrink-0 bg-ink text-gray-300 lg:block lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:overflow-y-auto lg:w-64">
-        <div class="px-6 py-5 text-2xl font-bold text-white">{{ config('app.name') }}<span class="text-brand">.</span></div>
+        <div class="flex items-center gap-3 px-6 py-5">
+            <img src="{{ asset('images/logo-mtu.svg') }}" alt="Logo MTU" width="48" height="40" class="shrink-0 rounded">
+            <div>
+                <div class="text-2xl font-bold leading-tight text-white">M-GROW<span class="text-brand">.</span></div>
+                <div class="text-xs text-gray-300">Outsorsching Service</div>
+            </div>
+        </div>
         <p class="px-6 pb-2 text-[11px] font-semibold tracking-widest text-gray-400 uppercase">Menu</p>
         <nav class="space-y-1 px-3 pb-6">
             @foreach ($menu as $grup => [$ikon, $tabs])
