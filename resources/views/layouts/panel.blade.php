@@ -84,7 +84,7 @@
                     @include('components.notifikasi-panel')
                 @endif
                 <details class="relative" data-profil-panel>
-                    <summary class="btn btn-panel-icon size-10 list-none p-0" aria-label="Menu profil" title="Menu profil">
+                    <summary class="btn btn-primary btn-panel-icon size-10 list-none p-0" aria-label="Menu profil" title="Menu profil">
                         <x-ikon nama="user" class="size-5" />
                     </summary>
                     <div class="absolute right-0 z-30 mt-2 w-56 max-w-[90vw] rounded-xl border border-line bg-white p-2 shadow-lg">
@@ -93,7 +93,7 @@
                             <p class="text-xs text-gray-500">{{ $user->role->label() }}</p>
                         </div>
                         <a href="{{ route('password.edit') }}" class="block rounded-md px-3 py-2 hover:bg-gray-50">Ganti Password</a>
-                        <a href="{{ route('beranda') }}" target="_blank" rel="noopener" class="block rounded-md px-3 py-2 hover:bg-gray-50">Dashboard Publik &nearr;</a>
+                        <a href="{{ route('beranda') }}" target="_blank" rel="noopener" class="block rounded-md px-3 py-2 hover:bg-gray-50">Dashboard Publik</a>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button class="w-full rounded-md px-3 py-2 text-left font-semibold hover:bg-gray-50">Keluar</button>

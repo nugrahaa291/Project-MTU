@@ -1,5 +1,5 @@
 <div class="relative" data-notifikasi-panel="{{ route('panel.notifikasi') }}" data-akun="{{ $user->id }}-{{ $user->role->value }}">
-    <button type="button" class="btn btn-panel-icon size-10 relative p-0" data-lonceng aria-label="Notifikasi" aria-expanded="false" aria-controls="daftar-notifikasi">
+    <button type="button" class="btn btn-primary btn-panel-icon size-10 relative p-0" data-lonceng aria-label="Notifikasi" aria-expanded="false" aria-controls="daftar-notifikasi">
         <x-ikon nama="bell" class="size-5" />
         <span hidden data-titik class="absolute right-2 top-1 size-2.5 rounded-full bg-(--mtu-light) ring-2 ring-white"></span>
     </button>

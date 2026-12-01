@@ -86,11 +86,16 @@ body.bg-ink, footer.bg-ink { background: var(--mtu-hero); }
     color: white; background: var(--mtu-primary); box-shadow: var(--mtu-gloss);
 }
 .btn-dark { background: var(--mtu-night); box-shadow: inset 0 1px 0 #ffffff38, 0 4px 12px #17172026; }
-.btn-panel-icon {
+.btn.btn-panel-icon {
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--mtu-action);
+    border-radius: 12px;
+    padding: 0;
     color: white;
-    background-color: var(--mtu-action);
+    background: var(--mtu-action);
 }
-.btn-panel-icon:is(:hover, :focus-visible) { background-color: var(--color-brand-dark); }
+.btn.btn-panel-icon:is(:hover, :focus-visible) { background: var(--color-brand-dark); }
 .btn-outline { border-color: var(--mtu-line); background: linear-gradient(white, #faf8f6); box-shadow: var(--mtu-shadow); }
 @media (hover:hover) { .btn:not(:disabled):hover, .shortcut-grid a:hover, a.metric-card:hover { transform: translateY(-1px); } }
 .btn:not(:disabled):active { transform: translateY(1px); }
