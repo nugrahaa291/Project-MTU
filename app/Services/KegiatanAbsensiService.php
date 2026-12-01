@@ -212,13 +212,13 @@ class KegiatanAbsensiService
         }
     }
 
-    /** Admin menyetujui izin lain-lain. WAJIB memilih karyawan pengganti. */
+    /** Admin menyetujui izin lain-lain. WAJIB memilih driver pengganti. */
     public function setujui(KegiatanAbsensi $izin, ?Karyawan $pengganti, User $admin): KegiatanAbsensi
     {
         $this->pastikanAdmin($admin);
 
         if ($izin->kategori_izin === KategoriIzin::Lainnya && $pengganti === null && Pengaturan::ambil('wajib_pengganti', '1') === '1') {
-            throw new AbsensiException('Izin hanya dapat disetujui setelah memilih karyawan pengganti.', 422, 'pengganti_wajib');
+            throw new AbsensiException('Izin hanya dapat disetujui setelah memilih driver pengganti.', 422, 'pengganti_wajib');
         }
 
         return DB::transaction(function () use ($izin, $pengganti, $admin) {
@@ -281,10 +281,10 @@ class KegiatanAbsensiService
             throw new AbsensiException('Pengganti belum tersedia, libur, atau sudah ditugaskan pada tanggal tersebut.', 422, 'pengganti_tidak_valid');
         }
         if (! $pengganti->aktif) {
-            throw new AbsensiException('Karyawan pengganti tidak aktif.', 422, 'pengganti_tidak_valid');
+            throw new AbsensiException('Driver pengganti tidak aktif.', 422, 'pengganti_tidak_valid');
         }
         if ($pengganti->id === $izin->karyawan_id) {
-            throw new AbsensiException('Karyawan pengganti tidak boleh orang yang sama dengan pemohon izin.', 422, 'pengganti_tidak_valid');
+            throw new AbsensiException('Driver pengganti tidak boleh orang yang sama dengan pemohon izin.', 422, 'pengganti_tidak_valid');
         }
         $sedangIzin = KegiatanAbsensi::where('karyawan_id', $pengganti->id)
             ->where('jenis', JenisKegiatan::Izin->value)
@@ -292,7 +292,7 @@ class KegiatanAbsensiService
             ->whereDate('tanggal', $izin->tanggal->toDateString())
             ->exists();
         if ($sedangIzin) {
-            throw new AbsensiException('Karyawan pengganti sendiri sedang izin pada tanggal tersebut.', 422, 'pengganti_tidak_valid');
+            throw new AbsensiException('Driver pengganti sendiri sedang izin pada tanggal tersebut.', 422, 'pengganti_tidak_valid');
         }
     }
 

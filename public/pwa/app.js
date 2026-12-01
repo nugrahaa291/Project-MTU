@@ -260,7 +260,7 @@ function tabBeranda() {
         h('div', { class: 'kartu kartu-jam' },
             h('div', { class: 'tgl' }, formatTanggalPanjang(sekarang, r?.zona_waktu)),
             h('div', { class: 'jam', id: 'jam' }, formatJamLengkap(sekarang, r?.zona_waktu)),
-            h('div', { class: 'muted' }, 'Waktu server · ' + (r?.zona_waktu ?? 'Asia/Jakarta'))),
+            h('div', { class: 'muted' }, 'Waktu')),
         r?.order_driver?.length ? h('div', { class: 'kartu' }, h('h2', {}, 'Jadwal order saya'),
             r.order_driver.map(t => h('p', {}, t.berangkat.slice(0, 16) + ' · ' + t.tujuan + ' · ' + t.pemberi_instruksi + ' · ' + t.instruksi))) : null,
         (r?.pemeriksaan_order ?? []).map(kartuPemeriksaan),

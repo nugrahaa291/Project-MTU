@@ -34,6 +34,7 @@ class AbsensiController extends Controller
 
         $absensi = Absensi::with('karyawan.jabatan')
             ->whereDate('tanggal', '>=', $dari)->whereDate('tanggal', '<=', $sampai)
+            ->when($request->filled('unit_id'), fn ($q) => $q->whereHas('karyawan', fn ($k) => $k->where('jabatan_id', $request->integer('unit_id'))))
             ->when($request->filled('karyawan_id'), fn ($q) => $q->where('karyawan_id', $request->karyawan_id))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->orderByDesc('tanggal')
@@ -43,7 +44,7 @@ class AbsensiController extends Controller
 
         return view('hrd.absensi.index', [
             'absensi' => $absensi,
-            'karyawan' => Karyawan::aktif()->orderBy('nama')->get(['id', 'nama']),
+            'karyawan' => Karyawan::aktif()->with('jabatan:id,nama')->orderBy('nama')->get(['id', 'nama', 'jabatan_id']),
             'dari' => $dari,
             'sampai' => $sampai,
             'hariIni' => $hariIni,
@@ -120,7 +121,10 @@ class AbsensiController extends Controller
             });
         }
 
-        $semuaKaryawan = $karyawanQuery->get();
+        $semuaKaryawan = $karyawanQuery
+            ->when($request->filled('unit_id'), fn ($q) => $q->where('jabatan_id', $request->integer('unit_id')))
+            ->when($request->filled('karyawan_id'), fn ($q) => $q->whereKey($request->integer('karyawan_id')))
+            ->get();
 
         // Ambil daftar proyek unik untuk opsi dropdown filter
         $daftarProyek = Karyawan::whereNotNull('proyek')
@@ -153,7 +157,9 @@ class AbsensiController extends Controller
         $bulan = $cDari->format('Y-m');
         $awal = $cDari;
 
+        $karyawan = Karyawan::with('jabatan:id,nama')->orderBy('nama')->get(['id', 'nama', 'jabatan_id']);
         return view('hrd.absensi.rekap', compact(
+            'karyawan',
             'baris',
             'dari',
             'sampai',
@@ -184,7 +190,7 @@ class AbsensiController extends Controller
         $headers = [
             'No', 'Nama Karyawan', 'NIP', 'NIK', 'Proyek',
             'Hari Kerja Terjadwal', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Cuti',
-            'Libur Terjadwal', 'Alpa', 'Total Menit Telat', 'Jumlah Order', 'Order belum dijalankan', 'Menunggu keputusan', 'Perlu diperiksa', 'Tanpa penugasan',
+            'Libur Terjadwal', 'Alpa', 'Total Menit Telat', 'Jumlah Order', 'Order belum dijalankan', 'Menunggu keputusan', 'Perlu diperiksa', 'Stand by',
         ];
         $sheet->fromArray($headers, null, 'A5');
 

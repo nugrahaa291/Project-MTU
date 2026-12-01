@@ -35,7 +35,7 @@ class AktivitasController extends Controller
         $karyawan = $request->user()->karyawan;
         $sekarang = $this->waktu->sekarang();
 
-        $hariIni = KegiatanAbsensi::where('karyawan_id', $karyawan->id)
+        $hariIni = KegiatanAbsensi::whereIn('jenis', ['order', 'izin'])->where('karyawan_id', $karyawan->id)
             ->whereDate('tanggal', $sekarang->toDateString())
             ->latest('dicatat_pada')->latest('id')->get();
 
@@ -176,7 +176,7 @@ class AktivitasController extends Controller
         $rentang = [$awal->toDateString(), $awal->endOfMonth()->toDateString()];
         $karyawan = $request->user()->karyawan;
 
-        $baru = KegiatanAbsensi::with('pengganti')
+        $baru = KegiatanAbsensi::with('pengganti')->whereIn('jenis', ['order', 'izin'])
             ->where(fn ($q) => $q->whereNull('tahap_order')->orWhere('status', StatusKegiatan::Disetujui->value))
             ->where('karyawan_id', $karyawan->id)
             ->whereDate('tanggal', '>=', $rentang[0])->whereDate('tanggal', '<=', $rentang[1])

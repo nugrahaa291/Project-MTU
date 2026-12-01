@@ -4,6 +4,7 @@
 <section class="card mb-6 p-5">
     <h2 class="mb-4 text-lg font-bold">Status Driver</h2>
     <form data-filter-driver method="get" class="mb-4 flex flex-wrap items-end gap-3">
+        @if (request()->filled('tanggal_order')) <input type="hidden" name="tanggal_order" value="{{ request('tanggal_order') }}"> @endif
         @if ($unit !== '') <input type="hidden" name="unit" value="{{ $unit }}"> @endif
         <label class="text-sm font-semibold">Atur tanggal
             <input class="input mt-1" type="date" name="tanggal" value="{{ $tanggal }}" required>
@@ -45,8 +46,8 @@
     <x-field name="surat_jalan" type="file" label="Dokumen surat jalan" hint="PDF, JPG, atau PNG. Maksimal 5 MB." required accept=".pdf,.jpg,.jpeg,.png" />
     <x-field name="unit_id" label="Unit driver" as="select" required>
         <option value="">Pilih unit</option>
-        @foreach ($driver->pluck('jabatan')->filter()->unique('id')->sortBy('nama') as $unit)
-            <option value="{{ $unit->id }}" @selected(old('unit_id') == $unit->id)>{{ $unit->nama }}</option>
+        @foreach ($driver->pluck('jabatan')->filter()->unique('id')->sortBy('nama') as $unitDriver)
+            <option value="{{ $unitDriver->id }}" @selected(old('unit_id') == $unitDriver->id)>{{ $unitDriver->nama }}</option>
         @endforeach
     </x-field>
     <x-field name="karyawan_id" label="Driver" as="select" data-driver-unit required>
@@ -63,11 +64,14 @@
 <form method="get" action="{{ route('admin.order.index') }}#daftar-order" class="mb-3 flex flex-wrap items-end gap-2">
     <input type="hidden" name="tanggal" value="{{ $tanggal }}">
     @if (request()->filled('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
+    <label class="label">Atur tanggal
+        <input type="date" name="tanggal_order" value="{{ request('tanggal_order') }}" class="input mt-1">
+    </label>
     <label class="label">Cari unit
         <input type="search" name="unit" value="{{ $unit }}" maxlength="100" class="input mt-1" placeholder="Nama unit">
     </label>
     <button class="btn btn-outline">Cari</button>
-    @if ($unit !== '')
+    @if ($unit !== '' || request()->filled('tanggal_order'))
         <a class="btn btn-outline" href="{{ route('admin.order.index', request()->only('tanggal', 'status')) }}#daftar-order">Hapus pencarian</a>
     @endif
 </form>
@@ -95,6 +99,6 @@
     —
 @endif
 </td></tr>
-@empty <tr><td colspan="8">{{ $unit !== '' ? 'Tidak ada order untuk unit yang dicari.' : 'Belum ada order yang dijadwalkan.' }}</td></tr> @endforelse
+@empty <tr><td colspan="8">{{ $unit !== '' || request()->filled('tanggal_order') ? 'Tidak ada order sesuai filter.' : 'Belum ada order yang dijadwalkan.' }}</td></tr> @endforelse
 </tbody></table></div>{{ $daftar->links() }}
 @endsection

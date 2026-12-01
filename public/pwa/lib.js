@@ -201,7 +201,6 @@ export function bangunFormIzin({ kunci, kategori, tanggal, alasan, lampiran }) {
 export function ringkasKegiatan(k) {
     const warna = { tercatat: 'green', menunggu: 'amber', disetujui: 'blue', ditolak: 'red' }[k.status] ?? 'slate';
 
-    if (k.jenis === 'standby') return { judul: 'Standby', rinci: 'Status standby tercatat', warna };
     if (k.jenis === 'order') {
         const lokasi = k.nama_lokasi
             || (k.lokasi_aktual ? formatKoordinat(k.lokasi_aktual.latitude, k.lokasi_aktual.longitude) : '');

@@ -17,6 +17,7 @@ class OrderDriverController extends Controller
     {
         $filterDaftar = $request->validate([
             'tanggal' => ['nullable', 'date_format:Y-m-d'],
+            'tanggal_order' => ['nullable', 'date_format:Y-m-d'],
             'unit' => ['nullable', 'string', 'max:100'],
         ]);
         $unit = $filterDaftar['unit'] ?? '';
@@ -32,10 +33,10 @@ class OrderDriverController extends Controller
         $jadwal = OrderDriver::whereNull('dibatalkan_pada')->whereDate('berangkat', $tanggal)
             ->orderBy('berangkat')->get()->groupBy('karyawan_id');
         $pilihanStatus = [
-            'tersedia' => 'Tersedia',
+            'tersedia' => 'Stand by',
             'terjadwal' => 'Order terjadwal',
             'berjalan' => 'Sedang menjalankan order',
-            'pemeriksaan' => 'Tersedia · Selesai dilaporkan, menunggu pemeriksaan',
+            'pemeriksaan' => 'Selesai dilaporkan, menunggu pemeriksaan',
             'menunggu_izin' => 'Menunggu keputusan izin',
             'izin' => 'Sakit / izin',
             'libur' => 'Libur terjadwal',
@@ -57,6 +58,7 @@ class OrderDriverController extends Controller
         return view('admin.order-driver', [
             ...compact('unit', 'driver', 'tanggal', 'jadwal', 'berjalan', 'pilihanStatus', 'statusDriver', 'driverTampil'),
             'daftar' => OrderDriver::with(['karyawan.jabatan', 'bukti'])
+                ->when($request->filled('tanggal_order'), fn ($query) => $query->whereDate('berangkat', $request->tanggal_order))
                 ->when($unit !== '', fn ($query) => $query->whereHas('karyawan.jabatan',
                     fn ($jabatan) => $jabatan->whereLike('nama', '%'.$unit.'%')))
                 ->latest('berangkat')->latest('id')->paginate(25)->withQueryString(),

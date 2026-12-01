@@ -9,18 +9,11 @@
         <label class="block text-sm font-semibold">Sampai tanggal
             <input type="date" name="sampai" value="{{ $sampai }}" class="input">
         </label>
-        <label class="block text-sm font-semibold">Karyawan
-            <select name="karyawan_id" class="input">
-                <option value="">Semua karyawan</option>
-                @foreach ($karyawan as $k)
-                    <option value="{{ $k->id }}" @selected(request('karyawan_id') == $k->id)>{{ $k->nama }}</option>
-                @endforeach
-            </select>
-        </label>
+        @include('hrd.absensi.pilih-driver')
         <label class="block text-sm font-semibold">Jenis kegiatan
             <select name="jenis" class="input">
                 <option value="">Semua jenis</option>
-                @foreach (\App\Enums\JenisKegiatan::cases() as $j)
+                @foreach ([\App\Enums\JenisKegiatan::Order, \App\Enums\JenisKegiatan::Izin] as $j)
                     <option value="{{ $j->value }}" @selected(request('jenis') === $j->value)>{{ $j->label() }}</option>
                 @endforeach
             </select>
@@ -34,11 +27,12 @@
             </select>
         </label>
         <button class="btn btn-dark">Tampilkan</button>
+        <button class="btn btn-outline" name="export" value="xlsx">Unduh Excel</button>
     </form>
 
     <div class="table-wrap">
         <table class="table-base">
-            <thead><tr><th>Waktu ({{ config('absensi.timezone') }})</th><th>Karyawan</th><th>Jenis</th><th>Detail</th><th>Status</th><th>Berkas</th></tr></thead>
+            <thead><tr><th>Waktu</th><th>Karyawan</th><th>Jenis</th><th>Detail</th><th>Status</th><th>Berkas</th></tr></thead>
             <tbody>
                 @forelse ($kegiatan as $g)
                     @php $w = $g->waktuWib(); @endphp
@@ -46,7 +40,7 @@
                         <td class="whitespace-nowrap"><p class="font-medium">{{ $w->format('H:i:s') }}</p><p class="text-xs text-gray-500">{{ $w->format('d/m/Y') }}</p></td>
                         <td><p class="font-medium">{{ $g->karyawan->nama }}</p><p class="text-xs text-gray-500">{{ $g->karyawan->nip }} &middot; {{ $g->karyawan->jabatan->nama }}</p></td>
                         <td>
-                            <x-badge :warna="match($g->jenis->value) { 'standby' => 'blue', 'order' => 'brand', default => 'slate' }">{{ $g->jenis->label() }}</x-badge>
+                            <x-badge :warna="match($g->jenis->value) { 'order' => 'brand', default => 'slate' }">{{ $g->jenis->label() }}</x-badge>
                             @if ($g->tahap_order)<a class="block text-xs underline" href="{{ route('admin.order.pemeriksaan', ['order_id' => $g->order_driver_id]) }}">{{ ucfirst($g->tahap_order) }} · Periksa order</a>@endif
                             @if ($g->kategori_izin)<p class="mt-1 text-xs text-gray-500">{{ $g->kategori_izin->label() }}</p>@endif
                         </td>

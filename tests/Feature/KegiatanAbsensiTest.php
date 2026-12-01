@@ -560,6 +560,7 @@ class KegiatanAbsensiTest extends TestCase
         $header = $this->masukApi($saya);
 
         foreach ([$saya, $lain] as $pegawai) {
+            $pegawai->kegiatan()->create(['jenis' => 'order', 'status' => 'tercatat', 'tanggal' => '2026-11-14', 'dicatat_pada' => now(), 'kunci' => $this->kunci()]);
             $pegawai->kegiatan()->create(['jenis' => 'standby', 'status' => 'tercatat', 'tanggal' => '2026-11-14', 'dicatat_pada' => now(), 'kunci' => $this->kunci()]);
         }
         Absensi::create(['karyawan_id' => $saya->id, 'tanggal' => '2026-11-03', 'status' => 'hadir', 'jam_masuk' => '07:50:00']);
@@ -570,7 +571,7 @@ class KegiatanAbsensiTest extends TestCase
 
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/aktivitas?bulan=2026-11', $header)->assertOk()
-            ->assertJsonCount(1, 'data')->assertJsonPath('ringkasan.standby', 1)
+            ->assertJsonCount(1, 'data')->assertJsonPath('ringkasan.order', 1)->assertJsonMissingPath('ringkasan.standby')
             ->assertJsonCount(1, 'absensi_lama'); // riwayat lama tetap terbaca
 
         $this->app['auth']->forgetGuards();

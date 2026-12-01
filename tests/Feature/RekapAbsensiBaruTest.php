@@ -87,13 +87,13 @@ class RekapAbsensiBaruTest extends TestCase
         $resNik = $this->actingAs($admin)->get(route('admin.absensi.rekap', ['cari' => '3215010202920002']));
         $resNik->assertOk();
         $resNik->assertSee('Teguh Setiawan');
-        $resNik->assertDontSee('Diki Maulana');
+        $this->assertNotContains('Diki Maulana', $resNik->viewData('baris')->pluck('karyawan.nama'));
 
         // Cari berdasarkan NIP
         $resNip = $this->actingAs($admin)->get(route('admin.absensi.rekap', ['cari' => 'MTU2001']));
         $resNip->assertOk();
         $resNip->assertSee('Diki Maulana');
-        $resNip->assertDontSee('Teguh Setiawan');
+        $this->assertNotContains('Teguh Setiawan', $resNip->viewData('baris')->pluck('karyawan.nama'));
     }
 
     public function test_driver_libur_terjadwal_tidak_dihitung_sebagai_alpa(): void

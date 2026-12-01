@@ -36,7 +36,8 @@ class RekapKehadiran
                 } elseif ($model === KegiatanAbsensi::class) {
                     $q->orWhereIntegerInRaw('pengganti_id', $ids);
                 }
-            })->whereDate('tanggal', '>=', $dari)
+            })->when($model === KegiatanAbsensi::class, fn ($q) => $q->whereIn('jenis', ['order', 'izin']))
+                ->whereDate('tanggal', '>=', $dari)
                 ->whereDate('tanggal', '<=', $sampai)->orderBy('id')->cursor();
             foreach ($rows as $row) {
                 $id = $row->karyawan_id;

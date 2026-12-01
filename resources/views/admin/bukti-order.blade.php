@@ -4,7 +4,7 @@
     <p>Jarak dari kantor: {{ number_format($b->jarak_kantor_meter, 0, ',', '.') }} m</p>
 @endif
 @if ($b->status->value === 'disetujui')
-    <p class="font-semibold text-green-700">Telah disetujui Admin {{ $b->pemutus?->name }} · {{ $b->diputuskan_pada?->timezone(config('absensi.timezone'))->format('d/m/Y H:i T') }}</p>
+    <p class="font-semibold text-green-700">Telah disetujui Admin {{ $b->pemutus?->name }} · {{ $b->diputuskan_pada?->timezone(config('absensi.timezone'))->format('d/m/Y H:i') }}</p>
 @endif
 <a href="{{ route('admin.kegiatan.foto', $b) }}" target="_blank" rel="noopener">
     <img loading="lazy" class="my-2 max-h-52 rounded" src="{{ route('admin.kegiatan.foto', $b) }}" alt="Foto bukti {{ $tahap }}">

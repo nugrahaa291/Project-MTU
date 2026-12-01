@@ -143,7 +143,6 @@ test('bangunFormIzin: lampiran dan alasan hanya bila ada', () => {
 });
 
 test('ringkasKegiatan untuk tiap jenis dan status', () => {
-    assert.equal(ringkasKegiatan({ jenis: 'standby', status: 'tercatat' }).judul, 'Standby');
 
     const order = ringkasKegiatan({ jenis: 'order', status: 'tercatat', tujuan: 'Gudang X', nama_lokasi: 'Jalan Tuparev' });
     assert.equal(order.judul, 'Order ke Gudang X');

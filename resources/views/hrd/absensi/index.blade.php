@@ -10,14 +10,7 @@
         <label class="label">Sampai tanggal
             <input type="date" name="sampai" value="{{ $sampai }}" class="input mt-1">
         </label>
-        <label class="label">Karyawan
-            <select name="karyawan_id" class="input mt-1">
-            <option value="">Semua karyawan</option>
-            @foreach ($karyawan as $k)
-                <option value="{{ $k->id }}" @selected(request('karyawan_id') == $k->id)>{{ $k->nama }}</option>
-            @endforeach
-        </select>
-        </label>
+        @include('hrd.absensi.pilih-driver')
         <label class="label">Status kehadiran
             <select name="status" class="input mt-1">
             <option value="">Semua status</option>

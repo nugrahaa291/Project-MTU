@@ -50,7 +50,8 @@
                 <input type="date" name="sampai" value="{{ $sampai }}" class="input w-full text-xs">
             </div>
 
-            <div class="lg:col-span-2">
+            @include('hrd.absensi.pilih-driver')
+            <div>
                 <label class="block text-xs font-medium text-gray-700 mb-1">Cari Karyawan / Driver</label>
                 <input type="text" name="cari" value="{{ request('cari') }}" placeholder="Cari Nama, NIP, atau NIK..." class="input w-full text-xs">
             </div>
@@ -75,7 +76,7 @@
                     <option value="sakit" {{ request('status') === 'sakit' ? 'selected' : '' }}>Sakit</option>
                     <option value="cuti" {{ request('status') === 'cuti' ? 'selected' : '' }}>Cuti</option>
                     <option value="libur_terjadwal" {{ request('status') === 'libur_terjadwal' ? 'selected' : '' }}>Libur Terjadwal</option>
-                    @foreach (['tanpa_penugasan' => 'Tanpa penugasan', 'belum' => 'Order belum dijalankan', 'periksa' => 'Perlu diperiksa', 'menunggu' => 'Menunggu keputusan'] as $kode => $label)
+                    @foreach (['tanpa_penugasan' => 'Stand by', 'belum' => 'Order belum dijalankan', 'periksa' => 'Perlu diperiksa', 'menunggu' => 'Menunggu keputusan'] as $kode => $label)
                         <option value="{{ $kode }}" @selected(request('status') === $kode)>{{ $label }}</option>
                     @endforeach
                     <option value="alpa" {{ request('status') === 'alpa' ? 'selected' : '' }}>Alpa</option>
@@ -111,7 +112,7 @@
                     <th class="text-center text-cyan-700">Cuti</th>
                     <th class="text-center text-brand">Libur Terjadwal</th>
                     <th class="text-center text-rose-700">Alpa</th>
-                    <th>Order</th><th>Order belum dijalankan</th><th>Tanpa penugasan</th><th>Menunggu keputusan</th><th>Perlu diperiksa</th>
+                    <th>Order</th><th>Order belum dijalankan</th><th>Stand by</th><th>Menunggu keputusan</th><th>Perlu diperiksa</th>
                     <th class="text-center">Total Telat (Mnt)</th>
                 </tr>
             </thead>
@@ -122,7 +123,7 @@
                         <td>
                             <details><summary class="cursor-pointer font-semibold">{{ $b['karyawan']->nama }}</summary>
                                 @forelse ($b['rincian'] as $hari)
-                                    <div class="my-2">{{ $hari['tanggal'] }} · {{ ['tanpa_penugasan' => 'Tanpa penugasan', 'belum' => 'Order belum dijalankan', 'libur_terjadwal' => 'Libur', 'menunggu' => 'Menunggu keputusan'][$hari['status']] ?? ucfirst($hari['status']) }}
+                                    <div class="my-2">{{ $hari['tanggal'] }} · {{ ['tanpa_penugasan' => 'Stand by', 'belum' => 'Order belum dijalankan', 'libur_terjadwal' => 'Libur', 'menunggu' => 'Menunggu keputusan'][$hari['status']] ?? ucfirst($hari['status']) }}
                                         @if ($hari['periksa']) · Perlu diperiksa @endif
                                         @foreach ($hari['log'] as $log)<p class="text-xs">{{ $log }}</p>@endforeach
                                     </div>
@@ -161,6 +162,5 @@
     </div>
     <div class="mt-4 flex flex-wrap items-center justify-between text-xs text-gray-500 gap-2">
         <p>&bull; <strong>Libur Terjadwal:</strong> Driver yang dijadwalkan libur kantor pusat tidak dihitung sebagai Alpa.</p>
-        <p>&bull; <strong>Zona Waktu:</strong> Menggunakan {{ config('absensi.timezone') }}.</p>
     </div>
 @endsection

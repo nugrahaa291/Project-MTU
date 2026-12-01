@@ -202,9 +202,22 @@ class IzinPanelTest extends TestCase
         ]);
         Storage::disk('local')->put('kegiatan/order/1/uji.jpg', 'jpeg-uji');
 
-        $this->actingAs($admin)->get(route('admin.izin.index'))->assertOk()->assertSee('Keluarga sakit mendadak')->assertSee('Karyawan pengganti');
+        $this->actingAs($admin)->get(route('admin.izin.index'))->assertOk()->assertSee('Keluarga sakit mendadak')->assertSee('Driver pengganti');
         $this->actingAs($admin)->get(route('admin.kegiatan.index', ['dari' => '2026-11-14', 'sampai' => '2026-11-14']))
             ->assertOk()->assertSee('Gudang X')->assertSee('Jalan Uji')->assertSee('Selfie');
+        $download = $this->get(route('admin.kegiatan.index', [
+            'dari' => '2026-11-14', 'sampai' => '2026-11-14', 'jenis' => 'order',
+            'unit_id' => $k->jabatan_id, 'karyawan_id' => $k->id, 'export' => 'xlsx',
+        ]))->assertDownload('Aktivitas_Driver_2026-11-14_2026-11-14.xlsx');
+        $file = tempnam(sys_get_temp_dir(), 'aktivitas-');
+        try {
+            file_put_contents($file, $download->streamedContent());
+            $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file)->getActiveSheet();
+            $this->assertSame(2, $sheet->getHighestRow());
+            $this->assertSame('Gudang X', $sheet->getCell('G2')->getValue());
+        } finally {
+            unlink($file);
+        }
         $this->actingAs($admin)->get(route('admin.kegiatan.foto', $order))->assertOk();
         $this->actingAs($admin)->get(route('admin.kegiatan.lampiran', $order))->assertNotFound(); // tidak ada SKD
         $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertSee('Izin menunggu keputusan');
