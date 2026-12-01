@@ -1018,3 +1018,38 @@ document.addEventListener('click', async (e) => {
     }
     setTimeout(() => (tombol.textContent = awal), 2000);
 });
+
+document.querySelector('[data-filter-driver]')?.addEventListener('change', (event) => {
+    event.currentTarget.requestSubmit();
+});
+
+document.querySelectorAll('[data-driver-unit]').forEach((driver) => {
+    const unit = driver.form.elements.unit_id;
+    const daftar = Array.from(driver.querySelectorAll('[data-unit]'));
+    const perbarui = () => {
+        const pilihan = driver.value;
+        driver.replaceChildren(driver.options[0], ...daftar.filter(option => option.dataset.unit === unit.value));
+        driver.value = pilihan;
+        if (driver.selectedIndex < 0) driver.selectedIndex = 0;
+        driver.disabled = !unit.value;
+    };
+    unit.addEventListener('change', perbarui);
+    perbarui();
+});
+
+function bukaBukti(hash) {
+    const dialog = document.getElementById(hash.slice(1));
+    if (!dialog?.matches('dialog[data-dialog-bukti]') || dialog.open) return;
+    document.querySelector('dialog[data-dialog-bukti][open]')?.close();
+    dialog.showModal();
+}
+
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('[data-buka-bukti]');
+    if (link) {
+        event.preventDefault();
+        bukaBukti(link.hash);
+    }
+});
+bukaBukti(location.hash);
+window.addEventListener('hashchange', () => bukaBukti(location.hash));

@@ -26,8 +26,8 @@
     if ($user->isAdmin()) {
         $pegawai[] = ['Unit', 'admin.jabatan.index', ['admin.jabatan.*', 'admin.unit.*']];
         $menu['Kepegawaian'] = ['users', $pegawai];
-        $menu['Order Driver'] = ['kalender', [
-            ['Jadwal & Ketersediaan', 'admin.order.index', ['admin.order.index']],
+        $menu['Jadwal Driver'] = ['kalender', [
+            ['Jadwal & Status Driver', 'admin.order.index', ['admin.order.index']],
             ['Pemeriksaan Bukti', 'admin.order.pemeriksaan', ['admin.order.pemeriksaan']],
         ]];
         $menu['Kehadiran & Izin'] = ['clock', [

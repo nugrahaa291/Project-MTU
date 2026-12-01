@@ -6,64 +6,42 @@
     <a class="btn btn-outline" href="{{ route('admin.order.pemeriksaan', ['semua' => 1]) }}">Semua pemeriksaan</a>
 </nav>
 @if ($errors->any()) <p role="alert" class="card mb-4 p-4">{{ $errors->first() }}</p> @endif
-@forelse ($daftar as $order)
-    @php $bukti = $order->bukti->keyBy('tahap_order'); $awal = $bukti->get('berangkat'); @endphp
-    <article class="card mb-5 p-5">
-        <h2 class="text-lg font-bold">#{{ $order->id }} · {{ $order->karyawan->nama }} · {{ $order->tujuan }}</h2>
-        <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-            <div><dt class="text-gray-500">Jadwal keberangkatan</dt><dd>{{ $order->berangkat }}</dd></div>
-            <div><dt class="text-gray-500">Pemberi instruksi</dt><dd>{{ $order->pemberi_instruksi }}</dd></div>
-            <div><dt class="text-gray-500">Instruksi PT</dt><dd>{{ $order->instruksi }}</dd></div>
-        </dl>
-        <div class="mt-4 grid gap-5 md:grid-cols-2">
-        @foreach (['berangkat', 'selesai'] as $tahap)
-            @php $b = $bukti->get($tahap); @endphp
-            <section class="min-w-0 space-y-2 rounded-xl border border-line p-4" id="bukti-{{ $order->id }}-{{ $tahap }}">
-            <h3 class="font-bold">Bukti {{ $tahap }}</h3>
-            @if (! $b)
-                <p>Belum dikirim.</p>
-            @else
-                <p>{{ $b->status->label() }} · {{ $b->waktuWib()->format('d/m/Y H:i:s T') }}</p>
-                <p>{{ $b->nama_lokasi }} {{ $b->lat_aktual }}, {{ $b->lng_aktual }} @if ($b->akurasi_meter !== null) (±{{ $b->akurasi_meter }} m) @endif</p>
-                <a href="{{ route('admin.kegiatan.foto', $b) }}" target="_blank" rel="noopener">
-                    <img loading="lazy" class="my-2 max-h-52 rounded" src="{{ route('admin.kegiatan.foto', $b) }}" alt="Foto bukti {{ $tahap }}">
-                </a>
-                @foreach ($b->catatanBukti as $c)
-                    <p class="mb-1 text-sm">{{ $c->created_at->timezone(config('absensi.timezone'))->format('d/m H:i') }} · {{ $c->petugas->name }} · {{ ucfirst($c->aksi) }} {{ $c->pesan }}
-                    @if ($c->lampiran)<a class="underline" href="{{ route('admin.order.lampiran', $c) }}">Buka lampiran</a>@endif</p>
-                @endforeach
-                @if ($b->status->value !== 'disetujui')
-                    @php
-                        $gabungan = $tahap === 'selesai' && $awal?->status->value === 'menunggu';
-                        $terhalang = $tahap === 'selesai' && !in_array($awal?->status->value, ['disetujui', 'menunggu']);
-                    @endphp
-                    <form method="post" class="mt-3 space-y-2" action="{{ route('admin.order.putuskan', $order) }}">
-                        @csrf
-                        <input type="hidden" name="revisi" value="{{ $order->revisi }}">
-                        <input type="hidden" name="tahap" value="{{ $tahap }}">
-                        <input type="hidden" name="gabungan" value="{{ (int) $gabungan }}">
-                        <label class="label">Catatan pemeriksaan
-                            <textarea name="alasan" maxlength="1000" class="input mt-1" aria-describedby="petunjuk-{{ $b->id }}"></textarea>
-                        </label>
-                        <p id="petunjuk-{{ $b->id }}" class="text-xs text-gray-600">Wajib untuk klarifikasi, penolakan, atau perubahan penolakan.</p>
-                        <div class="flex flex-wrap gap-2 pt-2">
-                        @if ($terhalang)
-                            <a class="btn btn-outline" href="#bukti-{{ $order->id }}-berangkat">Tinjau Bukti Berangkat</a>
-                        @else
-                            <button class="btn btn-primary" name="aksi" value="setujui">{{ $gabungan ? 'Setujui Berangkat & Selesai' : 'Setujui '.ucfirst($tahap) }}</button>
-                        @endif
-                        <button class="btn btn-outline" name="aksi" value="klarifikasi">Minta klarifikasi</button>
-                        <button class="btn btn-outline" name="aksi" value="tolak">Tolak bukti</button>
-                        </div>
-                    </form>
-                @endif
-            @endif
-            </section>
-        @endforeach
-        </div>
-    </article>
-@empty
-    <p class="card p-5">Belum ada bukti order untuk diperiksa.</p>
-@endforelse
+<div class="table-wrap">
+    <table class="table-base">
+        <thead><tr>
+            <th>ID order</th><th>Nama driver</th><th>Tujuan</th><th>Jadwal berangkat</th>
+            <th>Pemberi instruksi</th><th>Instruksi PT</th><th>Bukti berangkat</th><th>Bukti selesai</th>
+        </tr></thead>
+        <tbody>
+            @forelse ($daftar as $order)
+                @php $bukti = $order->bukti->keyBy('tahap_order'); $awal = $bukti->get('berangkat'); @endphp
+                <tr>
+                    <td>#{{ $order->id }}</td><td>{{ $order->karyawan->nama }}</td><td>{{ $order->tujuan }}</td>
+                    <td>{{ $order->berangkat }}</td><td>{{ $order->pemberi_instruksi }}</td><td>{{ $order->instruksi }}</td>
+                    @foreach (['berangkat', 'selesai'] as $tahap)
+                        @php $b = $bukti->get($tahap); $id = "bukti-{$order->id}-{$tahap}"; @endphp
+                        <td>
+                            @if ($b)
+                                <a href="#{{ $id }}" data-buka-bukti class="btn btn-outline btn-sm" aria-haspopup="dialog">Tinjau {{ $tahap }}</a>
+                                <p class="mt-1 text-xs">{{ $b->status->label() }}</p>
+                                <dialog id="{{ $id }}" data-dialog-bukti aria-labelledby="judul-{{ $id }}" class="w-full space-y-3 p-5 text-left text-sm text-ink">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <h2 id="judul-{{ $id }}" class="text-lg font-bold">Bukti {{ $tahap }} · #{{ $order->id }} · {{ $order->karyawan->nama }}</h2>
+                                        <form method="dialog"><button class="btn btn-outline btn-sm">Tutup</button></form>
+                                    </div>
+                                    @include('admin.bukti-order')
+                                </dialog>
+                            @else
+                                Belum dikirim.
+                            @endif
+                        </td>
+                    @endforeach
+                </tr>
+            @empty
+                <tr><td colspan="8">Belum ada bukti order untuk diperiksa.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+</div>
 {{ $daftar->withQueryString()->links() }}
 @endsection

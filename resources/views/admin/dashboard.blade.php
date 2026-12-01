@@ -14,7 +14,7 @@
             <div class="shortcut-grid">
                 @foreach ([
                     ['admin.users.create', 'user', 'Tambah Pengguna'],
-                    ['admin.order.index', 'kalender', 'Jadwal Order'],
+                    ['admin.order.index', 'kalender', 'Jadwal Driver'],
                     ['admin.order.pemeriksaan', 'check', 'Periksa Order'],
                 ] as [$rute, $ikon, $nama])
                     <a href="{{ route($rute) }}"><span><x-ikon :nama="$ikon" /></span>{{ $nama }}</a>

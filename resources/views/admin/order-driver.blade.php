@@ -1,32 +1,36 @@
 @extends('layouts.panel')
-@section('judul', 'Jadwal Order Driver')
+@section('judul', 'Jadwal Driver')
 @section('content')
 <section class="card mb-6 p-5">
-    <h2 class="mb-4 text-lg font-bold">Ketersediaan driver</h2>
-    <form method="get" class="mb-4 flex flex-wrap items-end gap-3">
-        <label class="text-sm font-semibold">Tanggal tugas
+    <h2 class="mb-4 text-lg font-bold">Status Driver</h2>
+    <form data-filter-driver method="get" class="mb-4 flex flex-wrap items-end gap-3">
+        <label class="text-sm font-semibold">Atur tanggal
             <input class="input mt-1" type="date" name="tanggal" value="{{ $tanggal }}" required>
         </label>
-        <button class="btn btn-outline">Lihat ketersediaan</button>
+        <label class="text-sm font-semibold">Pilih status
+            <select name="status" class="input mt-1">
+                <option value="">Semua status</option>
+                @foreach ($pilihanStatus as $kode => $label)
+                    <option value="{{ $kode }}" @selected(request('status') === $kode)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+        <noscript><button class="btn btn-outline">Terapkan</button></noscript>
     </form>
     <div class="overflow-x-auto"><table class="table-base">
         <thead><tr><th>Driver</th><th>Status</th><th>Jadwal dan tujuan</th></tr></thead>
         <tbody>
-    @forelse ($driver as $k)
-        <tr><td class="font-semibold">{{ $k->nama }}</td><td>{{ match (true) {
-            (bool) $k->libur => 'Libur terjadwal', (bool) $k->izin => 'Sakit / izin', (bool) $k->izin_menunggu => 'Menunggu keputusan izin',
-            $tanggal === now(config('absensi.timezone'))->toDateString() && $berjalan->has($k->id) => 'Sedang menjalankan order',
-            $jadwal->has($k->id) => 'Order terjadwal', (bool) $k->selesai_dilaporkan => 'Tersedia · Selesai dilaporkan, menunggu pemeriksaan', default => 'Tersedia',
-        } }}
+    @forelse ($driverTampil as $k)
+        <tr><td class="font-semibold">{{ $k->nama }}</td><td>{{ $pilihanStatus[$statusDriver[$k->id]] }}
         </td><td>
-            @forelse ($jadwal->get($k->id, collect()) as $tugas)
-                <p>{{ substr($tugas->berangkat, 11, 5) }} · {{ $tugas->tujuan }}</p>
+            @forelse ($jadwal->get($k->id, collect())->concat($berjalan->get($k->id, collect()))->unique('id') as $tugas)
+                <p>{{ substr($tugas->berangkat, 0, 16) }} · {{ $tugas->tujuan }}</p>
             @empty
                 —
             @endforelse
         </td></tr>
     @empty
-        <tr><td colspan="3">Belum ada driver untuk tanggal ini.</td></tr>
+        <tr><td colspan="3">Tidak ada driver yang sesuai dengan filter.</td></tr>
     @endforelse
         </tbody>
     </table></div>
@@ -38,9 +42,17 @@
     <x-field name="instruksi" label="Instruksi PT" maxlength="255" required />
     <x-field name="nomor_surat" label="Nomor surat jalan" required maxlength="100" placeholder="SJ-024/MTU/XI/2026" />
     <x-field name="surat_jalan" type="file" label="Dokumen surat jalan" hint="PDF, JPG, atau PNG. Maksimal 5 MB." required accept=".pdf,.jpg,.jpeg,.png" />
-    <x-field name="karyawan_id" label="Driver" as="select" required>
+    <x-field name="unit_id" label="Unit driver" as="select" required>
+        <option value="">Pilih unit</option>
+        @foreach ($driver->pluck('jabatan')->filter()->unique('id')->sortBy('nama') as $unit)
+            <option value="{{ $unit->id }}" @selected(old('unit_id') == $unit->id)>{{ $unit->nama }}</option>
+        @endforeach
+    </x-field>
+    <x-field name="karyawan_id" label="Driver" as="select" data-driver-unit required>
         <option value="">Pilih driver</option>
-        @foreach ($driver as $k)<option value="{{ $k->id }}" @selected(old('karyawan_id') == $k->id)>{{ $k->nama }} · {{ $k->nip }}</option>@endforeach
+        @foreach ($driver as $k)
+            <option value="{{ $k->id }}" data-unit="{{ $k->jabatan_id }}" @selected(old('karyawan_id') == $k->id)>{{ $k->nama }} · {{ $k->nip }}</option>
+        @endforeach
     </x-field>
     <x-field name="berangkat" :label="'Jadwal keberangkatan ('.config('absensi.timezone').')'" type="datetime-local" required />
     <x-field name="tujuan" label="Tujuan pengantaran" maxlength="255" required />
@@ -48,10 +60,10 @@
 </form>
 <h2 class="mb-3 text-lg font-bold">Daftar order</h2>
 <div class="table-wrap"><table class="table-base">
-<thead><tr><th>Jadwal</th><th>Driver</th><th>Tujuan</th><th>Instruksi PT</th><th>Status</th><th class="text-right">Tindakan</th></tr></thead>
+<thead><tr><th>Jadwal</th><th>Driver</th><th>Unit</th><th>Tujuan</th><th>Instruksi PT</th><th>Status</th><th class="text-right">Tindakan</th></tr></thead>
 <tbody>
 @forelse ($daftar as $order)
-<tr><td>{{ $order->berangkat }}</td><td>{{ $order->karyawan->nama }}</td><td>{{ $order->tujuan }}</td>
+<tr><td>{{ $order->berangkat }}</td><td>{{ $order->karyawan->nama }}</td><td>{{ $order->karyawan->jabatan?->nama ?? '—' }}</td><td>{{ $order->tujuan }}</td>
 <td>{{ $order->pemberi_instruksi }} · {{ $order->instruksi }}
 @if ($order->nomor_surat)<p>Nomor surat jalan: {{ $order->nomor_surat }}</p>@endif
 @if ($order->surat_jalan)<a class="underline" href="{{ route('admin.order.surat', $order) }}">Unduh surat jalan</a>@endif
@@ -71,6 +83,6 @@
     —
 @endif
 </td></tr>
-@empty <tr><td colspan="6">Belum ada order yang dijadwalkan.</td></tr> @endforelse
+@empty <tr><td colspan="7">Belum ada order yang dijadwalkan.</td></tr> @endforelse
 </tbody></table></div>{{ $daftar->links() }}
 @endsection

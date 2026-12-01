@@ -16,23 +16,48 @@ class OrderDriverController extends Controller
     public function index(Request $request): View
     {
         $tanggal = $request->validate(['tanggal' => ['nullable', 'date_format:Y-m-d']])['tanggal'] ?? now(config('absensi.timezone'))->toDateString();
-        $driver = Karyawan::aktif()->whereDate('tanggal_masuk', '<=', $tanggal)->withExists([
+        $driver = Karyawan::aktif()->with('jabatan')->whereDate('tanggal_masuk', '<=', $tanggal)->withExists([
             'jadwalLibur as libur' => fn ($q) => $q->whereDate('tanggal', $tanggal),
             'kegiatan as selesai_dilaporkan' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('tahap_order', 'selesai')->whereIn('status', ['menunggu', 'klarifikasi']),
             'kegiatan as izin' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('jenis', 'izin')->whereIn('status', ['tercatat', 'disetujui']),
             'kegiatan as izin_menunggu' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('jenis', 'izin')->where('status', 'menunggu'),
         ])->orderBy('nama')->get();
-        $berjalan = OrderDriver::sedangBerjalan()->pluck('karyawan_id')->flip();
-        $jadwal = OrderDriver::whereNull('dibatalkan_pada')->whereNull('kegiatan_id')->whereDate('berangkat', $tanggal)->orderBy('berangkat')->get()->groupBy('karyawan_id');
+        $hariIni = $tanggal === now(config('absensi.timezone'))->toDateString();
+        $berjalan = $hariIni ? OrderDriver::sedangBerjalan()->get()->groupBy('karyawan_id') : collect();
+        $jadwal = OrderDriver::whereNull('dibatalkan_pada')->whereDate('berangkat', $tanggal)
+            ->orderBy('berangkat')->get()->groupBy('karyawan_id');
+        $pilihanStatus = [
+            'tersedia' => 'Tersedia',
+            'terjadwal' => 'Order terjadwal',
+            'berjalan' => 'Sedang menjalankan order',
+            'pemeriksaan' => 'Tersedia · Selesai dilaporkan, menunggu pemeriksaan',
+            'menunggu_izin' => 'Menunggu keputusan izin',
+            'izin' => 'Sakit / izin',
+            'libur' => 'Libur terjadwal',
+        ];
+        $statusDriver = $driver->mapWithKeys(function ($k) use ($jadwal, $berjalan) {
+            $tugas = $jadwal->get($k->id, collect());
+            return [$k->id => match (true) {
+                (bool) $k->libur => 'libur',
+                (bool) $k->izin => 'izin',
+                (bool) $k->izin_menunggu => 'menunggu_izin',
+                $berjalan->has($k->id) => 'berjalan',
+                $tugas->contains(fn ($order) => $order->kegiatan_id === null) => 'terjadwal',
+                (bool) $k->selesai_dilaporkan => 'pemeriksaan',
+                default => 'tersedia',
+            }];
+        });
+        $filter = $request->query('status');
+        $driverTampil = $driver->filter(fn ($k) => ! $filter || $statusDriver[$k->id] === $filter);
         return view('admin.order-driver', [
-            'driver' => $driver, 'tanggal' => $tanggal, 'berjalan' => $berjalan, 'jadwal' => $jadwal,
-            'daftar' => OrderDriver::with(['karyawan', 'bukti'])->latest('berangkat')->latest('id')->paginate(25),
+            ...compact('driver', 'tanggal', 'jadwal', 'berjalan', 'pilihanStatus', 'statusDriver', 'driverTampil'),
+            'daftar' => OrderDriver::with(['karyawan.jabatan', 'bukti'])->latest('berangkat')->latest('id')->paginate(25)->withQueryString(),
         ]);
     }
 
     public function pemeriksaan(Request $request): View
     {
-        $daftar = OrderDriver::with(['karyawan', 'bukti.catatanBukti.petugas'])
+        $daftar = OrderDriver::with(['karyawan', 'bukti.catatanBukti.petugas', 'bukti.pemutus'])
             ->when($request->filled('order_id'), fn ($q) => $q->whereKey($request->integer('order_id')))
             ->whereHas('bukti', function ($query) use ($request) {
                 if (! $request->filled('order_id') && ! $request->boolean('semua')) {
@@ -91,6 +116,9 @@ class OrderDriverController extends Controller
         try {
             DB::transaction(function () use ($request, $data, $tanggal, &$path) {
                 $driver = Karyawan::lockForUpdate()->findOrFail($data['karyawan_id']);
+                if ($request->has('unit_id') && $request->integer('unit_id') !== (int) $driver->jabatan_id) {
+                    throw ValidationException::withMessages(['karyawan_id' => 'Pilih driver dari unit yang sesuai.']);
+                }
                 if (! $driver->aktif || $driver->tanggal_masuk->toDateString() > $tanggal ||
                     $data['berangkat'] < now(config('absensi.timezone'))->startOfMinute()->format('Y-m-d H:i:s') ||
                     $driver->jadwalLibur()->whereDate('tanggal', $tanggal)->exists() ||
