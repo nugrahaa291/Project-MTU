@@ -29,8 +29,7 @@ button, input { font: inherit; color: inherit; }
 
 /* ---------- Login & layar penuh ---------- */
 .layar-gelap { min-height: 100vh; background: var(--gelap); display: flex; flex-direction: column; justify-content: center; padding: calc(24px + var(--atas)) 22px calc(24px + var(--bawah)); }
-.merek { text-align: center; color: #fff; font-size: 34px; font-weight: 700; margin-bottom: 22px; }
-.merek span { color: var(--koral); }
+.merek { text-align: center; margin-bottom: 22px; }
 .kartu { background: #fff; border: 1px solid var(--garis); border-radius: 14px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
 .kartu + .kartu { margin-top: 12px; }
 .kartu h1, .kartu h2 { margin: 0 0 4px; font-size: 18px; }

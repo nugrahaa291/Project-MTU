@@ -28,3 +28,20 @@
 :focus-visible { outline: 3px solid var(--mtu-action); outline-offset: 3px; }
 
 input[type="checkbox"] { accent-color: var(--mtu-action); }
+
+.mgrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--mtu-dark);
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+.mgrow img { width: 48px; height: 40px; flex: none; border-radius: 4px; }
+.mgrow strong { display: block; font-size: 24px; line-height: 1.2; font-weight: 700; }
+.mgrow small { display: block; color: var(--mtu-secondary); font-size: 12px; line-height: 1.4; font-weight: 400; }
+.mgrow-dot { color: var(--mtu-action); }
+.mgrow-dark { color: white; }
+.mgrow-dark small { color: #d1d5db; }
+.mgrow-dark .mgrow-dot { color: var(--mtu-light); }

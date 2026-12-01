@@ -112,6 +112,14 @@ async function masukKeUtama() {
 }
 
 /* ------------------------------------------------------------- layar: login */
+function merek() {
+    return h('div', { class: 'merek' },
+        h('span', { class: 'mgrow mgrow-dark' },
+            h('img', { src: '/images/logo-mtu.svg', alt: 'Logo MTU', width: '48', height: '40' }),
+            h('span', {}, h('strong', {}, 'M-GROW', h('span', { class: 'mgrow-dot' }, '.')),
+                h('small', {}, 'Outsorsching Service'))));
+}
+
 function layarLogin() {
     const galat = h('div', { class: 'galat hidden', role: 'alert' });
     const nip = h('input', { type: 'text', id: 'nip', autocomplete: 'username', required: true, autocapitalize: 'characters', spellcheck: 'false' });
@@ -149,7 +157,7 @@ function layarLogin() {
     }, h('label', { for: 'nip' }, 'NIP'), nip, h('label', { for: 'password' }, 'Password'), password, tombol, galat);
 
     return h('div', { class: 'layar-gelap' },
-        h('div', { class: 'merek' }, 'MTU', h('span', {}, '.')),
+        merek(),
         h('div', { class: 'kartu' },
             h('h1', {}, 'Masuk'),
             h('p', { class: 'muted' }, 'Masukkan NIP dan password karyawan Anda.'),
@@ -194,7 +202,7 @@ function layarGanti() {
     tombol, galat);
 
     return h('div', { class: 'layar-gelap' },
-        h('div', { class: 'merek' }, 'MTU', h('span', {}, '.')),
+        merek(),
         h('div', { class: 'kartu' },
             h('h1', {}, 'Buat password'),
             h('p', { class: 'muted' }, 'Gunakan minimal 8 karakter dengan huruf dan angka. Password ini berlaku untuk Absen dan portal Pelamar.'),

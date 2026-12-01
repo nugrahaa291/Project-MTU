@@ -27,7 +27,7 @@
     <header class="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
         <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
             <a href="{{ route($pelamarMasuk ? 'pelamar.riwayat' : 'beranda') }}" class="text-2xl font-bold text-ink">
-                {{ config('app.name') }}<span class="text-brand">.</span>
+                <x-merek />
             </a>
 
             {{-- Navigasi layar lebar --}}
@@ -119,7 +119,7 @@
     <footer class="mt-16 bg-ink text-gray-300">
         <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 text-sm md:grid-cols-3">
             <div>
-                <p class="text-xl font-bold text-white">{{ config('app.name') }}<span class="text-brand">.</span></p>
+                <x-merek class="mgrow-dark" />
                 <p class="mt-3 max-w-xs leading-relaxed">{{ config('perusahaan.tagline') }}</p>
             </div>
 
