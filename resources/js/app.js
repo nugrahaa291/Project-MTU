@@ -1,6 +1,19 @@
 import './alerts';
 import './notifikasi-panel';
 
+const profil = document.querySelector('[data-profil-panel]');
+if (profil) {
+    document.addEventListener('click', (event) => {
+        if (!profil.contains(event.target)) profil.open = false;
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && profil.open) {
+            profil.open = false;
+            profil.querySelector('summary').focus();
+        }
+    });
+}
+
 // Menu samping (panel) pada layar kecil
 document.addEventListener('click', (e) => {
     const tombol = e.target.closest('[data-toggle-sidebar]');

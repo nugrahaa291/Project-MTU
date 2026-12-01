@@ -71,8 +71,6 @@
                     <x-ikon :nama="$ikon" class="size-[18px] shrink-0" />{{ $grup }}
                 </a>
             @endforeach
-            <a href="{{ route('lowongan.index') }}" target="_blank"
-               class="block rounded-md px-3 py-2 text-sm font-medium hover:bg-ink-soft hover:text-white">Lihat Portal Publik &nearr;</a>
         </nav>
     </aside>
 
@@ -85,14 +83,23 @@
                 @if (($user->isAdmin() || $user->isHrd()) && ! $user->must_change_password)
                     @include('components.notifikasi-panel')
                 @endif
-                <div class="text-right leading-tight">
-                    <p class="font-semibold">{{ $user->name }}</p>
-                    <p class="text-xs text-gray-500">{{ $user->role->label() }}</p>
-                </div>
-                <a href="{{ route('password.edit') }}" class="btn btn-outline btn-sm">Ganti Password</a>
-                <form method="POST" action="{{ route('logout') }}">@csrf
-                    <button class="btn btn-dark btn-sm">Keluar</button>
-                </form>
+                <details class="relative" data-profil-panel>
+                    <summary class="btn btn-outline size-10 list-none p-0" aria-label="Menu profil" title="Menu profil">
+                        <x-ikon nama="user" class="size-5 text-brand" />
+                    </summary>
+                    <div class="absolute right-0 z-30 mt-2 w-56 max-w-[90vw] rounded-xl border border-line bg-white p-2 shadow-lg">
+                        <div class="mb-1 border-b border-line px-3 py-2">
+                            <p class="break-words font-semibold">{{ $user->name }}</p>
+                            <p class="text-xs text-gray-500">{{ $user->role->label() }}</p>
+                        </div>
+                        <a href="{{ route('password.edit') }}" class="block rounded-md px-3 py-2 hover:bg-gray-50">Ganti Password</a>
+                        <a href="{{ route('beranda') }}" target="_blank" rel="noopener" class="block rounded-md px-3 py-2 hover:bg-gray-50">Dashboard Publik &nearr;</a>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="w-full rounded-md px-3 py-2 text-left font-semibold hover:bg-gray-50">Keluar</button>
+                        </form>
+                    </div>
+                </details>
             </div>
         </header>
 

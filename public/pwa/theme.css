@@ -26,3 +26,5 @@
     --mtu-radius: 22px;
 }
 :focus-visible { outline: 3px solid var(--mtu-action); outline-offset: 3px; }
+
+input[type="checkbox"] { accent-color: var(--mtu-action); }
