@@ -62,7 +62,7 @@ class AktivitasController extends Controller
                 ->with(['bukti' => fn ($q) => $q->select('id', 'order_driver_id', 'status', 'tahap_order', 'alasan_penolakan')
                     ->addSelect(['aksi_terakhir' => CatatanBuktiOrder::select('aksi')->whereColumn('kegiatan_id', 'kegiatan_absensi.id')->latest('id')->limit(1)])])
                 ->latest('berangkat')->get(['id', 'revisi', 'berangkat', 'tujuan', 'instruksi']),
-            'order_driver' => $orderDriver,
+            'order_driver' => $orderDriver->map(fn (OrderDriver $order) => [...$order->toArray(), 'kode_order' => $order->kodeOrder()]),
             'jadwal' => $jadwal ?? (($adaOrderHariIni || $menggantikan->isNotEmpty() || $hariIni->contains(fn ($k) => $k->jenis === \App\Enums\JenisKegiatan::Order)) ? 'kerja' : null),
             'menggantikan' => $menggantikan,
             'zona_waktu' => config('absensi.timezone'),

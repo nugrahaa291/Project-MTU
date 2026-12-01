@@ -1,5 +1,5 @@
 // Aplikasi absensi (PWA). Vanilla JS tanpa library: tidak ada skrip pihak ketiga yang bisa mengakses token.
-// Alur: login (NIP + Password) -> tombol Absen -> pilih Order / Izin.
+// Alur: login (NIP + Password) -> Beranda -> Absen (Order) atau Izin.
 import { buatApi } from './api.js';
 import {
     bangunFormIzin, bangunFormOrder, buatKunci, bulanSekarang, formatJam, formatJamLengkap, formatKoordinat,
@@ -261,8 +261,16 @@ function tabBeranda() {
             h('div', { class: 'tgl' }, formatTanggalPanjang(sekarang, r?.zona_waktu)),
             h('div', { class: 'jam', id: 'jam' }, formatJamLengkap(sekarang, r?.zona_waktu)),
             h('div', { class: 'muted' }, 'Waktu')),
-        r?.order_driver?.length ? h('div', { class: 'kartu' }, h('h2', {}, 'Jadwal order saya'),
-            r.order_driver.map(t => h('p', {}, t.berangkat.slice(0, 16) + ' · ' + t.tujuan + ' · ' + t.pemberi_instruksi + ' · ' + t.instruksi))) : null,
+        h('section', { class: 'kartu jadwal-order' }, h('h2', {}, 'Jadwal Order Saya'),
+            r?.order_driver?.length ? r.order_driver.map(t => h('article', { class: 'rincian-order' },
+                h('div', {}, h('small', {}, t.kode_order + ' · ' + formatTanggalPendek(t.berangkat.slice(0, 10))),
+                    h('div', {}, h('strong', {}, t.berangkat.slice(11, 16) + ' WIB'), ' • ' + t.tujuan)),
+                h('div', {}, h('small', {}, 'Pemberi instruksi: ' + t.pemberi_instruksi), h('div', {}, t.instruksi))))
+                : h('p', { class: 'muted' }, r ? 'Belum ada jadwal order.' : 'Jadwal belum dimuat.')),
+        h('div', { class: 'aksi-beranda' },
+            h('button', { class: 'tombol garis', type: 'button', onclick: () => { S.tab = 'riwayat'; muatRiwayat(); } }, 'Aktivitas'),
+            h('button', { class: 'tombol garis', type: 'button', id: 'pilih-izin', disabled: !S.online || !r, onclick: alurIzin }, 'Izin'),
+            h('button', { class: 'tombol besar tombol-absen', id: 'tombol-absen', type: 'button', disabled: !S.online || !r, onclick: bukaMenuOrder }, 'Absen')),
         (r?.pemeriksaan_order ?? []).map(kartuPemeriksaan),
         r ? h('div', { class: 'kartu' },
             h('strong', {}, ({ kerja: 'Hari ini dijadwalkan kerja', libur: 'Libur terjadwal' })[r.jadwal] ?? 'Jadwal belum tersedia'),
@@ -374,11 +382,13 @@ function layarUtama() {
         h('div', { class: `offline ${S.online ? 'hidden' : ''}`, id: 'banner-offline' }, 'Tidak ada koneksi internet. Absen membutuhkan koneksi.'),
         h('div', { class: 'atas' },
             h('div', { class: 'baris' },
-                h('div', {}, h('div', { class: 'nama' }, S.profil?.nama || 'Karyawan'), h('div', { class: 'jabatan' }, S.profil?.jabatan || '')),
-                h('div', { class: 'logo' }, 'Absensi', h('span', {}, '.')))),
+                h('div', { class: 'identitas-driver' },
+                    h('div', {}, h('strong', { class: 'nama' }, S.profil?.nama || 'Karyawan'),
+                        S.profil?.jabatan ? h('span', { class: 'jabatan' }, ' • ' + S.profil.jabatan) : null),
+                    h('small', {}, 'NIP ' + (S.profil?.nip || '—'))),
+                merek())),
         h('nav', { class: 'nav', 'aria-label': 'Navigasi utama' }, tab('beranda', '⌂', 'Beranda'), tab('riwayat', '☰', 'Riwayat'), tab('akun', '☺', 'Akun')),
-        h('div', { class: 'konten' }, isi, S.tab === 'beranda' ? h('div', { class: 'tombol-wadah' },
-            h('button', { class: 'tombol besar tombol-absen', id: 'tombol-absen', type: 'button', disabled: !S.online || !S.ringkasan, onclick: bukaPilihan }, 'Absen')) : null),
+        h('div', { class: 'konten' }, isi),
     );
 }
 
@@ -460,14 +470,6 @@ function pilihan(id, simbol, judul, isi, aksi) {
         ikon(simbol), h('span', {}, h('strong', {}, judul), h('span', { class: 'muted' }, isi)));
 }
 
-function bukaPilihan() {
-    if (!S.online) return toast('Tidak ada koneksi internet.', 'err');
-    bukaSheet('Pilih kegiatan');
-    isiSheet(h('div', { class: 'pilihan-daftar' },
-        pilihan('menu-order', 'order', 'Order', 'Catat keberangkatan atau penyelesaian tugas.', bukaMenuOrder),
-        pilihan('pilih-izin', 'izin', 'Izin', 'Libur, sakit, atau keperluan lainnya.', alurIzin)));
-}
-
 function bukaMenuOrder() {
     bukaSheet('Order');
     isiSheet(h('div', { class: 'pilihan-daftar' },
@@ -530,7 +532,7 @@ async function alurOrder(tahap) {
             tahapLokasi();
         };
         isiSheet(langkah(0), h('label', { for: 'tujuan' }, tugas.length ? 'Pilih order' : (selesai ? 'Belum ada order yang bisa diselesaikan' : 'Belum ada order untuk hari ini')), input, h('p', { class: 'petunjuk' }, selesai ? 'Setelah kendaraan berhenti di tujuan, ambil selfie dan kirim lokasi.' : 'Catat sebelum berangkat, saat kendaraan masih berhenti. Lokasi HP diperiksa sebelum kamera dibuka.'), galat,
-            h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: bukaPilihan }, 'Kembali'), lanjut));
+            h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: bukaMenuOrder }, 'Kembali'), lanjut));
     }
 
     /* Tahap 2: lokasi terkini HP. Selama belum terbaca, kamera TERKUNCI. */
@@ -703,7 +705,7 @@ function alurIzin() {
                 pilihan('izin-libur', 'izin', 'Ajukan libur', 'Pilih tanggal di luar libur terjadwal.', () => tahapDetail('libur')),
                 pilihan('izin-sakit', 'sakit', 'Sakit', wajibSkd ? 'Wajib unggah Surat Keterangan Dokter (SKD).' : 'Surat dokter opsional.', () => tahapDetail('sakit')),
                 pilihan('izin-lain', 'lainnya', 'Lain-lain', 'Keperluan mendadak, mis. musibah. Wajib mengisi alasan.', () => tahapDetail('lainnya'))),
-            h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: bukaPilihan }, 'Kembali')),
+            h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: () => tutupSheet() }, 'Kembali')),
         );
     }
 

@@ -26,6 +26,7 @@ function buatDunia({ geo = ['ok'], posisi = 'dekat', mustChange = false, izinLai
     const server = { panggilan: [], mustChange, hariIni: [], izinLainnya, kunci: new Map(), gagalBerikut: false, nomor: 0, kameraDibuka: 0 };
     const dom = new JSDOM('<!DOCTYPE html><body><div id="app"></div><div id="toast"></div></body>', { url: 'https://absen.test/absen', runScripts: 'outside-only', pretendToBeVisual: true });
     const w = dom.window;
+    w.TextEncoder = TextEncoder;
     const json = (status, data) => ({ ok: status < 300, status, json: async () => data });
 
     const buatCatatan = (jenis, tambahan = {}) => ({
@@ -56,7 +57,7 @@ function buatDunia({ geo = ['ok'], posisi = 'dekat', mustChange = false, izinLai
         if (path === '/aktivitas/ringkasan') {
             return server.mustChange
                 ? json(403, { message: 'Ganti Password dulu.', kode: 'wajib_ganti_password' })
-                : json(200, { tanggal: '2026-11-14', waktu_server: '2026-11-14T07:32:05+07:00', hari_ini: server.hariIni, izin_lainnya: server.izinLainnya, order_driver: [{id: 1, berangkat: '2026-11-14 10:00:00', tujuan: 'Gudang PT Maju Jaya, Cikarang', instruksi: 'Antar barang', pemberi_instruksi: 'PT Contoh'}], ...ringkasan });
+                : json(200, { tanggal: '2026-11-14', waktu_server: '2026-11-14T07:32:05+07:00', hari_ini: server.hariIni, izin_lainnya: server.izinLainnya, order_driver: [{id: 1, kode_order: 'ORD-000001', berangkat: '2026-11-14 10:00:00', tujuan: 'Gudang PT Maju Jaya, Cikarang', instruksi: 'Antar barang', pemberi_instruksi: 'PT Contoh'}], ...ringkasan });
         }
         if (path.startsWith('/aktivitas?bulan=')) {
             return json(200, { bulan: '2026-11', ringkasan: { standby: 1 }, data: server.hariIni, absensi_lama: [{ id: 1, tanggal: '2026-11-03', status: 'hadir', status_label: 'Hadir', jam_masuk: '07:55:00', jam_pulang: '17:01:00' }] });
@@ -141,8 +142,7 @@ async function keBeranda(d, opsi) {
     await tunggu(() => $(d, '#tombol-absen') && !$(d, '#tombol-absen').disabled, 'tombol Absen aktif');
 }
 async function bukaJenis(d, id) {
-    $(d, '#tombol-absen').click();
-    if (['pilih-order', 'pilih-selesai'].includes(id)) $(d, '#menu-order').click();
+    if (id !== 'pilih-izin') $(d, '#tombol-absen').click();
     await tunggu(() => $(d, `#${id}`), `pilihan ${id}`);
     $(d, `#${id}`).click();
 }
@@ -178,14 +178,16 @@ test('login NIP + Password langsung ke halaman Absen dengan satu tombol utama', 
     d.w.close();
 });
 
-test('tombol Absen menampilkan dua pilihan Order dan Izin', { skip: lewati }, async () => {
+test('Absen membuka tahap order dan Izin tersedia di beranda', { skip: lewati }, async () => {
     const d = buatDunia();
     await keBeranda(d);
     $(d, '#tombol-absen').click();
     await tunggu(() => $(d, '#sheet'), 'sheet pilihan');
 
     const pilihan = [...d.doc.querySelectorAll('#sheet .pilihan strong')].map((e) => e.textContent);
-    assert.deepEqual(pilihan, ['Order', 'Izin']);
+    assert.deepEqual(pilihan, ['Berangkat', 'Selesai order']);
+    assert.ok($(d, '.aksi-beranda #pilih-izin'));
+    assert.match($(d, '.jadwal-order').textContent, /ORD-000001/);
     d.w.close();
 });
 
@@ -476,7 +478,7 @@ test('teks dari server tidak pernah diperlakukan sebagai HTML (anti XSS)', { ski
     d.jalan();
     await tunggu(() => $(d, '#kartu-hari-ini .item-riwayat'), 'daftar aktivitas');
 
-    assert.equal(d.doc.querySelectorAll('img, script').length, 0);
+    assert.equal(d.doc.querySelectorAll('#kartu-hari-ini img, #kartu-hari-ini script').length, 0);
     assert.match($(d, '#kartu-hari-ini').textContent, /<script>alert\(1\)<\/script>/);
     d.w.close();
 });

@@ -195,3 +195,28 @@ body, #app { background: linear-gradient(150deg, white, var(--latar) 65%); }
 }
 
 .pilihan:is(:hover, :focus-visible) .muted { color: inherit; }
+
+.layar-gelap .kartu { color: var(--mtu-dark); }
+.layar-gelap .kartu input {
+    color: var(--mtu-dark);
+    -webkit-text-fill-color: var(--mtu-dark);
+    caret-color: var(--mtu-action);
+    font-size: 16px;
+    line-height: 1.5;
+    min-height: 48px;
+}
+.atas .merek { margin: 0; flex: none; }
+.atas .mgrow { gap: 6px; }
+.atas .mgrow img { width: 32px; height: auto; }
+.atas .mgrow strong { font-size: 18px; }
+.atas .mgrow small { font-size: 10px; }
+.identitas-driver, .rincian-order { min-width: 0; overflow-wrap: anywhere; }
+.identitas-driver small { display: block; margin-top: 4px; color: #d1d5db; }
+.kartu.jadwal-order { border: 1px solid var(--mtu-action); }
+.rincian-order { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding-top: 12px; }
+.rincian-order + .rincian-order { border-top: 1px solid var(--mtu-line); margin-top: 12px; }
+.rincian-order small { display: block; color: var(--mtu-secondary); margin-bottom: 4px; }
+.rincian-order strong { font-size: 18px; }
+.aksi-beranda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-block: 12px 18px; }
+.aksi-beranda .tombol { margin: 0; }
+.aksi-beranda .tombol-absen { grid-column: 1 / -1; }
