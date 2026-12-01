@@ -15,7 +15,12 @@ class OrderDriverController extends Controller
 {
     public function index(Request $request): View
     {
-        $tanggal = $request->validate(['tanggal' => ['nullable', 'date_format:Y-m-d']])['tanggal'] ?? now(config('absensi.timezone'))->toDateString();
+        $filterDaftar = $request->validate([
+            'tanggal' => ['nullable', 'date_format:Y-m-d'],
+            'unit' => ['nullable', 'string', 'max:100'],
+        ]);
+        $unit = $filterDaftar['unit'] ?? '';
+        $tanggal = $filterDaftar['tanggal'] ?? now(config('absensi.timezone'))->toDateString();
         $driver = Karyawan::aktif()->with('jabatan')->whereDate('tanggal_masuk', '<=', $tanggal)->withExists([
             'jadwalLibur as libur' => fn ($q) => $q->whereDate('tanggal', $tanggal),
             'kegiatan as selesai_dilaporkan' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('tahap_order', 'selesai')->whereIn('status', ['menunggu', 'klarifikasi']),
@@ -50,8 +55,11 @@ class OrderDriverController extends Controller
         $filter = $request->query('status');
         $driverTampil = $driver->filter(fn ($k) => ! $filter || $statusDriver[$k->id] === $filter);
         return view('admin.order-driver', [
-            ...compact('driver', 'tanggal', 'jadwal', 'berjalan', 'pilihanStatus', 'statusDriver', 'driverTampil'),
-            'daftar' => OrderDriver::with(['karyawan.jabatan', 'bukti'])->latest('berangkat')->latest('id')->paginate(25)->withQueryString(),
+            ...compact('unit', 'driver', 'tanggal', 'jadwal', 'berjalan', 'pilihanStatus', 'statusDriver', 'driverTampil'),
+            'daftar' => OrderDriver::with(['karyawan.jabatan', 'bukti'])
+                ->when($unit !== '', fn ($query) => $query->whereHas('karyawan.jabatan',
+                    fn ($jabatan) => $jabatan->whereLike('nama', '%'.$unit.'%')))
+                ->latest('berangkat')->latest('id')->paginate(25)->withQueryString(),
         ]);
     }
 

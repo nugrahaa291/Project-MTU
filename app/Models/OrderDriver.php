@@ -11,6 +11,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['karyawan_id', 'dibuat_oleh', 'pemberi_instruksi', 'instruksi', 'nomor_surat', 'surat_jalan', 'tujuan', 'berangkat'])]
 class OrderDriver extends Model
 {
+    public function kodeOrder(): string
+    {
+        return sprintf('ORD-%06d', $this->getKey());
+    }
+
     public function scopeSedangBerjalan(\Illuminate\Database\Eloquent\Builder $query)
     {
         return $query->whereNull('dibatalkan_pada')->whereHas('bukti', fn ($q) => $q->where('tahap_order', 'berangkat'))

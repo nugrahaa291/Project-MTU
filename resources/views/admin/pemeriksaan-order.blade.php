@@ -16,7 +16,7 @@
             @forelse ($daftar as $order)
                 @php $bukti = $order->bukti->keyBy('tahap_order'); $awal = $bukti->get('berangkat'); @endphp
                 <tr>
-                    <td>#{{ $order->id }}</td><td>{{ $order->karyawan->nama }}</td><td>{{ $order->tujuan }}</td>
+                    <td>{{ $order->kodeOrder() }}</td><td>{{ $order->karyawan->nama }}</td><td>{{ $order->tujuan }}</td>
                     <td>{{ $order->berangkat }}</td><td>{{ $order->pemberi_instruksi }}</td><td>{{ $order->instruksi }}</td>
                     @foreach (['berangkat', 'selesai'] as $tahap)
                         @php $b = $bukti->get($tahap); $id = "bukti-{$order->id}-{$tahap}"; @endphp
@@ -26,7 +26,7 @@
                                 <p class="mt-1 text-xs">{{ $b->status->label() }}</p>
                                 <dialog id="{{ $id }}" data-dialog-bukti aria-labelledby="judul-{{ $id }}" class="w-full space-y-3 p-5 text-left text-sm text-ink">
                                     <div class="flex items-start justify-between gap-3">
-                                        <h2 id="judul-{{ $id }}" class="text-lg font-bold">Bukti {{ $tahap }} · #{{ $order->id }} · {{ $order->karyawan->nama }}</h2>
+                                        <h2 id="judul-{{ $id }}" class="text-lg font-bold">Bukti {{ $tahap }} · {{ $order->kodeOrder() }} · {{ $order->karyawan->nama }}</h2>
                                         <form method="dialog"><button class="btn btn-outline btn-sm">Tutup</button></form>
                                     </div>
                                     @include('admin.bukti-order')

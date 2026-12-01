@@ -4,6 +4,7 @@
 <section class="card mb-6 p-5">
     <h2 class="mb-4 text-lg font-bold">Status Driver</h2>
     <form data-filter-driver method="get" class="mb-4 flex flex-wrap items-end gap-3">
+        @if ($unit !== '') <input type="hidden" name="unit" value="{{ $unit }}"> @endif
         <label class="text-sm font-semibold">Atur tanggal
             <input class="input mt-1" type="date" name="tanggal" value="{{ $tanggal }}" required>
         </label>
@@ -54,16 +55,27 @@
             <option value="{{ $k->id }}" data-unit="{{ $k->jabatan_id }}" @selected(old('karyawan_id') == $k->id)>{{ $k->nama }} · {{ $k->nip }}</option>
         @endforeach
     </x-field>
-    <x-field name="berangkat" :label="'Jadwal keberangkatan ('.config('absensi.timezone').')'" type="datetime-local" required />
+    <x-field name="berangkat" label="Waktu" type="datetime-local" required />
     <x-field name="tujuan" label="Tujuan pengantaran" maxlength="255" required />
     <div class="flex justify-end border-t border-line pt-4 md:col-span-2"><button class="btn btn-primary">Jadwalkan order</button></div>
 </form>
-<h2 class="mb-3 text-lg font-bold">Daftar order</h2>
+<h2 id="daftar-order" class="mb-3 text-lg font-bold">Daftar order</h2>
+<form method="get" action="{{ route('admin.order.index') }}#daftar-order" class="mb-3 flex flex-wrap items-end gap-2">
+    <input type="hidden" name="tanggal" value="{{ $tanggal }}">
+    @if (request()->filled('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
+    <label class="label">Cari unit
+        <input type="search" name="unit" value="{{ $unit }}" maxlength="100" class="input mt-1" placeholder="Nama unit">
+    </label>
+    <button class="btn btn-outline">Cari</button>
+    @if ($unit !== '')
+        <a class="btn btn-outline" href="{{ route('admin.order.index', request()->only('tanggal', 'status')) }}#daftar-order">Hapus pencarian</a>
+    @endif
+</form>
 <div class="table-wrap"><table class="table-base">
-<thead><tr><th>Jadwal</th><th>Driver</th><th>Unit</th><th>Tujuan</th><th>Instruksi PT</th><th>Status</th><th class="text-right">Tindakan</th></tr></thead>
+<thead><tr><th>ID order</th><th>Jadwal</th><th>Driver</th><th>Unit</th><th>Tujuan</th><th>Instruksi PT</th><th>Status</th><th class="text-right">Tindakan</th></tr></thead>
 <tbody>
 @forelse ($daftar as $order)
-<tr><td>{{ $order->berangkat }}</td><td>{{ $order->karyawan->nama }}</td><td>{{ $order->karyawan->jabatan?->nama ?? '—' }}</td><td>{{ $order->tujuan }}</td>
+<tr><td class="whitespace-nowrap">{{ $order->kodeOrder() }}</td><td>{{ $order->berangkat }}</td><td>{{ $order->karyawan->nama }}</td><td>{{ $order->karyawan->jabatan?->nama ?? '—' }}</td><td>{{ $order->tujuan }}</td>
 <td>{{ $order->pemberi_instruksi }} · {{ $order->instruksi }}
 @if ($order->nomor_surat)<p>Nomor surat jalan: {{ $order->nomor_surat }}</p>@endif
 @if ($order->surat_jalan)<a class="underline" href="{{ route('admin.order.surat', $order) }}">Unduh surat jalan</a>@endif
@@ -83,6 +95,6 @@
     —
 @endif
 </td></tr>
-@empty <tr><td colspan="7">Belum ada order yang dijadwalkan.</td></tr> @endforelse
+@empty <tr><td colspan="8">{{ $unit !== '' ? 'Tidak ada order untuk unit yang dicari.' : 'Belum ada order yang dijadwalkan.' }}</td></tr> @endforelse
 </tbody></table></div>{{ $daftar->links() }}
 @endsection
