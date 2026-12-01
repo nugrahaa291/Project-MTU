@@ -37,7 +37,7 @@ Cek semuanya: `php artisan test` (50 pengujian PHP) dan `node --test tests/pwa/*
 
 | Fase | Halaman / endpoint | Isi |
 |---|---|---|
-| 1 | `/lowongan`, `/lowongan/{id}`, `/lowongan/{id}/lamar`, `/cek-status` | Portal publik: daftar lowongan, form lamaran + upload CV/foto/KTP/ijazah, kode lamaran, cek status |
+| 1 | `/lowongan`, `/lowongan/{id}`, `/lowongan/{id}/lamar`, `/cek-status` | Dashboard Publik: daftar lowongan, form lamaran + upload CV/foto/KTP/ijazah, kode lamaran, cek status |
 | 2 | `/login`, `/hrd/...` | Admin dan HRD membuka **Rekrutmen → Seleksi** untuk memeriksa berkas, menjadwalkan interview, mencatat hasil, lalu menetapkan penerimaan. Portal pelamar menampilkan notifikasi dan pengiriman email memakai konfigurasi mail di lingkungan aplikasi. |
 | 3 | Admin atau HRD memilih **Terima Pelamar**. Pelamar membuka **Lamaran Saya**, menyatakan bersedia, lalu memilih **Buat Akun Karyawan**. | Setelah aktivasi, pelamar mendapat akses absensi dan lamaran lain yang masih berjalan ditutup. Mantan karyawan yang bergabung kembali memakai NIP lama. |
 | 4 | `/api/...` | API mobile absensi GPS + selfie (Sanctum) |

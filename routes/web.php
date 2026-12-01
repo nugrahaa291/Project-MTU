@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| FASE 1 - Portal publik (tanpa login)
+| FASE 1 - Dashboard Publik (tanpa login)
 |--------------------------------------------------------------------------
 */
 Route::get('/', [Publik\ProfilController::class, 'beranda'])->name('beranda');

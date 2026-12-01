@@ -9,7 +9,7 @@ return [
 
     'tentang' => [
         'Perusahaan kami berdiri sejak 2010 dan terus berkembang menjadi mitra tepercaya bagi pelanggan di berbagai wilayah. Kami percaya bahwa kualitas layanan lahir dari tim yang dihargai, diberi ruang belajar, dan bekerja dengan sistem yang jelas.',
-        'Lewat portal ini, proses rekrutmen dibuat terbuka dan mudah: pelamar dapat melihat lowongan, mengirim lamaran secara daring, lalu memantau statusnya kapan saja. Karyawan yang diterima langsung terhubung ke sistem absensi berbasis lokasi dan swafoto.',
+        'Melalui Dashboard Publik, proses rekrutmen dibuat terbuka dan mudah: pelamar dapat melihat lowongan, mengirim lamaran secara daring, lalu memantau statusnya kapan saja. Karyawan yang diterima langsung terhubung ke sistem absensi berbasis lokasi dan swafoto.',
     ],
 
     'visi' => 'Menjadi perusahaan pilihan utama yang menghadirkan layanan berkualitas dan lingkungan kerja yang membuat setiap orang berkembang.',

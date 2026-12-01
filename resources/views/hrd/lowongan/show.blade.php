@@ -35,7 +35,7 @@
         <div class="flex flex-wrap gap-2 border-t border-line pt-4">
             <a href="{{ route($rute.'.seleksi.index', ['tab' => 'lamaran', 'lowongan_id' => $lowongan->id]) }}" class="btn btn-primary">Lihat Lamaran</a>
             <a href="{{ route($rute.'.lowongan.edit', $lowongan) }}" class="btn btn-outline">Edit</a>
-            <a href="{{ route('lowongan.show', $lowongan) }}" target="_blank" class="btn btn-outline">Lihat di Portal</a>
+            <a href="{{ route('lowongan.show', $lowongan) }}" target="_blank" class="btn btn-outline">Lihat di Dashboard Publik</a>
             <form method="POST" action="{{ route($rute.'.lowongan.destroy', $lowongan) }}" data-konfirmasi="Hapus lowongan ini?">
                 @csrf @method('DELETE')<button class="btn btn-danger">Hapus</button>
             </form>
