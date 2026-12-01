@@ -49,9 +49,12 @@
                     <div class="sm:col-span-2"><dt class="text-gray-500">Alamat</dt><dd class="font-medium">{{ $lamaran->alamat }}</dd></div>
                 </dl>
             </div>
-            @include('hrd.lamaran.pemeriksaan')
+            @if ($lamaran->lolos_berkas_pada)
+                @include('hrd.lamaran.penilaian')
+            @endif
         </div>
         <div class="min-w-0 space-y-3">
+            @include('hrd.lamaran.pemeriksaan')
             @if ($lamaran->siapDiterima())
                 <form method="POST" action="{{ route($rute.'.lamaran.terima', $lamaran) }}" class="card space-y-3 border-green-200 p-5" data-konfirmasi="Terima pelamar dan kirim informasi mulai kerja?">
                     @csrf
@@ -74,9 +77,6 @@
             @endif
             @if ($lamaran->karyawan)
                 <a href="{{ route($rute.'.karyawan.show', $lamaran->karyawan) }}" class="btn btn-dark w-full">Lihat Data Karyawan &rarr;</a>
-            @endif
-            @if ($lamaran->lolos_berkas_pada)
-                @include('hrd.lamaran.penilaian')
             @endif
             @if ($status === \App\Enums\StatusLamaran::Ditutup)
                 <p class="card p-5 text-sm">Sistem menutup lamaran ini karena pelamar sudah menjadi karyawan aktif.</p>
