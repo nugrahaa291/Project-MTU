@@ -111,7 +111,7 @@ function buatDunia({ geo = ['ok'], posisi = 'dekat', mustChange = false, izinLai
     w.HTMLMediaElement.prototype.play = async () => {};
     Object.defineProperty(w.HTMLVideoElement.prototype, 'videoWidth', { get: () => 640, configurable: true });
     Object.defineProperty(w.HTMLVideoElement.prototype, 'videoHeight', { get: () => 480, configurable: true });
-    w.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {} });
+    w.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {}, fillRect() {}, fillText() {} });
     w.HTMLCanvasElement.prototype.toBlob = function (cb) { cb(new w.Blob(['jpeg'], { type: 'image/jpeg' })); };
     w.URL.createObjectURL = () => 'blob:palsu';
     w.URL.revokeObjectURL = () => {};
@@ -248,6 +248,20 @@ test('Order: lokasi gagal karena sinyal/timeout juga mengunci kamera', { skip: l
     }
 });
 
+test('Kembali dari selfie membuka pilihan tujuan dan menutup kamera', { skip: lewati }, async () => {
+    const d = buatDunia();
+    await keBeranda(d);
+    await bukaJenis(d, 'pilih-order');
+    await tunggu(() => $(d, '#tujuan'));
+    $(d, '#tujuan').value = '1';
+    $(d, '#lanjut-tujuan').click();
+    await tunggu(() => $(d, '#ambil-foto'));
+    $(d, '#sheet .aksi .garis').click();
+    assert.equal($(d, '#tujuan').value, '1');
+    assert.equal($(d, '#sheet video'), null);
+    d.w.close();
+});
+
 test('Order lengkap dikirim dari luar radius kantor: tujuan, lokasi aktual, selfie, kunci', { skip: lewati }, async () => {
     const d = buatDunia({ geo: ['ok'], posisi: 'jauh' });
     await keBeranda(d);
@@ -280,7 +294,7 @@ test('Order lengkap dikirim dari luar radius kantor: tujuan, lokasi aktual, self
     assert.match(f.get('kunci'), /^[A-Za-z0-9_-]{16,64}$/);
     assert.deepEqual([...f.keys()].sort(), ['akurasi', 'foto', 'kunci', 'latitude', 'longitude', 'order_id', 'tahap', 'tujuan'], 'tidak ada jam/waktu dari HP');
     $(d, '#aktivitas-hari-ini').click();
-    assert.match($(d, '#kartu-hari-ini').textContent, /Order ke Gudang PT Maju Jaya, Cikarang/);
+    assert.match($(d, '#kartu-hari-ini').textContent, /Order · Gudang PT Maju Jaya, Cikarang/);
     d.w.close();
 });
 
@@ -288,7 +302,7 @@ test('Driver bisa menyelesaikan order kemarin ketika berangkat masih menunggu Ad
     const order = { id: 7, tujuan: 'Gudang', instruksi: 'Antar', berangkat: '2026-11-13 23:00:00', bukti: [{ tahap_order: 'berangkat', status: 'menunggu' }] };
     const d = buatDunia({ ringkasan: { pemeriksaan_order: [order] } });
     await keBeranda(d);
-    assert.match(d.doc.body.textContent, /Berangkat · Menunggu pemeriksaan/);
+    assert.match(d.doc.body.textContent, /Menunggu Keputusan/);
     await bukaJenis(d, 'pilih-selesai');
     await tunggu(() => $(d, '#tujuan'));
     $(d, '#tujuan').value = '7';
@@ -334,6 +348,9 @@ test('Driver melihat jadwal pengganti dan dapat mengirim sakit tanpa SKD bila op
     await bukaJenis(d, 'pilih-izin');
     await tunggu(() => $(d, '#izin-sakit'));
     $(d, '#izin-sakit').click();
+    assert.equal($(d, '#kirim-izin').disabled, true);
+    $(d, '#keterangan-sakit').value = 'Sedang demam';
+    $(d, '#keterangan-sakit').dispatchEvent(new d.w.Event('input'));
     $(d, '#kirim-izin').click();
     await tunggu(() => d.server.izin && !$(d, '#sheet') && $(d, '#kartu-izin'));
     assert.equal(d.server.izin.has('lampiran'), false);
@@ -355,6 +372,9 @@ test('Izin Sakit: Kirim terkunci sampai SKD yang sah dipilih', { skip: lewati },
     await bukaJenis(d, 'pilih-izin');
     await tunggu(() => $(d, '#izin-sakit'));
     $(d, '#izin-sakit').click();
+    assert.equal($(d, '#kirim-izin').disabled, true);
+    $(d, '#keterangan-sakit').value = 'Sedang demam';
+    $(d, '#keterangan-sakit').dispatchEvent(new d.w.Event('input'));
     await tunggu(() => $(d, '#skd'));
 
     assert.equal($(d, '#kirim-izin').disabled, true, 'tanpa SKD tidak bisa dikirim');
@@ -415,7 +435,7 @@ test('hasil keputusan izin tampil di halaman karyawan: pengganti atau alasan pen
 
     $(d, '#pilih-izin').click();
     await tunggu(() => $(d, '#kartu-izin .baris-log'));
-    const rows = d.doc.querySelectorAll('#kartu-izin .baris-log');
+    const rows = d.doc.querySelectorAll('#kartu-izin .judul-log');
     rows[0].click();
     assert.match($(d, '#sheet').textContent, /Tono Wijaya/);
     $(d, '.sheet-tutup').click();
@@ -471,15 +491,15 @@ test('sesi kedaluwarsa (401) kembali ke login dan menutup form yang terbuka', { 
     d.w.close();
 });
 
-test('riwayat bulanan memuat catatan baru dan riwayat absensi lama', { skip: lewati }, async () => {
+test('riwayat bulanan hanya menampilkan aktivitas saat ini', { skip: lewati }, async () => {
     const d = buatDunia();
     d.w.localStorage.setItem('pt.token', 'TOKEN-PALSU');
     d.jalan();
     await tunggu(() => $(d, '#tombol-absen'));
 
     [...d.doc.querySelectorAll('.nav button')].find((b) => /Riwayat/.test(b.textContent)).click();
-    await tunggu(() => /November 2026/.test(teks(d.doc)) && /Riwayat absensi lama/.test(teks(d.doc)), 'riwayat');
-    assert.match(teks(d.doc), /07:55/);
+    await tunggu(() => /November 2026/.test(teks(d.doc)) && $(d, '#daftar-riwayat'), 'riwayat');
+    assert.doesNotMatch(teks(d.doc), /Riwayat absensi lama|07:55/);
     d.w.close();
 });
 

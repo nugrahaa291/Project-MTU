@@ -209,7 +209,7 @@ Route::middleware(['auth', 'akun.aktif'])->group(function () {
         |----------------------------------------------------------------------
         */
         Route::middleware('role:karyawan')->prefix('karyawan')->name('karyawan.')->group(function () {
-            Route::get('/', BerandaController::class)->name('beranda');
+            Route::redirect('/', '/absen')->name('beranda');
         });
     });
 });

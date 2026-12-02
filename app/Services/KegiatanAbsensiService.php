@@ -177,6 +177,9 @@ class KegiatanAbsensiService
             if ($lampiran === null && Pengaturan::ambil('wajib_skd', '1') === '1') {
                 throw new AbsensiException('Surat Keterangan Dokter (SKD) wajib diunggah untuk izin sakit.', 422, 'skd_wajib');
             }
+            if (blank($alasan)) {
+                throw new AbsensiException('Keterangan sakit wajib diisi.', 422, 'alasan_wajib');
+            }
             if ($lampiran) {
                 $ekstensi = $this->periksaLampiran($lampiran);
                 $sekarang = $this->waktu->sekarang();
@@ -185,20 +188,23 @@ class KegiatanAbsensiService
                 $berkasBaru[] = $path;
                 $data['lampiran'] = $path;
             }
-            $data['status'] = StatusKegiatan::Tercatat;
+            $data['status'] = StatusKegiatan::Menunggu;
             $data['alasan'] = $alasan ?: null;
         } else {
             if ($alasan === null || mb_strlen($alasan) < 5) {
                 throw new AbsensiException('Alasan izin wajib diisi (minimal 5 karakter).', 422, 'alasan_wajib');
             }
-            $data['status'] = StatusKegiatan::Menunggu;
+            $data['status'] = $kategori === KategoriIzin::Libur ? StatusKegiatan::Tercatat : StatusKegiatan::Menunggu;
             $data['alasan'] = $alasan;
         }
 
         try {
             return DB::transaction(function () use ($karyawan, $kunci, $data, $berkasBaru, $kategori, $tanggal) {
                 Karyawan::whereKey($karyawan->id)->lockForUpdate()->firstOrFail();
-                if ($kategori === KategoriIzin::Libur && ($karyawan->jadwalLibur()->whereDate('tanggal', $tanggal)->exists()
+                if ($kategori === KategoriIzin::Libur && (OrderDriver::where('karyawan_id', $karyawan->id)->whereNull('dibatalkan_pada')->whereDate('berangkat', $tanggal)->exists()
+                    || JadwalDriver::whereDate('tanggal', $tanggal)->where('driver_pengganti_id', $karyawan->id)->exists()
+                    || KegiatanAbsensi::whereDate('tanggal', $tanggal)->where('pengganti_id', $karyawan->id)->where('status', 'disetujui')->exists()
+                    || $karyawan->jadwalLibur()->whereDate('tanggal', $tanggal)->exists()
                     || $karyawan->kegiatan()->where('jenis', 'izin')->whereDate('tanggal', $tanggal)->where('kunci', '!=', $kunci)->whereIn('status', ['menunggu', 'tercatat', 'disetujui'])->exists())) {
                     throw new AbsensiException('Tanggal tersebut sudah memiliki jadwal libur atau izin.', 422, 'tanggal_tidak_tersedia');
                 }
@@ -217,6 +223,9 @@ class KegiatanAbsensiService
     {
         $this->pastikanAdmin($admin);
 
+        if ($pengganti && $izin->kategori_izin !== KategoriIzin::Lainnya) {
+            throw new AbsensiException('Pengganti hanya dapat dipilih untuk izin lain-lain.', 422, 'pengganti_tidak_valid');
+        }
         if ($izin->kategori_izin === KategoriIzin::Lainnya && $pengganti === null && Pengaturan::ambil('wajib_pengganti', '1') === '1') {
             throw new AbsensiException('Izin hanya dapat disetujui setelah memilih driver pengganti.', 422, 'pengganti_wajib');
         }
@@ -343,7 +352,7 @@ class KegiatanAbsensiService
     private function pastikanMenunggu(KegiatanAbsensi $izin): void
     {
         $bisa = $izin->jenis === JenisKegiatan::Izin
-            && in_array($izin->kategori_izin, [KategoriIzin::Libur, KategoriIzin::Lainnya], true)
+            && in_array($izin->kategori_izin, KategoriIzin::cases(), true)
             && $izin->status === StatusKegiatan::Menunggu;
 
         if (! $bisa) {

@@ -29,25 +29,9 @@ class AbsensiController extends Controller
     public function index(Request $request, AbsensiService $service): View
     {
         $hariIni = $service->sekarang()->toDateString();
-        $dari = $request->input('dari', $hariIni);
-        $sampai = $request->input('sampai', $hariIni);
-
-        $absensi = Absensi::with('karyawan.jabatan')
-            ->whereDate('tanggal', '>=', $dari)->whereDate('tanggal', '<=', $sampai)
-            ->when($request->filled('unit_id'), fn ($q) => $q->whereHas('karyawan', fn ($k) => $k->where('jabatan_id', $request->integer('unit_id'))))
-            ->when($request->filled('karyawan_id'), fn ($q) => $q->where('karyawan_id', $request->karyawan_id))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
-            ->orderByDesc('tanggal')
-            ->orderBy('jam_masuk')
-            ->paginate(25)
-            ->withQueryString();
-
         return view('hrd.absensi.index', [
-            'absensi' => $absensi,
-            'karyawan' => Karyawan::aktif()->with('jabatan:id,nama')->orderBy('nama')->get(['id', 'nama', 'jabatan_id']),
-            'dari' => $dari,
-            'sampai' => $sampai,
             'hariIni' => $hariIni,
+            'karyawan' => Karyawan::aktif()->orderBy('nama')->get(['id', 'nama']),
         ]);
     }
 

@@ -139,7 +139,7 @@ class WatermarkFoto
         if (! $adaFont) {
             // Cadangan tanpa FreeType: teks polos dengan font bawaan GD
             $yy = $atasPita + 10;
-            foreach (array_merge(['MTU.', $waktu, $tanggal], $barisLokasi) as $baris) {
+            foreach (array_merge(['M-Grow', $waktu, $tanggal], $barisLokasi) as $baris) {
                 imagestring($g, 5, $pad, $yy, $baris, $putih);
                 $yy += 18;
             }
@@ -148,10 +148,10 @@ class WatermarkFoto
         }
 
         // Logo MTU di kanan atas pita: "MTU" putih + titik koral
-        $lebarMtu = $this->lebarTeks('MTU', $fontTebal, $pxLogo);
+        $lebarMtu = $this->lebarTeks('M-Grow', $fontTebal, $pxLogo);
         $lebarTitik = $this->lebarTeks('.', $fontTebal, $pxLogo);
         $xLogo = $w - $pad - $lebarMtu - $lebarTitik;
-        $this->tulis($g, 'MTU', $fontTebal, $pxLogo, $xLogo, $atasPita + (int) round($pad * 0.75) + $pxLogo, $putih);
+        $this->tulis($g, 'M-Grow', $fontTebal, $pxLogo, $xLogo, $atasPita + (int) round($pad * 0.75) + $pxLogo, $putih);
         $this->tulis($g, '.', $fontTebal, $pxLogo, $xLogo + $lebarMtu, $atasPita + (int) round($pad * 0.75) + $pxLogo, $koral);
 
         // Waktu besar, lalu tanggal, lalu lokasi

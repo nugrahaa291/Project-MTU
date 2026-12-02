@@ -4,7 +4,7 @@
     $tombol = match ($aksi) {
         'tolak' => 'Isi alasan penolakan',
         'pengganti' => 'Edit pengganti',
-        default => $pilih ? 'Pilih driver pengganti' : 'Setujui libur',
+        default => $pilih ? 'Pilih driver pengganti' : 'Setujui izin',
     };
 @endphp
 <button type="button" class="btn btn-outline btn-sm" aria-haspopup="dialog" onclick="document.getElementById('{{ $id }}').showModal()">{{ $tombol }}</button>

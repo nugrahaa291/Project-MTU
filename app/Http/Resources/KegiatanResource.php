@@ -15,6 +15,9 @@ class KegiatanResource extends JsonResource
         return [
             'id' => $this->id,
             'jenis' => $this->jenis->value,
+            'pasangan' => $this->whenLoaded('pasangan', fn () => self::collection($this->pasangan)),
+            'order_id' => $this->order_driver_id,
+            'ada_foto' => filled($this->foto),
             'tahap_order' => $this->tahap_order,
             'jenis_label' => $this->jenis->label(),
             'kategori_izin' => $this->kategori_izin?->value,

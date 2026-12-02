@@ -18,6 +18,8 @@
     <link rel="stylesheet" href="/pwa/theme.css?v={{ $versi }}">
     <link rel="stylesheet" href="/pwa/style.css?v={{ $versi }}">
     @vite('resources/js/alerts.js')
+    <link rel="stylesheet" href="/password-visibility.css">
+    <script defer src="/password-visibility.js"></script>
 </head>
 <body>
     <main id="app">

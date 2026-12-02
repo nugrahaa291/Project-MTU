@@ -12,7 +12,9 @@
                 <td>{{ $g->karyawan->nip }}</td><td>{{ $g->karyawan->nama }}</td>
                 <td>{{ $g->waktuWib()->format('d/m/Y H:i') }}</td>
                 <td>{{ $g->tanggal->format('d/m/Y') }}<br>{{ $g->kategori_izin->label() }}</td>
-                <td class="whitespace-pre-line">{{ $g->alasan }}</td>
+                <td class="whitespace-pre-line">{{ $g->alasan }}
+                    @if ($g->lampiran)<a class="btn btn-outline btn-sm" href="{{ route('admin.kegiatan.lampiran', $g) }}" target="_blank" rel="noopener">Lihat SKD</a>@endif
+                </td>
                 <td>@include('hrd.izin.dialog', ['aksi' => 'setujui'])</td>
                 <td>@include('hrd.izin.dialog', ['aksi' => 'tolak'])</td>
             </tr>

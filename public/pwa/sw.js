@@ -1,8 +1,8 @@
 // Service worker aplikasi absensi.
 // Aturan penting: permintaan /api/* TIDAK PERNAH disentuh. Absensi harus online karena waktu dan
 // lokasi diverifikasi server; antrean offline justru membuka celah memalsukan jam.
-const CACHE = 'absen-mtu-ui-v13';
-const SHELL = ['/absen', '/images/logo-mtu.svg', '/pwa/theme.css', '/pwa/style.css', '/pwa/app.js', '/pwa/lib.js', '/pwa/api.js', '/pwa/icons/icon-192.png'];
+const CACHE = 'absen-mtu-ui-v14';
+const SHELL = ['/absen', '/password-visibility.js', '/password-visibility.css', '/images/logo-mtu.svg', '/pwa/theme.css', '/pwa/style.css', '/pwa/app.js', '/pwa/lib.js', '/pwa/api.js', '/pwa/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
@@ -29,7 +29,7 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
     if (url.pathname.startsWith('/api/')) return;
-    if (!(url.pathname === '/absen' || url.pathname.startsWith('/pwa/'))) return;
+    if (!(url.pathname === '/absen' || url.pathname.startsWith('/pwa/') || ['/password-visibility.js', '/password-visibility.css'].includes(url.pathname))) return;
 
     event.respondWith(networkFirst(req));
 });

@@ -53,21 +53,5 @@
                 </div>
             @endif
         </div>
-
-        @if ($absensi !== null)
-        <div class="card p-6">
-            <h3 class="mb-3 font-bold">10 Absensi Terakhir</h3>
-            <ul class="divide-y divide-line text-sm">
-                @forelse ($absensi as $a)
-                    <li class="flex items-center justify-between py-2">
-                        <span>{{ $a->tanggal->translatedFormat('D, d M') }} <span class="text-gray-500">{{ $a->jam_masuk ? substr($a->jam_masuk, 0, 5) : '' }}</span></span>
-                        <x-badge :warna="$a->status->warna()">{{ $a->status->label() }}</x-badge>
-                    </li>
-                @empty
-                    <li class="py-4 text-center text-gray-500">Belum ada absensi.</li>
-                @endforelse
-            </ul>
-        </div>
-        @endif
     </div>
 @endsection

@@ -22,7 +22,11 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'role:karyawan'])->group(functi
 
     Route::middleware('password.diganti')->group(function () {
         // ---- Alur absensi BARU: Standby / Order / Izin ----
+        Route::get('/profil/foto', [Api\AuthController::class, 'foto']);
+        Route::post('/profil/foto', [Api\AuthController::class, 'ubahFoto']);
+        Route::delete('/profil/foto', [Api\AuthController::class, 'hapusFoto']);
         Route::prefix('aktivitas')->group(function () {
+            Route::get('/order/{id}/foto', [Api\AktivitasController::class, 'foto'])->whereNumber('id');
             Route::get('/ringkasan', [Api\AktivitasController::class, 'ringkasan']);
             Route::post('/order/{order}/{tahap}/klarifikasi', [Api\AktivitasController::class, 'klarifikasi'])->whereIn('tahap', ['berangkat', 'selesai']);
             Route::post('/order', [Api\AktivitasController::class, 'order']);

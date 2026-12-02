@@ -153,3 +153,9 @@ main table thead th {
 main table tr > :is(th, td) + :is(th, td) {
     border-inline-start: 1px solid white;
 }
+
+.desktop-required { display:none; }
+@media (max-width:1023px) {
+    .desktop-panel { display:none !important; }
+    .desktop-required { display:grid; gap:12px; padding:32px; text-align:center; justify-items:center; }
+}

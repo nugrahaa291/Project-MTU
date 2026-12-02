@@ -8,9 +8,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="/password-visibility.css">
+    <script defer src="/password-visibility.js"></script>
 </head>
 <body class="flex min-h-screen items-center justify-center bg-ink px-4">
-    <div class="w-full max-w-sm">
+    <section class="desktop-required text-white"><h1>Panel Admin &amp; HRD</h1><p>Gunakan layar desktop untuk masuk ke panel.</p><a class="btn btn-outline" href="{{ route('pwa') }}">Absensi karyawan</a></section>
+    <div class="desktop-panel w-full max-w-sm">
         <a href="{{ route('lowongan.index') }}" class="mb-6 block text-center text-3xl font-bold text-white">
             <x-merek class="mgrow-dark" />
         </a>

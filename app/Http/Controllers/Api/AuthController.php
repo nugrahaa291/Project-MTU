@@ -9,6 +9,7 @@ use App\Services\LoginKaryawan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
@@ -98,6 +99,46 @@ class AuthController extends Controller
         return response()->json(['message' => 'Password berhasil diganti.']);
     }
 
+    public function foto(Request $request)
+    {
+        $path = $request->user()->karyawan()->value('foto_profil');
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
+        return Storage::disk('local')->response($path, null, ['Cache-Control' => 'private, no-store']);
+    }
+
+    public function ubahFoto(Request $request): JsonResponse
+    {
+        $request->validate(['foto' => ['required', 'image', 'mimes:jpeg,png', 'max:2048', 'dimensions:max_width=6000,max_height=6000']]);
+        $path = $request->file('foto')->store('profil/'.$request->user()->karyawan->id, 'local');
+        abort_unless($path, 500);
+        try {
+            return $this->simpanFoto($request, $path);
+        } catch (\Throwable $e) {
+            Storage::disk('local')->delete($path);
+            throw $e;
+        }
+    }
+
+    public function hapusFoto(Request $request): JsonResponse
+    {
+        return $this->simpanFoto($request, null);
+    }
+
+    private function simpanFoto(Request $request, ?string $path): JsonResponse
+    {
+        $lama = DB::transaction(function () use ($request, $path) {
+            $k = $request->user()->karyawan()->lockForUpdate()->firstOrFail();
+            $lama = $k->foto_profil;
+            $k->foto_profil = $path;
+            $k->save();
+            return $lama;
+        });
+        if ($lama) {
+            Storage::disk('local')->delete($lama);
+        }
+        return response()->json(['ada_foto' => filled($path)]);
+    }
+
     private function profil(User $user): array
     {
         $k = $user->karyawan->loadMissing('jabatan');
@@ -105,6 +146,8 @@ class AuthController extends Controller
         return [
             'nama' => $k->nama,
             'nip' => $k->nip,
+            'tahun_bergabung' => $k->tanggal_masuk?->format('Y'),
+            'ada_foto' => filled($k->foto_profil),
             'jabatan' => $k->jabatan->nama,
         ];
     }

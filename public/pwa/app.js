@@ -242,16 +242,6 @@ function ikon(nama) {
     return svg;
 }
 
-function barisKegiatan(k) {
-    const t = ringkasKegiatan(k);
-    return h('div', { class: 'item-riwayat aktivitas', 'data-jenis': k.jenis },
-        h('time', {}, formatJam(k.jam)),
-        h('div', { class: 'rincian' },
-            h('strong', {}, t.judul),
-            t.rinci ? h('div', { class: 'j' }, t.rinci) : null,
-            h('span', { class: `lencana ${t.warna}` }, k.status_label)));
-}
-
 /* ----------------------------------------------------------- layar: utama */
 function tabBeranda() {
     const r = S.ringkasan;
@@ -278,20 +268,10 @@ function tabBeranda() {
 }
 
 function kartuPemeriksaan(order) {
-    const label = { menunggu: 'Menunggu pemeriksaan', disetujui: 'Disetujui', ditolak: 'Ditolak', klarifikasi: 'Perlu klarifikasi' };
-    return h('section', { class: 'kartu' },
-        h('h2', {}, 'Pemeriksaan order · ' + order.tujuan),
-        h('p', { class: 'muted' }, order.berangkat.slice(0, 16)),
-        ['berangkat', 'selesai'].map(tahap => {
-            const b = order.bukti.find(item => item.tahap_order === tahap);
-            const nama = tahap === 'berangkat' ? 'Berangkat' : 'Selesai';
-            return h('div', { class: 'item-riwayat' }, h('div', {},
-                h('strong', {}, nama + ' · ' + (b ? label[b.status] : 'Belum dikirim')),
-                b?.alasan_penolakan ? h('p', {}, b.alasan_penolakan) : null,
-                b?.status === 'klarifikasi' && (b.aksi_terakhir === 'jawaban'
-                    ? h('p', {}, 'Jawaban sudah dikirim ke Admin.')
-                    : h('button', { class: 'tombol garis', type: 'button', onclick: () => jawabKlarifikasi(order, b) }, 'Jawab klarifikasi'))));
-        }));
+    const bukti = order.bukti.map(b => ({...b, jenis:'order', tujuan:order.tujuan, tanggal:(b.tanggal || order.berangkat).slice(0,10)}));
+    const akhir = bukti.find(b => b.status === 'ditolak') || bukti.find(b => b.status === 'klarifikasi') ||
+        bukti.find(b => b.tahap_order === 'selesai') || bukti[0];
+    return akhir && barisAktivitas({...akhir, bukti}, order);
 }
 
 function jawabKlarifikasi(order, bukti) {
@@ -315,14 +295,86 @@ function kembaliBeranda() {
     return h('button', { class: 'tombol garis kecil', onclick: () => { S.tab = 'beranda'; render(); } }, '‹ Beranda');
 }
 
+function kelompokOrder(rows) {
+    const groups = new Map();
+    const hasil = [];
+    for (const row of rows) {
+        if (row.jenis !== 'order') { hasil.push(row); continue; }
+        const key = row.order_id || 'arsip-' + row.id;
+        if (!groups.has(key)) {
+            const order = {...row, bukti: [...(row.pasangan || [])]};
+            groups.set(key, order);
+            hasil.push(order);
+        }
+        groups.get(key).bukti.push(row);
+    }
+    for (const order of groups.values()) {
+        order.bukti = [...new Map(order.bukti.map(b => [b.id,b])).values()];
+        const utama = order.bukti.find(b => b.status === 'ditolak') || order.bukti.find(b => b.status === 'klarifikasi') ||
+            order.bukti.find(b => b.status === 'menunggu') || order.bukti.find(b => b.tahap_order === 'selesai') || order;
+        order.status = utama.status;
+        order.status_label = utama.status_label;
+    }
+    return hasil;
+}
+
+function badgeAktivitas(k) {
+    const sah = ['tercatat','disetujui'].includes(k.status);
+    return h('span', {class: 'lencana ' + (sah ? 'green' : k.status === 'ditolak' ? 'red' : 'amber')},
+        sah ? 'Tercatat' : k.status_label || ({menunggu:'Menunggu Keputusan', klarifikasi:'Perlu klarifikasi', ditolak:'Ditolak'})[k.status]);
+}
+
+async function fotoBukti(k) {
+    const panel = bukaSheet('Selfie ' + (k.tahap_order || 'order'));
+    isiSheet(h('p', {}, 'Memuat foto…'));
+    try {
+        const blob = await api.fotoOrder(k.id);
+        if (sheet !== panel) return;
+        const url = URL.createObjectURL(blob);
+        panel.bersih.push(() => URL.revokeObjectURL(url));
+        isiSheet(h('img', {class:'foto-bukti', src:url, alt:'Selfie bukti order'}));
+    } catch (e) { if (sheet === panel) isiSheet(h('p', {}, e.message)); }
+}
+
+function barisAktivitas(k, orderAdmin) {
+    const isOrder = k.jenis === 'order';
+    const detail = h('button', {class:'judul-log', type:'button', onclick:() => detailCatatan(k)},
+        h('small', {}, formatTanggalPendek(k.tanggal) + ' ' + k.tanggal.slice(0,4)),
+        h('strong', {}, isOrder ? 'Order · ' + k.tujuan : 'Izin ' + (k.kategori_label || k.kategori_izin)));
+    const card = h('article', {class:'baris-log item-riwayat'}, detail, badgeAktivitas(k));
+    if (isOrder) {
+        const waktu = h('div', {class:'jam-order'});
+        for (const tahap of ['berangkat','selesai']) {
+            const b = k.bukti.find(x => (x.tahap_order || 'berangkat') === tahap);
+            waktu.append(h('div', {}, h('small', {}, tahap === 'berangkat' ? 'Berangkat' : 'Selesai'),
+                b?.ada_foto ? h('button', {class:'jam-foto', onclick:() => fotoBukti(b)}, formatJam(b.jam)) : h('strong', {}, b ? formatJam(b.jam) : '–')));
+        }
+        card.append(waktu);
+        for (const b of k.bukti) {
+            if (orderAdmin && b.status === 'klarifikasi') card.append(b.aksi_terakhir === 'jawaban'
+                ? h('p', {}, 'Jawaban sudah dikirim ke Admin.')
+                : h('button', {class:'tombol garis', onclick:() => jawabKlarifikasi(orderAdmin,b)}, 'Jawab klarifikasi'));
+        }
+    } else {
+        card.append(h('strong', {class:'jam-izin'}, formatJam(k.jam)));
+        if (k.kategori_izin !== 'libur') {
+            card.append(h('p', {}, k.alasan || '—'));
+            if (k.ada_lampiran) card.append(h('button', {class:'tombol garis', onclick:() => unduhSkd(k)}, 'Unduh SKD'));
+            if (k.pengganti) card.append(h('p', {}, 'Driver pengganti: ' + k.pengganti));
+            if (k.alasan_penolakan) card.append(h('p', {}, 'Alasan penolakan: ' + k.alasan_penolakan));
+        }
+    }
+    return card;
+}
+
 function aktivitasHariIni() {
     const r = S.ringkasan;
     const rows = r?.hari_ini ?? [];
-    return h('section', { class: 'kartu', id: 'kartu-hari-ini' }, kembaliBeranda(), h('h2', {}, 'Aktivitas Hari Ini'),
+    return h('section', { id: 'kartu-hari-ini' }, kembaliBeranda(), h('h2', {}, 'Aktivitas Hari Ini'), h('div', {class:'kartu'},
         r?.tanggal && h('p', { class: 'muted' }, formatTanggalPendek(r.tanggal)),
         r?.jadwal && h('p', {}, r.jadwal === 'libur' ? 'Libur terjadwal' : 'Hari ini dijadwalkan kerja'),
         (r?.menggantikan ?? []).map(n => h('p', {}, 'Penugasan pengganti untuk ' + n)),
-        rows.length ? rows.map(barisKegiatan) : h('p', { class: 'muted' }, 'Belum ada aktivitas hari ini.'));
+        rows.length ? kelompokOrder(rows).map(k => barisAktivitas(k)) : h('p', { class: 'muted' }, 'Belum ada aktivitas hari ini')));
 }
 
 function filterAwal() { return { kategori: '', tanggal: '', page: 1 }; }
@@ -342,9 +394,18 @@ async function muatIzin() {
 }
 let izinRequest = 0;
 
+async function unduhSkd(k) {
+        try {
+            const blob = await api.skd(k.id);
+            const url = URL.createObjectURL(blob);
+            const ext = ({'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf'})[blob.type] || 'bin';
+            h('a', { href: url, download: 'SKD-' + k.id + '.' + ext }).click();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        } catch (e) { toast(e.message, 'err'); }
+}
+
 function detailCatatan(k) {
-    const lama = k.jenis === 'arsip';
-    const judul = lama ? 'Riwayat absensi lama' : ringkasKegiatan(k).judul;
+    const judul = ringkasKegiatan(k).judul;
     bukaSheet(judul);
     const info = [
         ['Tanggal', formatTanggalPendek(k.tanggal) + ' ' + k.tanggal.slice(0, 4)], ['Waktu', k.jam], ['Masuk', k.jam_masuk], ['Pulang', k.jam_pulang],
@@ -355,17 +416,9 @@ function detailCatatan(k) {
         ['Waktu keputusan', k.diputuskan_pada && new Date(k.diputuskan_pada).toLocaleString('id-ID', {timeZone:'Asia/Jakarta'})],
         ['Alasan penolakan', k.alasan_penolakan],
     ];
-    const skd = h('button', { class: 'tombol garis', onclick: async () => {
-        skd.disabled = true;
-        try {
-            const blob = await api.skd(k.id);
-            const url = URL.createObjectURL(blob);
-            const ext = ({'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf'})[blob.type] || 'bin';
-            h('a', { href: url, download: 'SKD-' + k.id + '.' + ext }).click();
-            setTimeout(() => URL.revokeObjectURL(url), 60000);
-        } catch (e) { toast(e.message, 'err'); } finally { skd.disabled = false; }
-    } }, 'Unduh SKD');
-    isiSheet(h('span', { class: 'lencana slate' }, k.status_label),
+    const skd = h('button', {class:'tombol garis', onclick:() => unduhSkd(k)}, 'Unduh SKD');
+    isiSheet(badgeAktivitas(k),
+        ...(k.bukti || []).filter(b => b.ada_foto).map(b => h('button', {class:'tombol garis', onclick:() => fotoBukti(b)}, 'Lihat selfie ' + (b.tahap_order || 'berangkat'))),
         h('dl', { class: 'detail-log' }, info.filter(([,v]) => v).map(([label,value]) =>
             h('div', {}, h('dt', {}, label), h('dd', {}, value)))),
         k.kategori_izin === 'sakit' && (k.ada_lampiran ? skd : h('p', { class: 'muted' }, 'SKD tidak dilampirkan.')));
@@ -375,7 +428,7 @@ function daftarRiwayat(izin) {
     const f = izin ? S.filterIzin : S.filterRiwayat;
     const update = () => izin ? muatIzin() : render();
     const ubah = (key, value) => { f[key] = value; f.page = 1; update(); };
-    const kategori = izin ? {libur:'Libur', sakit:'Sakit', lainnya:'Lain-lain'} : {order:'Order', izin:'Izin', arsip:'Absensi lama'};
+    const kategori = izin ? {libur:'Libur', sakit:'Sakit', lainnya:'Lain-lain'} : {order:'Order', izin:'Izin'};
     const select = h('select', { 'aria-label': 'Filter jenis', onchange: e => ubah('kategori', e.target.value) },
         h('option', { value: '' }, izin ? 'Semua Status' : 'Semua jenis'),
         Object.entries(kategori).map(([value,label]) => h('option', { value, selected: value === f.kategori }, label)));
@@ -385,8 +438,12 @@ function daftarRiwayat(izin) {
     const nav = izin ? kembaliBeranda() : h('div', {class:'bulan-bar'}, button('‹', () => pindah(-1)), h('strong', {}, namaBulan(bulan)),
         button('›', () => pindah(1), bulan >= bulanSekarang(new Date(Date.now() + S.offset), S.ringkasan?.zona_waktu)));
     const filters = h('div', {class:'filter-log'}, select, h('input', {type:'date', 'aria-label':'Tanggal', value:f.tanggal,
-        min: izin ? null : bulan + '-01', max: izin ? null : new Date(Date.parse(geserBulan(bulan, 1) + '-01') - 86400000).toISOString().slice(0,10),
-        onchange:e => { if (e.target.validity.valid) ubah('tanggal', e.target.value); }}));
+        onchange:e => {
+            const value = e.target.value;
+            if (!izin && value && value.slice(0,7) !== bulan) {
+                S.bulan = value.slice(0,7); f.tanggal = value; f.page = 1; muatRiwayat();
+            } else ubah('tanggal', value);
+        }}));
     const data = izin ? S.izinPage : S.riwayat;
     const root = h('div', {}, nav, h('h2', {}, izin ? 'Riwayat Izin' : 'Riwayat'), filters);
     if (izin) root.append(h('button', {id:'ajukan-izin', class:'tombol', disabled: !S.online, onclick:alurIzin}, 'Ajukan izin'));
@@ -397,45 +454,65 @@ function daftarRiwayat(izin) {
     }
     let rows = data.data || [];
     if (!izin) {
-        rows = rows.concat((data.absensi_lama || []).map(a => ({...a, jenis:'arsip'})))
+        rows = rows
             .filter(k => (!f.tanggal || k.tanggal === f.tanggal) && (!f.kategori || k.jenis === f.kategori))
             .sort((a,b) => (b.tanggal + (b.jam || b.jam_masuk || '')).localeCompare(a.tanggal + (a.jam || a.jam_masuk || '')));
+        rows = kelompokOrder(rows);
         root.append(h('div', {class:'kartu kartu-jam statistik-log'}, ['izin','order'].map(j =>
-            h('div', {}, j === 'izin' ? 'Izin' : 'Order', h('strong', {}, rows.filter(k => k.jenis === j && k.tahap_order !== 'berangkat').length)))));
+            h('div', {}, j === 'izin' ? 'Izin' : 'Order', h('strong', {}, rows.filter(k => k.jenis === j).length)))));
     }
     const pages = izin ? data.meta.last_page : Math.max(1, Math.ceil(rows.length / 7));
     if (!izin) rows = rows.slice((f.page - 1)*7, f.page*7);
     root.append(h('section', {class:'kartu daftar-log', id: izin ? 'kartu-izin' : 'daftar-riwayat'},
-        rows.length ? rows.map(k => h('button', {class:'baris-log', onclick:() => detailCatatan(k)},
-            h('small', {}, formatTanggalPendek(k.tanggal), !izin && ' · ' + formatJam(k.jam || k.jam_masuk)),
-            h('strong', {class: izin ? 'kategori-' + k.kategori_izin : ''}, izin ? (k.alasan || k.kategori_label) :
-                k.jenis === 'arsip' ? 'Riwayat absensi lama' : ringkasKegiatan(k).judul),
-            h('span', {class:'muted'}, k.status_label))) : h('p', {class:'muted'}, 'Tidak ada catatan sesuai filter.')));
+        rows.length ? rows.map(k => barisAktivitas(k)) : h('p', {class:'muted'}, 'Tidak ada catatan sesuai filter.')));
     if (pages > 1) root.append(h('div', {class:'bulan-bar'}, button('Sebelumnya', () => { f.page--; update(); }, f.page <= 1),
         h('span', {}, f.page + ' / ' + pages), button('Berikutnya', () => { f.page++; update(); }, f.page >= pages)));
     return root;
 }
 
 function tabAkun() {
-    const p = S.profil;
-    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const terpasang = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
+    const p = S.profil || {};
+    const avatar = h('div', {class:'avatar-driver', 'aria-label':'Foto profil'}, ikon('akun'));
+    if (p.ada_foto) {
+        api.fotoProfil().then(blob => {
+            if (!avatar.isConnected) return;
+            const reader = new FileReader();
+            reader.onload = () => avatar.replaceChildren(h('img', {src:reader.result, alt:'Foto profil driver'}));
+            reader.readAsDataURL(blob);
+        }).catch(e => { if (avatar.isConnected) toast(e.message, 'err'); });
+    }
+    const menu = h('details', {class:'setting-driver'}, h('summary', {'aria-label':'Setting akun'}, '⚙ Setting'),
+        h('button', {class:'tombol garis', onclick:aturFoto}, 'Ubah Foto'),
+        h('button', {class:'tombol garis', onclick:() => { S.layar = 'ganti'; render(); }}, 'Ganti Password'),
+        h('button', {class:'tombol gelap', onclick:async () => { try { await api.logout(); } catch { /* Keluar lokal saat offline. */ } finally { keluarLokal(); } }}, 'Logout'));
+    return h('div', {}, menu, h('section', {class:'kartu identitas-akun'}, avatar,
+        h('h2', {}, 'M-Grow'), h('small', {}, 'PT Multi Talent Universal'),
+        h('dl', {class:'detail-log'}, [['Nama Driver',p.nama],['NIP',p.nip],['Unit',p.jabatan],['Tahun Bergabung',p.tahun_bergabung]]
+            .map(([label,value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value || '—'))))),
+        S.pasang && h('button', {class:'tombol garis', onclick:async () => { await S.pasang.prompt(); S.pasang = null; render(); }}, 'Pasang aplikasi'),
+        !S.pasang && /iPhone|iPad|iPod/i.test(navigator.userAgent) && !navigator.standalone && h('p', {}, 'Untuk memasang aplikasi, pilih Bagikan lalu Tambah ke Layar Utama.'));
+}
 
-    return h('div', {},
-        h('div', { class: 'kartu' },
-            h('h2', {}, p?.nama || '-'),
-            h('div', { class: 'muted' }, `${p?.jabatan || ''} · NIP ${p?.nip || '-'}`)),
-        !terpasang && S.pasang
-            ? h('div', { class: 'kartu' }, h('strong', {}, 'Pasang aplikasi'), h('p', { class: 'muted' }, 'Tambahkan ke layar utama agar terbuka seperti aplikasi biasa.'),
-                h('button', { class: 'tombol', type: 'button', onclick: async () => { S.pasang.prompt(); await S.pasang.userChoice; S.pasang = null; render(); } }, 'Pasang di layar utama'))
-            : null,
-        !terpasang && ios
-            ? h('div', { class: 'kartu' }, h('strong', {}, 'Pasang di iPhone'), h('p', { class: 'muted' }, 'Ketuk tombol Bagikan di Safari, lalu pilih "Tambah ke Layar Utama".'))
-            : null,
-        h('div', { class: 'kartu' },
-            h('button', { class: 'tombol garis', type: 'button', onclick: () => { S.layar = 'ganti'; render(); } }, 'Ganti Password'),
-            h('button', { class: 'tombol gelap', type: 'button', onclick: async () => { try { await api.logout(); } catch { /* tetap keluar */ } keluarLokal(); } }, 'Keluar')),
-    );
+function aturFoto() {
+    bukaSheet('Ubah Foto');
+    const profil = S.profil;
+    const input = h('input', {type:'file', accept:'image/jpeg,image/png', 'aria-label':'Foto profil'});
+    async function simpan(hapus) {
+        if (S.mengirim) return;
+        if (!hapus && !input.files.length) return toast('Pilih foto terlebih dahulu.', 'err');
+        S.mengirim = true;
+        try {
+            const form = new FormData();
+            if (!hapus) form.append('foto', input.files[0]);
+            const hasil = hapus ? await api.hapusFoto() : await api.ubahFoto(form);
+            profil.ada_foto = hasil.ada_foto;
+            tutupSheet(true);
+            render();
+        } catch (e) { toast(e.message, 'err'); } finally { S.mengirim = false; }
+    }
+    isiSheet(h('p', {}, 'Pilih JPG atau PNG, maksimal 2 MB.'), input,
+        h('button', {class:'tombol', onclick:() => simpan(false)}, 'Simpan foto'),
+        profil.ada_foto && h('button', {class:'tombol garis', onclick:() => simpan(true)}, 'Hapus foto'));
 }
 
 function layarUtama() {
@@ -636,22 +713,35 @@ async function alurOrder(tahap) {
         const aksi = h('div', { class: 'aksi' });
         isiSheet(langkah(2), area, galat, aksi);
 
-        const batal = h('button', { class: 'tombol garis', type: 'button', onclick: () => { matikanKamera(); tahapLokasi(); } }, 'Kembali');
+        const batal = h('button', { class: 'tombol garis', type: 'button', onclick: () => { matikanKamera(); tahapTujuan(); } }, 'Kembali');
         const tampilGalat = (t) => { galat.textContent = t; galat.classList.remove('hidden'); };
 
-        const jadikanBlob = (sumber, lebar, tinggi) => new Promise((resolve) => {
+        const jadikanBlob = async (sumber, lebar, tinggi) => {
             const { lebar: w, tinggi: t } = ukuranTerskala(lebar, tinggi, 1024);
             const kanvas = document.createElement('canvas');
             kanvas.width = w; kanvas.height = t;
-            kanvas.getContext('2d').drawImage(sumber, 0, 0, w, t);
-            kanvas.toBlob((b) => resolve(b), 'image/jpeg', 0.82);
-        });
+            const ctx = kanvas.getContext('2d');
+            ctx.drawImage(sumber, 0, 0, w, t);
+            const jpeg = () => new Promise(resolve => kanvas.toBlob(resolve, 'image/jpeg', 0.82));
+            const asli = await jpeg();
+            const px = Math.max(14, Math.round(w / 32));
+            ctx.fillStyle = '#191923dc';
+            ctx.fillRect(0, t - px * 4, w, px * 4);
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold ' + px + 'px sans-serif';
+            ctx.fillText('M-Grow', px / 2, t - px * 2.7);
+            ctx.font = Math.round(px * .75) + 'px sans-serif';
+            ctx.fillText(new Date(Date.now() + S.offset).toLocaleString('id-ID', {timeZone:'Asia/Jakarta'}), px / 2, t - px * 1.6);
+            ctx.fillText(formatKoordinat(o.posisi.latitude, o.posisi.longitude), px / 2, t - px * .5);
+            return { asli, preview: await jpeg() };
+        };
 
         // Posisi diambil SAAT selfie diambil, bukan hanya saat kamera dibuka
         const terimaFoto = (blob) => {
-            if (!blob) return tampilGalat('Gagal memproses foto. Coba lagi.');
-            o.blob = blob;
-            o.url = URL.createObjectURL(blob);
+            if (sheet !== s || !area.isConnected) return;
+            if (!blob.asli || !blob.preview) return tampilGalat('Gagal memproses foto. Coba lagi.');
+            o.blob = blob.asli;
+            o.url = URL.createObjectURL(blob.preview);
             tahapHasil();
         };
 
@@ -671,17 +761,24 @@ async function alurOrder(tahap) {
             aksi.replaceChildren(batal, h('button', { class: 'tombol', type: 'button', onclick: () => input.click() }, 'Buka Kamera'), input);
         };
 
+        aksi.replaceChildren(batal);
         if (!navigator.mediaDevices?.getUserMedia) return modeCadangan('Kamera langsung tidak tersedia di browser ini. Gunakan tombol di bawah.');
         try {
-            o.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+            if (sheet !== s || !area.isConnected) {
+                stream.getTracks().forEach(track => track.stop());
+                return;
+            }
+            o.stream = stream;
         } catch {
+            if (sheet !== s || !area.isConnected) return;
             return modeCadangan('Izin kamera ditolak. Izinkan kamera untuk situs ini, atau gunakan tombol di bawah.');
         }
         if (sheet !== s) return matikanKamera();
 
         const video = h('video', { playsinline: true, muted: true, autoplay: true });
         video.srcObject = o.stream;
-        area.replaceChildren(video, h('div', { class: 'pemandu' }));
+        area.replaceChildren(video);
         try { await video.play(); } catch { /* beberapa browser memulai otomatis */ }
 
         const ambil = h('button', { class: 'tombol', id: 'ambil-foto', type: 'button' }, 'Ambil Foto');
@@ -775,7 +872,7 @@ function alurIzin() {
 
     function tahapDetail(kategori) {
         const galat = kotakGalat();
-        const kirimBtn = h('button', { class: 'tombol', id: 'kirim-izin', type: 'button', disabled: kategori !== 'sakit' || wajibSkd }, 'Kirim');
+        const kirimBtn = h('button', { class: 'tombol', id: 'kirim-izin', type: 'button', disabled: true }, 'Kirim');
         const kembali = h('button', { class: 'tombol garis', type: 'button', onclick: tahapPilih }, 'Kembali');
         let isi;
         let ambilNilai;
@@ -784,6 +881,12 @@ function alurIzin() {
             s.judul.textContent = 'Izin: Sakit';
             const input = h('input', { type: 'file', id: 'skd', accept: 'image/jpeg,image/png,application/pdf', class: 'hidden' });
             const nama = h('div', { class: 'muted', id: 'nama-skd' }, 'Belum ada berkas dipilih.');
+            const alasan = h('textarea', {id:'keterangan-sakit', required:true, maxlength:1000});
+            const validasi = () => {
+                const file = input.files?.[0];
+                kirimBtn.disabled = !alasan.value.trim() || (file ? !!validasiLampiran(file) : wajibSkd);
+            };
+            alasan.oninput = validasi;
             const pilih = h('button', { class: 'tombol garis', id: 'pilih-skd', type: 'button', onclick: () => input.click() }, 'Pilih foto/PDF SKD');
             input.addEventListener('change', () => {
                 const berkas = input.files?.[0];
@@ -797,10 +900,10 @@ function alurIzin() {
                     return;
                 }
                 nama.textContent = `${berkas.name} (${Math.max(1, Math.round(berkas.size / 1024))} KB)`;
-                kirimBtn.disabled = false;
+                validasi();
             });
-            isi = [h('p', { class: 'muted' }, (wajibSkd ? 'SKD wajib.' : 'SKD opsional.') + ' Format JPG, PNG, atau PDF, maksimal 5 MB.'), pilih, nama, input];
-            ambilNilai = () => ({ kategori, kunci, lampiran: input.files?.[0] });
+            isi = [h('p', { class: 'muted' }, (wajibSkd ? 'SKD wajib.' : 'SKD opsional.') + ' Format JPG, PNG, atau PDF, maksimal 5 MB.'), pilih, nama, input, h('label', {for:alasan.id}, 'Keterangan sakit (wajib)'), alasan];
+            ambilNilai = () => ({ kategori, kunci, alasan:alasan.value.trim(), lampiran: input.files?.[0] });
         } else {
             s.judul.textContent = kategori === 'libur' ? 'Ajukan libur' : 'Izin: Lain-lain';
             const tanggal = h('input', { type: 'date', id: 'tanggal-libur', min: S.ringkasan.tanggal, value: S.ringkasan.tanggal });
@@ -814,7 +917,7 @@ function alurIzin() {
             isi = [
                 ...(kategori === 'libur' ? [h('label', { for: 'tanggal-libur' }, 'Tanggal libur'), tanggal] : []),
                 h('label', { for: 'alasan' }, 'Alasan (wajib)'), alasan, hitung,
-                h('div', { class: 'info', id: 'catatan-izin' }, kategori === 'libur' || S.ringkasan?.wajib_pengganti === false ? 'Admin akan meninjau pengajuan Anda.' : CATATAN_IZIN_LAIN),
+                h('div', { class: 'info', id: 'catatan-izin' }, kategori === 'libur' ? 'Libur langsung tercatat.' : S.ringkasan?.wajib_pengganti === false ? 'Admin akan meninjau pengajuan Anda.' : CATATAN_IZIN_LAIN),
             ];
             ambilNilai = () => ({ kategori, kunci, alasan: alasan.value.trim(), tanggal: kategori === 'libur' ? tanggal.value : null });
         }
@@ -841,12 +944,32 @@ window.addEventListener('online', () => { S.online = true; if (S.layar === 'utam
 window.addEventListener('offline', () => { S.online = false; if (S.layar === 'utama') render(); });
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.pasang = e; if (S.layar === 'utama' && S.tab === 'akun') render(); });
 
-// Saat aplikasi kembali dibuka dari latar belakang: segarkan catatan hari ini dan status izin
-document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState === 'visible' && S.layar === 'utama' && S.online && !S.mengirim && !sheet) {
-        try { await muatRingkasan(); if (['beranda', 'hari'].includes(S.tab)) render(); } catch { /* sesi ditangani saatTidakSah */ }
-    }
-});
+// Perbarui status saat panel driver terbuka tanpa mengganggu dialog atau filter.
+let menyegarkan = false;
+async function segarkanAktivitas() {
+    if (document.visibilityState !== 'visible' || S.layar !== 'utama' || !S.online || sheet ||
+        S.mengirim || menyegarkan || S.tab === 'akun' || document.activeElement?.matches('input, select')) return;
+    const tab = S.tab;
+    const token = simpan.ambil(KUNCI_TOKEN);
+    const permintaan = [riwayatRequest, izinRequest];
+    menyegarkan = true;
+    try {
+        const data = tab === 'riwayat' ? await api.riwayat(S.bulan) :
+            tab === 'izin' ? await api.daftarIzin(S.filterIzin) : await api.ringkasan();
+        if (tab !== S.tab || token !== simpan.ambil(KUNCI_TOKEN) || sheet ||
+            permintaan[0] !== riwayatRequest || permintaan[1] !== izinRequest) return;
+        if (tab === 'riwayat') S.riwayat = data;
+        else if (tab === 'izin') S.izinPage = data;
+        else {
+            S.ringkasan = data;
+            S.offset = hitungOffset(data.waktu_server, Date.now());
+        }
+        render();
+    } catch { /* Ulangi pada penyegaran berikutnya. */ }
+    finally { menyegarkan = false; }
+}
+document.addEventListener('visibilitychange', segarkanAktivitas);
+setInterval(segarkanAktivitas, 30000);
 
 /* ---------------------------------------------------------------- mulai */
 async function mulai() {

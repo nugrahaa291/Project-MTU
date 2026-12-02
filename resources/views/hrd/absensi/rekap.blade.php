@@ -8,7 +8,7 @@
             <p class="text-sm text-gray-500">Pantau kehadiran, keterlambatan, hari kerja, dan jadwal libur driver secara terintegrasi.</p>
         </div>
         <div id="rekap-export-actions" class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('admin.absensi.index') }}" data-arsip-absensi class="btn btn-outline btn-sm">Arsip & catatan manual</a>
+            <a href="{{ route('admin.absensi.index') }}" data-catat-absensi class="btn btn-outline btn-sm">Catat manual</a>
             <a href="{{ request()->fullUrlWithQuery(['export' => 'excel']) }}" class="btn btn-outline btn-sm">
                 &darr; Unduh Excel
             </a>

@@ -105,10 +105,8 @@ class KegiatanAbsensiTest extends TestCase
         $header = $this->masukApi();
         $this->kirim('standby', $header, ['kunci' => $this->kunci()])->assertNotFound();
         $this->kirim('izin', $header, ['kunci' => $this->kunci(), 'kategori' => 'libur', 'tanggal' => '2026-11-16', 'alasan' => 'Acara keluarga'])
-            ->assertCreated()->assertJsonPath('kegiatan.tanggal', '2026-11-16')->assertJsonPath('kegiatan.status', 'menunggu');
-        $izin = KegiatanAbsensi::sole();
-        $this->actingAs($this->admin())->post(route('admin.izin.setujui', $izin))->assertSessionHas('success');
-        $this->assertSame(StatusKegiatan::Disetujui, $izin->fresh()->status);
+            ->assertCreated()->assertJsonPath('kegiatan.tanggal', '2026-11-16')->assertJsonPath('kegiatan.status', 'tercatat');
+
     }
 
     public function test_driver_bisa_ditugaskan_lagi_setelah_bukti_selesai_dikirim(): void
@@ -337,7 +335,7 @@ class KegiatanAbsensiTest extends TestCase
         }
         Absensi::create(['karyawan_id' => $driver->id, 'tanggal' => '2026-11-14', 'status' => 'hadir']);
         \App\Models\Pengaturan::simpan('wajib_skd', '0', 'absensi');
-        $this->kirim('izin', $header, ['kunci' => $this->kunci(), 'kategori' => 'sakit'])->assertCreated();
+        $this->kirim('izin', $header, ['kunci' => $this->kunci(), 'kategori' => 'sakit', 'alasan' => 'Demam'])->assertCreated();
         $this->app['auth']->forgetGuards();
         $this->actingAs($this->admin());
         foreach ($keputusan as $tujuan) {
@@ -366,7 +364,7 @@ class KegiatanAbsensiTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-11-15 01:00', 'Asia/Jakarta'));
         $this->kirim('order', $header, $akhir)->assertCreated();
         $this->kirim('order', $header, $akhir)->assertOk()->assertJsonPath('duplikat', true);
-        $this->getJson('/api/aktivitas', $header)->assertJsonCount(0, 'data');
+        $this->getJson('/api/aktivitas', $header)->assertJsonCount(2, 'data');
         $this->getJson('/api/aktivitas/ringkasan', $header)->assertJsonCount(2, 'pemeriksaan_order.0.bukti');
         $url = route('admin.order.putuskan', $awal['order_id']);
         $data = ['revisi' => 2, 'tahap' => 'selesai', 'aksi' => 'setujui', 'gabungan' => 1];
@@ -438,7 +436,7 @@ class KegiatanAbsensiTest extends TestCase
         $this->assertSame(1, $baris['hadir']);
         $this->assertSame(0, $baris['order']);
         $this->assertSame(0, $baris['alpa']);
-        $this->actingAs($driver->user)->getJson('/api/aktivitas')->assertJsonCount(1, 'data')->assertJsonPath('data.0.tahap_order', 'berangkat');
+        $this->actingAs($driver->user)->getJson('/api/aktivitas')->assertJsonCount(2, 'data')->assertJsonPath('data.0.status', 'ditolak');
         $this->getJson('/api/aktivitas/ringkasan')->assertJsonPath('pemeriksaan_order.0.bukti.1.alasan_penolakan', 'Foto di tujuan tidak jelas');
     }
 
@@ -461,11 +459,39 @@ class KegiatanAbsensiTest extends TestCase
         $this->assertSame(0, KegiatanAbsensi::count());
     }
 
+    public function test_foto_profil_bisa_diganti_dan_dihapus_hanya_oleh_pemilik(): void
+    {
+        $driver = $this->karyawan();
+        $header = $this->masukApi($driver);
+        $url = '/api/profil/foto';
+        $this->postJson($url, ['foto' => $this->png()], $header)->assertOk();
+        $awal = $driver->fresh()->foto_profil;
+        $this->get($url, $header)->assertOk();
+        $this->postJson($url, ['foto' => $this->png()], $header)->assertOk();
+        Storage::disk('local')->assertMissing($awal);
+        $path = $driver->fresh()->foto_profil;
+        $lain = $this->masukApi($this->karyawan());
+        $this->get($url, $lain)->assertNotFound();
+        $this->deleteJson($url, [], $lain)->assertOk();
+        Storage::disk('local')->assertExists($path);
+        $this->deleteJson($url, [], $this->masukApi($driver))->assertOk();
+        Storage::disk('local')->assertMissing($path);
+    }
+
+    public function test_selfie_order_hanya_dapat_diakses_driver_pemilik(): void
+    {
+        $header = $this->masukApi();
+        $id = $this->kirim('order', $header, $this->dataOrder())->assertCreated()->json('kegiatan.id');
+        $url = "/api/aktivitas/order/$id/foto";
+        $this->get($url, $header)->assertOk();
+        $this->get($url, $this->masukApi($this->karyawan()))->assertNotFound();
+    }
+
     public function test_izin_sakit_dengan_skd_valid_tersimpan_privat(): void
     {
         $k = $this->karyawan();
-        $this->kirim('izin', $this->masukApi($k), ['kunci' => $this->kunci(), 'kategori' => 'sakit', 'lampiran' => $this->pdf('skd.pdf')])
-            ->assertCreated()->assertJsonPath('kegiatan.status', 'tercatat')->assertJsonPath('kegiatan.ada_lampiran', true);
+        $this->kirim('izin', $this->masukApi($k), ['kunci' => $this->kunci(), 'kategori' => 'sakit', 'alasan' => 'Demam', 'lampiran' => $this->pdf('skd.pdf')])
+            ->assertCreated()->assertJsonPath('kegiatan.status', 'menunggu')->assertJsonPath('kegiatan.ada_lampiran', true);
 
         $c = KegiatanAbsensi::firstOrFail();
         $this->assertStringStartsWith('izin/'.$k->id.'/2026-11-14/skd-', $c->lampiran);
@@ -473,8 +499,12 @@ class KegiatanAbsensiTest extends TestCase
         Storage::disk('local')->assertExists($c->lampiran);
         $this->assertStringNotContainsString('skd.pdf', $c->lampiran); // nama dari pengguna tidak dipakai
 
+        $this->actingAs($this->admin())->get(route('admin.izin.index'))->assertOk()->assertSee('Lihat SKD');
+        $this->post(route('admin.izin.setujui', $c))->assertSessionHas('success');
+        $this->assertSame(StatusKegiatan::Disetujui, $c->fresh()->status);
+
         // SKD berupa foto juga boleh
-        $this->kirim('izin', $this->masukApi($k), ['kunci' => $this->kunci(), 'kategori' => 'sakit', 'lampiran' => $this->png('skd.png')])
+        $this->kirim('izin', $this->masukApi($k), ['kunci' => $this->kunci(), 'kategori' => 'sakit', 'alasan' => 'Demam', 'lampiran' => $this->png('skd.png')])
             ->assertCreated();
     }
 
@@ -486,7 +516,7 @@ class KegiatanAbsensiTest extends TestCase
         $kosong = UploadedFile::fake()->createWithContent('skd.pdf', '');
 
         foreach (['PDF palsu (isi teks)' => $palsuPdf, 'skrip PHP' => $skrip, 'berkas kosong' => $kosong] as $nama => $berkas) {
-            $this->kirim('izin', $header, ['kunci' => $this->kunci(), 'kategori' => 'sakit', 'lampiran' => $berkas])
+            $this->kirim('izin', $header, ['kunci' => $this->kunci(), 'kategori' => 'sakit', 'alasan' => 'Demam', 'lampiran' => $berkas])
                 ->assertStatus(422);
         }
 
@@ -600,7 +630,7 @@ class KegiatanAbsensiTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/aktivitas?bulan=2026-11', $header)->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('ringkasan.order', 1)->assertJsonMissingPath('ringkasan.standby')
-            ->assertJsonCount(1, 'absensi_lama'); // riwayat lama tetap terbaca
+            ->assertJsonMissingPath('absensi_lama');
 
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/aktivitas?bulan=bukan-bulan', $header)->assertStatus(422);

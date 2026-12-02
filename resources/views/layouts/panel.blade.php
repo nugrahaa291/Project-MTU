@@ -8,6 +8,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="/password-visibility.css">
+    <script defer src="/password-visibility.js"></script>
 </head>
 <body>
 @php
@@ -58,7 +60,10 @@
     }
 @endphp
 
-<div class="min-h-screen lg:flex">
+@if ($user->isAdmin() || $user->isHrd())
+<section class="desktop-required"><h1>Panel Admin &amp; HRD</h1><p>Buka panel pada layar desktop untuk melanjutkan.</p><a class="btn btn-outline" href="{{ route('lowongan.index') }}">Dashboard publik</a></section>
+@endif
+<div class="min-h-screen lg:flex {{ $user->isAdmin() || $user->isHrd() ? 'desktop-panel' : '' }}">
     {{-- SIDEBAR --}}
     <aside id="sidebar" class="hidden w-full shrink-0 bg-ink text-gray-300 lg:block lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:overflow-y-auto lg:w-64">
         <div class="px-6 py-5"><x-merek class="mgrow-dark" /></div>
