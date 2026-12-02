@@ -552,6 +552,34 @@ class KegiatanAbsensiTest extends TestCase
 
     /* ----------------------------------------------------- ringkasan/riwayat */
 
+    public function test_riwayat_izin_dan_skd_dibatasi_ke_driver_pemilik(): void
+    {
+        $saya = $this->karyawan();
+        $lain = $this->karyawan();
+        foreach ([$saya, $lain] as $pegawai) {
+            for ($hari = 1; $hari <= 8; $hari++) {
+                $izin = $pegawai->kegiatan()->create([
+                    'jenis' => 'izin', 'kategori_izin' => 'sakit', 'status' => 'tercatat',
+                    'tanggal' => sprintf('2026-11-%02d', $hari), 'dicatat_pada' => now(),
+                    'kunci' => $this->kunci(), 'lampiran' => 'surat/skd.pdf',
+                ]);
+            }
+            if ($pegawai->is($saya)) {
+                $milikSaya = $izin->id;
+            }
+        }
+        Storage::disk('local')->put('surat/skd.pdf', 'contoh');
+        $header = $this->masukApi($saya);
+        $url = '/api/aktivitas/izin';
+        $this->getJson($url, $header)->assertOk()->assertJsonCount(7, 'data')
+            ->assertJsonPath('meta.total', 8)->assertJsonPath('data.0.id', $milikSaya);
+        $this->getJson($url.'?page=2', $header)->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson($url.'?kategori=sakit&tanggal=2026-11-03', $header)->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson($url.'?kategori=libur', $header)->assertOk()->assertJsonCount(0, 'data');
+        $this->get($url."/{$milikSaya}/skd", $header)->assertOk()->assertDownload();
+        $this->get($url."/{$izin->id}/skd", $header)->assertNotFound();
+    }
+
     public function test_ringkasan_dan_riwayat_hanya_milik_karyawan_yang_login(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-14 07:32:05', 'Asia/Jakarta'));

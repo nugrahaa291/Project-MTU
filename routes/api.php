@@ -26,6 +26,8 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'role:karyawan'])->group(functi
             Route::get('/ringkasan', [Api\AktivitasController::class, 'ringkasan']);
             Route::post('/order/{order}/{tahap}/klarifikasi', [Api\AktivitasController::class, 'klarifikasi'])->whereIn('tahap', ['berangkat', 'selesai']);
             Route::post('/order', [Api\AktivitasController::class, 'order']);
+            Route::get('/izin', [Api\AktivitasController::class, 'daftarIzin']);
+            Route::get('/izin/{id}/skd', [Api\AktivitasController::class, 'skd'])->whereNumber('id');
             Route::post('/izin', [Api\AktivitasController::class, 'izin']);
             Route::get('/', [Api\AktivitasController::class, 'riwayat']);
         });

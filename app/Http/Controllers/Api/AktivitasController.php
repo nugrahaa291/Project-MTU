@@ -73,6 +73,33 @@ class AktivitasController extends Controller
         ]);
     }
 
+    public function daftarIzin(Request $request)
+    {
+        $filter = $request->validate([
+            'kategori' => ['nullable', Rule::enum(KategoriIzin::class)],
+            'tanggal' => ['nullable', 'date_format:Y-m-d'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $izin = $request->user()->karyawan->kegiatan()->where('jenis', 'izin')
+            ->with(['pengganti', 'pemutus'])
+            ->when($filter['kategori'] ?? null, fn ($q, $v) => $q->where('kategori_izin', $v))
+            ->when($filter['tanggal'] ?? null, fn ($q, $v) => $q->whereDate('tanggal', $v))
+            ->orderByDesc('tanggal')->orderByDesc('dicatat_pada')->orderByDesc('id')->paginate(7);
+
+        return KegiatanResource::collection($izin);
+    }
+
+    public function skd(Request $request, int $id)
+    {
+        $izin = $request->user()->karyawan->kegiatan()->where('jenis', 'izin')
+            ->where('kategori_izin', 'sakit')->findOrFail($id);
+        $disk = Storage::disk('local');
+        abort_unless($izin->lampiran && $disk->exists($izin->lampiran), 404);
+
+        return $disk->download($izin->lampiran, 'SKD-'. $id .'.'.pathinfo($izin->lampiran, PATHINFO_EXTENSION),
+            ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function order(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -176,7 +203,7 @@ class AktivitasController extends Controller
         $rentang = [$awal->toDateString(), $awal->endOfMonth()->toDateString()];
         $karyawan = $request->user()->karyawan;
 
-        $baru = KegiatanAbsensi::with('pengganti')->whereIn('jenis', ['order', 'izin'])
+        $baru = KegiatanAbsensi::with(['pengganti', 'pemutus'])->whereIn('jenis', ['order', 'izin'])
             ->where(fn ($q) => $q->whereNull('tahap_order')->orWhere('status', StatusKegiatan::Disetujui->value))
             ->where('karyawan_id', $karyawan->id)
             ->whereDate('tanggal', '>=', $rentang[0])->whereDate('tanggal', '<=', $rentang[1])

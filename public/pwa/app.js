@@ -78,20 +78,28 @@ async function muatRingkasan() {
     S.offset = hitungOffset(S.ringkasan.waktu_server, Date.now());
 }
 
+let riwayatRequest = 0;
 async function muatRiwayat() {
+    const request = ++riwayatRequest;
     S.bulan ||= bulanSekarang(new Date(Date.now() + S.offset), S.ringkasan?.zona_waktu);
     S.riwayat = null;
     render();
     try {
-        S.riwayat = await api.riwayat(S.bulan);
+        const bulan = S.bulan;
+        const hasil = await api.riwayat(bulan);
+        if (request !== riwayatRequest) return;
+        S.riwayat = hasil;
     } catch (e) {
-        toast(e.message, 'err');
-        S.riwayat = { ringkasan: {}, data: [], absensi_lama: [] };
+        if (request !== riwayatRequest) return;
+        S.riwayat = { error: e.message };
     }
     if (S.layar === 'utama' && S.tab === 'riwayat') render();
 }
 
 function keluarLokal(pesan = '') {
+    izinRequest++;
+    riwayatRequest++;
+    S.izinPage = null;
     tutupSheet(true);
     simpan.hapus(KUNCI_TOKEN);
     Object.assign(S, { layar: 'login', tab: 'beranda', profil: null, ringkasan: null, riwayat: null, bulan: null, notice: pesan, mengirim: false });
@@ -249,13 +257,6 @@ function tabBeranda() {
     const r = S.ringkasan;
     const sekarang = new Date(Date.now() + S.offset);
 
-    const hariIni = r?.hari_ini ?? [];
-    const daftarHariIni = hariIni.length
-        ? hariIni.map(barisKegiatan)
-        : h('div', { class: 'muted' }, 'Belum ada aktivitas. Ketuk Absen untuk mencatat kegiatan pertama.');
-
-    const izin = (r?.izin_lainnya ?? []).slice(0, 3);
-
     return h('div', {},
         h('div', { class: 'kartu kartu-jam' },
             h('div', { class: 'tgl' }, formatTanggalPanjang(sekarang, r?.zona_waktu)),
@@ -268,25 +269,10 @@ function tabBeranda() {
                 h('div', {}, h('small', {}, 'Pemberi instruksi: ' + t.pemberi_instruksi), h('div', {}, t.instruksi))))
                 : h('p', { class: 'muted' }, r ? 'Belum ada jadwal order.' : 'Jadwal belum dimuat.')),
         h('div', { class: 'aksi-beranda' },
-            h('button', { class: 'tombol garis', type: 'button', onclick: () => { S.tab = 'riwayat'; muatRiwayat(); } }, 'Aktivitas'),
-            h('button', { class: 'tombol garis', type: 'button', id: 'pilih-izin', disabled: !S.online || !r, onclick: alurIzin }, 'Izin'),
+            h('button', { class: 'tombol garis', type: 'button', id: 'aktivitas-hari-ini', onclick: () => { S.tab = 'hari'; render(); } }, 'Aktivitas Hari Ini'),
+            h('button', { class: 'tombol garis', type: 'button', id: 'pilih-izin', disabled: !S.online || !r, onclick: () => { S.tab = 'izin'; S.filterIzin = filterAwal(); muatIzin(); } }, 'Izin'),
             h('button', { class: 'tombol besar tombol-absen', id: 'tombol-absen', type: 'button', disabled: !S.online || !r, onclick: bukaMenuOrder }, 'Absen')),
         (r?.pemeriksaan_order ?? []).map(kartuPemeriksaan),
-        r ? h('div', { class: 'kartu' },
-            h('strong', {}, ({ kerja: 'Hari ini dijadwalkan kerja', libur: 'Libur terjadwal' })[r.jadwal] ?? 'Jadwal belum tersedia'),
-            r.jadwal === 'libur' ? h('p', {}, 'Libur sudah tercatat di jadwal.') : null,
-            (r.menggantikan ?? []).map(nama => h('p', {}, 'Penugasan pengganti untuk ' + nama))) : null,
-        h('div', { class: 'kartu', id: 'kartu-hari-ini' }, h('div', { class: 'judul-baris' }, h('h2', {}, 'Aktivitas hari ini'), h('span', { class: 'muted' }, `${hariIni.length} catatan`)), daftarHariIni),
-        izin.length
-            ? h('div', { class: 'kartu', id: 'kartu-izin' },
-                h('div', { class: 'muted judul-kartu' }, 'Pengajuan izin'),
-                izin.map((k) => {
-                    const t = ringkasKegiatan(k);
-                    return h('div', { class: 'item-riwayat' },
-                        h('div', {}, h('div', { class: 't' }, formatTanggalPendek(k.tanggal)), h('div', { class: 'j' }, t.rinci)),
-                        h('span', { class: `lencana ${t.warna}` }, k.status_label));
-                }))
-            : null,
 
     );
 }
@@ -325,31 +311,109 @@ function jawabKlarifikasi(order, bukti) {
         h('label', { for: file.id }, 'Lampiran tambahan (opsional, JPG/PNG/PDF, maks. 5 MB)'), file, galat, tombol);
 }
 
-function tabRiwayat() {
-    const bulan = S.bulan;
-    const saatIni = bulanSekarang(new Date(Date.now() + S.offset), S.ringkasan?.zona_waktu);
-    const nav = h('div', { class: 'bulan-bar' },
-        h('button', { class: 'tombol garis kecil', type: 'button', onclick: () => { S.bulan = geserBulan(bulan, -1); muatRiwayat(); } }, '‹'),
-        h('strong', {}, namaBulan(bulan)),
-        h('button', { class: 'tombol garis kecil', type: 'button', disabled: bulan >= saatIni, onclick: () => { S.bulan = geserBulan(bulan, 1); muatRiwayat(); } }, '›'));
+function kembaliBeranda() {
+    return h('button', { class: 'tombol garis kecil', onclick: () => { S.tab = 'beranda'; render(); } }, '‹ Beranda');
+}
 
-    if (!S.riwayat) return h('div', {}, nav, h('div', { class: 'kartu muted' }, 'Memuat riwayat...'));
+function aktivitasHariIni() {
+    const r = S.ringkasan;
+    const rows = r?.hari_ini ?? [];
+    return h('section', { class: 'kartu', id: 'kartu-hari-ini' }, kembaliBeranda(), h('h2', {}, 'Aktivitas Hari Ini'),
+        r?.tanggal && h('p', { class: 'muted' }, formatTanggalPendek(r.tanggal)),
+        r?.jadwal && h('p', {}, r.jadwal === 'libur' ? 'Libur terjadwal' : 'Hari ini dijadwalkan kerja'),
+        (r?.menggantikan ?? []).map(n => h('p', {}, 'Penugasan pengganti untuk ' + n)),
+        rows.length ? rows.map(barisKegiatan) : h('p', { class: 'muted' }, 'Belum ada aktivitas hari ini.'));
+}
 
-    const chip = Object.entries(S.riwayat.ringkasan || {}).map(([j, n]) => h('span', { class: 'lencana slate' }, `${j} ${n}`));
-    const perTanggal = new Map();
-    for (const k of S.riwayat.data || []) {
-        if (!perTanggal.has(k.tanggal)) perTanggal.set(k.tanggal, []);
-        perTanggal.get(k.tanggal).push(barisKegiatan(k));
+function filterAwal() { return { kategori: '', tanggal: '', page: 1 }; }
+
+async function muatIzin() {
+    const filter = { ...S.filterIzin };
+    const request = ++izinRequest;
+    S.izinPage = null;
+    render();
+    try {
+        const hasil = await api.daftarIzin(filter);
+        if (request === izinRequest) S.izinPage = hasil;
+    } catch (e) {
+        if (request === izinRequest) S.izinPage = { error: e.message };
     }
-    const baris = [...perTanggal].map(([tanggal, daftar]) => h('section', {}, h('h3', { class: 'tanggal-grup' }, formatTanggalPendek(tanggal)), daftar));
-    const lama = (S.riwayat.absensi_lama || []).map((a) => h('div', { class: 'item-riwayat' },
-        h('div', {}, h('div', { class: 't' }, formatTanggalPendek(a.tanggal)),
-            h('div', { class: 'j' }, a.jam_masuk ? `Masuk ${formatJam(a.jam_masuk)} · Pulang ${formatJam(a.jam_pulang)}` : (a.keterangan || 'Dicatat Admin'))),
-        h('span', { class: `lencana ${warnaStatus(a.status)}` }, a.status_label)));
+    if (S.tab === 'izin') render();
+}
+let izinRequest = 0;
 
-    return h('div', {}, nav, chip.length ? h('div', { class: 'ringkas' }, chip) : null,
-        h('div', { class: 'kartu' }, baris.length ? baris : h('div', { class: 'muted' }, 'Belum ada catatan pada bulan ini.')),
-        lama.length ? h('div', { class: 'kartu' }, h('div', { class: 'muted judul-kartu' }, 'Riwayat absensi lama (masuk/pulang)'), lama) : null);
+function detailCatatan(k) {
+    const lama = k.jenis === 'arsip';
+    const judul = lama ? 'Riwayat absensi lama' : ringkasKegiatan(k).judul;
+    bukaSheet(judul);
+    const info = [
+        ['Tanggal', formatTanggalPendek(k.tanggal) + ' ' + k.tanggal.slice(0, 4)], ['Waktu', k.jam], ['Masuk', k.jam_masuk], ['Pulang', k.jam_pulang],
+        ['Tujuan', k.tujuan], ['Lokasi HP', k.nama_lokasi], ['Koordinat', k.lokasi_aktual && formatKoordinat(k.lokasi_aktual.latitude, k.lokasi_aktual.longitude)],
+        ['Jarak kantor', k.jarak_kantor_meter != null && k.jarak_kantor_meter + ' m'],
+        ['Alasan', k.alasan], ['Keterangan', k.keterangan], ['Driver pengganti', k.pengganti],
+        ['Admin', k.admin || (k.kategori_izin === 'sakit' && 'Belum ada keputusan Admin')],
+        ['Waktu keputusan', k.diputuskan_pada && new Date(k.diputuskan_pada).toLocaleString('id-ID', {timeZone:'Asia/Jakarta'})],
+        ['Alasan penolakan', k.alasan_penolakan],
+    ];
+    const skd = h('button', { class: 'tombol garis', onclick: async () => {
+        skd.disabled = true;
+        try {
+            const blob = await api.skd(k.id);
+            const url = URL.createObjectURL(blob);
+            const ext = ({'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf'})[blob.type] || 'bin';
+            h('a', { href: url, download: 'SKD-' + k.id + '.' + ext }).click();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        } catch (e) { toast(e.message, 'err'); } finally { skd.disabled = false; }
+    } }, 'Unduh SKD');
+    isiSheet(h('span', { class: 'lencana slate' }, k.status_label),
+        h('dl', { class: 'detail-log' }, info.filter(([,v]) => v).map(([label,value]) =>
+            h('div', {}, h('dt', {}, label), h('dd', {}, value)))),
+        k.kategori_izin === 'sakit' && (k.ada_lampiran ? skd : h('p', { class: 'muted' }, 'SKD tidak dilampirkan.')));
+}
+
+function daftarRiwayat(izin) {
+    const f = izin ? S.filterIzin : S.filterRiwayat;
+    const update = () => izin ? muatIzin() : render();
+    const ubah = (key, value) => { f[key] = value; f.page = 1; update(); };
+    const kategori = izin ? {libur:'Libur', sakit:'Sakit', lainnya:'Lain-lain'} : {order:'Order', izin:'Izin', arsip:'Absensi lama'};
+    const select = h('select', { 'aria-label': 'Filter jenis', onchange: e => ubah('kategori', e.target.value) },
+        h('option', { value: '' }, izin ? 'Semua Status' : 'Semua jenis'),
+        Object.entries(kategori).map(([value,label]) => h('option', { value, selected: value === f.kategori }, label)));
+    const bulan = S.bulan;
+    const pindah = delta => { S.bulan = geserBulan(bulan, delta); f.page = 1; f.tanggal = ''; muatRiwayat(); };
+    const button = (label, action, disabled = false) => h('button', { class: 'tombol garis kecil', onclick: action, disabled }, label);
+    const nav = izin ? kembaliBeranda() : h('div', {class:'bulan-bar'}, button('‹', () => pindah(-1)), h('strong', {}, namaBulan(bulan)),
+        button('›', () => pindah(1), bulan >= bulanSekarang(new Date(Date.now() + S.offset), S.ringkasan?.zona_waktu)));
+    const filters = h('div', {class:'filter-log'}, select, h('input', {type:'date', 'aria-label':'Tanggal', value:f.tanggal,
+        min: izin ? null : bulan + '-01', max: izin ? null : new Date(Date.parse(geserBulan(bulan, 1) + '-01') - 86400000).toISOString().slice(0,10),
+        onchange:e => { if (e.target.validity.valid) ubah('tanggal', e.target.value); }}));
+    const data = izin ? S.izinPage : S.riwayat;
+    const root = h('div', {}, nav, h('h2', {}, izin ? 'Riwayat Izin' : 'Riwayat'), filters);
+    if (izin) root.append(h('button', {id:'ajukan-izin', class:'tombol', disabled: !S.online, onclick:alurIzin}, 'Ajukan izin'));
+    if (!data || data.error) {
+        root.append(h('p', {class:'muted'}, data?.error || 'Memuat riwayat…'));
+        if (data?.error) root.append(button('Coba lagi', izin ? muatIzin : muatRiwayat));
+        return root;
+    }
+    let rows = data.data || [];
+    if (!izin) {
+        rows = rows.concat((data.absensi_lama || []).map(a => ({...a, jenis:'arsip'})))
+            .filter(k => (!f.tanggal || k.tanggal === f.tanggal) && (!f.kategori || k.jenis === f.kategori))
+            .sort((a,b) => (b.tanggal + (b.jam || b.jam_masuk || '')).localeCompare(a.tanggal + (a.jam || a.jam_masuk || '')));
+        root.append(h('div', {class:'kartu kartu-jam statistik-log'}, ['izin','order'].map(j =>
+            h('div', {}, j === 'izin' ? 'Izin' : 'Order', h('strong', {}, rows.filter(k => k.jenis === j && k.tahap_order !== 'berangkat').length)))));
+    }
+    const pages = izin ? data.meta.last_page : Math.max(1, Math.ceil(rows.length / 7));
+    if (!izin) rows = rows.slice((f.page - 1)*7, f.page*7);
+    root.append(h('section', {class:'kartu daftar-log', id: izin ? 'kartu-izin' : 'daftar-riwayat'},
+        rows.length ? rows.map(k => h('button', {class:'baris-log', onclick:() => detailCatatan(k)},
+            h('small', {}, formatTanggalPendek(k.tanggal), !izin && ' · ' + formatJam(k.jam || k.jam_masuk)),
+            h('strong', {class: izin ? 'kategori-' + k.kategori_izin : ''}, izin ? (k.alasan || k.kategori_label) :
+                k.jenis === 'arsip' ? 'Riwayat absensi lama' : ringkasKegiatan(k).judul),
+            h('span', {class:'muted'}, k.status_label))) : h('p', {class:'muted'}, 'Tidak ada catatan sesuai filter.')));
+    if (pages > 1) root.append(h('div', {class:'bulan-bar'}, button('Sebelumnya', () => { f.page--; update(); }, f.page <= 1),
+        h('span', {}, f.page + ' / ' + pages), button('Berikutnya', () => { f.page++; update(); }, f.page >= pages)));
+    return root;
 }
 
 function tabAkun() {
@@ -375,8 +439,8 @@ function tabAkun() {
 }
 
 function layarUtama() {
-    const isi = S.tab === 'beranda' ? tabBeranda() : S.tab === 'riwayat' ? tabRiwayat() : tabAkun();
-    const tab = (id, ikon, label) => h('button', { class: S.tab === id ? 'aktif' : '', type: 'button', onclick: () => { S.tab = id; if (id === 'riwayat') muatRiwayat(); else render(); } }, h('span', { class: 'ik' }, ikon), label);
+    const isi = S.tab === 'beranda' ? tabBeranda() : S.tab === 'hari' ? aktivitasHariIni() : S.tab === 'izin' ? daftarRiwayat(true) : S.tab === 'riwayat' ? daftarRiwayat(false) : tabAkun();
+    const tab = (id, ikon, label) => h('button', { class: S.tab === id ? 'aktif' : '', type: 'button', onclick: () => { S.tab = id; if (id === 'riwayat') { S.filterRiwayat = filterAwal(); muatRiwayat(); } else render(); } }, h('span', { class: 'ik' }, ikon), label);
 
     return h('div', {},
         h('div', { class: `offline ${S.online ? 'hidden' : ''}`, id: 'banner-offline' }, 'Tidak ada koneksi internet. Absen membutuhkan koneksi.'),
@@ -449,7 +513,7 @@ async function kirim({ tombol, galat, jalankan }) {
         tutupSheet(true);
         toast(res.message, res.duplikat ? '' : 'ok');
         try { await muatRingkasan(); } catch { /* ditangani saatTidakSah */ }
-        render();
+        if (S.tab === 'izin') await muatIzin(); else render();
     } catch (e) {
         S.mengirim = false;
         if (e.kode === 'wajib_ganti_password') { tutupSheet(true); S.layar = 'ganti'; return render(); }
@@ -780,7 +844,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.pa
 // Saat aplikasi kembali dibuka dari latar belakang: segarkan catatan hari ini dan status izin
 document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState === 'visible' && S.layar === 'utama' && S.online && !S.mengirim && !sheet) {
-        try { await muatRingkasan(); if (S.tab === 'beranda') render(); } catch { /* sesi ditangani saatTidakSah */ }
+        try { await muatRingkasan(); if (['beranda', 'hari'].includes(S.tab)) render(); } catch { /* sesi ditangani saatTidakSah */ }
     }
 });
 

@@ -10,7 +10,7 @@ export class ApiError extends Error {
 }
 
 export function buatApi({ fetchFn = (...a) => fetch(...a), ambilToken, saatTidakSah, base = '/api' }) {
-    async function minta(method, path, { json, form } = {}) {
+    async function minta(method, path, { json, form, file } = {}) {
         const headers = { Accept: 'application/json' };
         const token = ambilToken();
         if (token) headers.Authorization = `Bearer ${token}`;
@@ -30,6 +30,7 @@ export function buatApi({ fetchFn = (...a) => fetch(...a), ambilToken, saatTidak
             throw new ApiError(0, { message: 'Tidak dapat terhubung ke server. Periksa koneksi internet.', kode: 'jaringan' });
         }
 
+        if (file && res.ok) return res.blob();
         let data = null;
         try {
             data = await res.json();
@@ -55,6 +56,8 @@ export function buatApi({ fetchFn = (...a) => fetch(...a), ambilToken, saatTidak
         order: (form) => minta('POST', '/aktivitas/order', { form }),
         klarifikasi: (id, tahap, form) => minta('POST', `/aktivitas/order/${id}/${tahap}/klarifikasi`, { form }),
         izin: (form) => minta('POST', '/aktivitas/izin', { form }),
+        daftarIzin: (filter) => minta('GET', `/aktivitas/izin?${new URLSearchParams(filter)}`),
+        skd: (id) => minta('GET', `/aktivitas/izin/${id}/skd`, { file: true }),
         riwayat: (bulan) => minta('GET', `/aktivitas?bulan=${encodeURIComponent(bulan)}`),
     };
 }

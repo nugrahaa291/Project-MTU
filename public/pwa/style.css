@@ -220,3 +220,16 @@ body, #app { background: linear-gradient(150deg, white, var(--latar) 65%); }
 .aksi-beranda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-block: 12px 18px; }
 .aksi-beranda .tombol { margin: 0; }
 .aksi-beranda .tombol-absen { grid-column: 1 / -1; }
+.filter-log, .statistik-log { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
+.filter-log > * { min-width:0; padding:10px; font:inherit; color:var(--mtu-dark); background:white; border:1px solid var(--mtu-line); border-radius:12px; min-height:44px; }
+.statistik-log strong { display:block; font-size:26px; }
+.daftar-log { margin-top:12px; }
+.baris-log { display:grid; width:100%; gap:4px; text-align:left; border:0; background:white; padding:12px 0; overflow-wrap:anywhere; cursor:pointer; }
+.baris-log + .baris-log, .detail-log div { border-top:1px solid var(--mtu-line); }
+.baris-log small, .detail-log dt { color:var(--mtu-secondary); }
+.baris-log [class^=kategori-] { justify-self:start; padding:4px 8px; border-radius:8px; }
+.kategori-sakit { background:#fff1b6; color:#684800; }
+.kategori-libur { background:#dcfce7; color:#14532d; }
+.kategori-lainnya { background:#dbeafe; color:#1e408a; }
+.detail-log div { display:grid; grid-template-columns: 35% 1fr; gap:12px; padding:10px 0; }
+.detail-log dd { margin:0; overflow-wrap:anywhere; }

@@ -59,6 +59,7 @@ function buatDunia({ geo = ['ok'], posisi = 'dekat', mustChange = false, izinLai
                 ? json(403, { message: 'Ganti Password dulu.', kode: 'wajib_ganti_password' })
                 : json(200, { tanggal: '2026-11-14', waktu_server: '2026-11-14T07:32:05+07:00', hari_ini: server.hariIni, izin_lainnya: server.izinLainnya, order_driver: [{id: 1, kode_order: 'ORD-000001', berangkat: '2026-11-14 10:00:00', tujuan: 'Gudang PT Maju Jaya, Cikarang', instruksi: 'Antar barang', pemberi_instruksi: 'PT Contoh'}], ...ringkasan });
         }
+        if (path.startsWith('/aktivitas/izin?')) return json(200, {data:server.izinLainnya, meta:{last_page:1}});
         if (path.startsWith('/aktivitas?bulan=')) {
             return json(200, { bulan: '2026-11', ringkasan: { standby: 1 }, data: server.hariIni, absensi_lama: [{ id: 1, tanggal: '2026-11-03', status: 'hadir', status_label: 'Hadir', jam_masuk: '07:55:00', jam_pulang: '17:01:00' }] });
         }
@@ -145,6 +146,10 @@ async function bukaJenis(d, id) {
     if (id !== 'pilih-izin') $(d, '#tombol-absen').click();
     await tunggu(() => $(d, `#${id}`), `pilihan ${id}`);
     $(d, `#${id}`).click();
+    if (id === 'pilih-izin') {
+        await tunggu(() => $(d, '#kartu-izin'));
+        $(d, '#ajukan-izin').click();
+    }
 }
 const lewati = JSDOM ? false : 'jsdom tidak terpasang (npm i -D jsdom)';
 
@@ -274,6 +279,7 @@ test('Order lengkap dikirim dari luar radius kantor: tujuan, lokasi aktual, self
     assert.equal(f.get('foto').type, 'image/jpeg');
     assert.match(f.get('kunci'), /^[A-Za-z0-9_-]{16,64}$/);
     assert.deepEqual([...f.keys()].sort(), ['akurasi', 'foto', 'kunci', 'latitude', 'longitude', 'order_id', 'tahap', 'tujuan'], 'tidak ada jam/waktu dari HP');
+    $(d, '#aktivitas-hari-ini').click();
     assert.match($(d, '#kartu-hari-ini').textContent, /Order ke Gudang PT Maju Jaya, Cikarang/);
     d.w.close();
 });
@@ -321,13 +327,15 @@ test('Order: Kirim ditekan dua kali mengirim satu permintaan', { skip: lewati },
 test('Driver melihat jadwal pengganti dan dapat mengirim sakit tanpa SKD bila opsional', { skip: lewati }, async () => {
     const d = buatDunia({ ringkasan: { jadwal: 'kerja', menggantikan: ['Ari'], wajib_skd: false } });
     await keBeranda(d);
+    $(d, '#aktivitas-hari-ini').click();
     assert.match(d.doc.body.textContent, /Hari ini dijadwalkan kerja/);
     assert.match(d.doc.body.textContent, /Penugasan pengganti untuk Ari/);
+    $(d, '#kartu-hari-ini button').click();
     await bukaJenis(d, 'pilih-izin');
     await tunggu(() => $(d, '#izin-sakit'));
     $(d, '#izin-sakit').click();
     $(d, '#kirim-izin').click();
-    await tunggu(() => d.server.izin);
+    await tunggu(() => d.server.izin && !$(d, '#sheet') && $(d, '#kartu-izin'));
     assert.equal(d.server.izin.has('lampiran'), false);
     d.w.close();
 });
@@ -391,7 +399,7 @@ test('Izin Lain-lain: wajib alasan, catatan syarat pengganti tampil, status Menu
     await tunggu(() => !$(d, '#sheet') && $(d, '#kartu-izin'), 'kartu status izin tampil');
 
     assert.equal(d.server.izin.get('alasan'), 'Rumah keluarga terkena banjir');
-    assert.match($(d, '#kartu-izin').textContent, /Menunggu keputusan Admin/);
+    assert.match($(d, '#kartu-izin').textContent, /Rumah keluarga terkena banjir/);
     assert.match($(d, '#kartu-izin').textContent, /Menunggu Keputusan/);
     d.w.close();
 });
@@ -405,10 +413,14 @@ test('hasil keputusan izin tampil di halaman karyawan: pengganti atau alasan pen
     ] });
     await keBeranda(d);
 
-    const kartu = $(d, '#kartu-izin').textContent;
-    assert.match(kartu, /Disetujui\. Pengganti: Tono Wijaya/);
-    assert.match(kartu, /Ditolak: Belum ada pengganti/);
-    assert.match(kartu, /Menunggu keputusan Admin/);
+    $(d, '#pilih-izin').click();
+    await tunggu(() => $(d, '#kartu-izin .baris-log'));
+    const rows = d.doc.querySelectorAll('#kartu-izin .baris-log');
+    rows[0].click();
+    assert.match($(d, '#sheet').textContent, /Tono Wijaya/);
+    $(d, '.sheet-tutup').click();
+    rows[1].click();
+    assert.match($(d, '#sheet').textContent, /Belum ada pengganti/);
     d.w.close();
 });
 
@@ -476,6 +488,8 @@ test('teks dari server tidak pernah diperlakukan sebagai HTML (anti XSS)', { ski
     d.server.hariIni = [{ id: 9, jenis: 'order', jenis_label: 'order', status: 'tercatat', status_label: '<img src=x onerror=alert(1)>', tanggal: '2026-11-14', jam: '10:00:00', tujuan: '<script>alert(1)</script>', nama_lokasi: null, lokasi_aktual: null }];
     d.w.localStorage.setItem('pt.token', 'TOKEN-PALSU');
     d.jalan();
+    await tunggu(() => $(d, '#aktivitas-hari-ini'));
+    $(d, '#aktivitas-hari-ini').click();
     await tunggu(() => $(d, '#kartu-hari-ini .item-riwayat'), 'daftar aktivitas');
 
     assert.equal(d.doc.querySelectorAll('#kartu-hari-ini img, #kartu-hari-ini script').length, 0);

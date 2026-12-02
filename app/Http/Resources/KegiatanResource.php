@@ -34,6 +34,7 @@ class KegiatanResource extends JsonResource
             'ada_lampiran' => $this->lampiran !== null,
             'alasan_penolakan' => $this->alasan_penolakan,
             'pengganti' => $this->whenLoaded('pengganti', fn () => $this->pengganti?->nama),
+            'admin' => $this->whenLoaded('pemutus', fn () => $this->pemutus?->name),
             'diputuskan_pada' => $this->diputuskan_pada?->copy()->timezone(config('absensi.timezone', 'Asia/Jakarta'))->toIso8601String(),
         ];
     }
