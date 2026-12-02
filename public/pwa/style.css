@@ -246,8 +246,24 @@ body, #app { background: linear-gradient(150deg, white, var(--latar) 65%); }
 .jam-order small { display:block; }
 .jam-foto { color:var(--mtu-action); text-decoration:underline; font-weight:700; background:none; border:none; padding:6px 0; }
 .jam-izin { color:#146b52; }
-.setting-driver { margin-bottom:12px; }
-.setting-driver summary { width:fit-content; margin-left:auto; color:white; background:var(--mtu-dark); border-radius:12px; padding:10px 16px; cursor:pointer; }
+.setting-driver { position: relative; width: fit-content; margin: 0 0 12px auto; }
+.setting-driver summary {
+    display: grid; place-items: center; width: 44px; height: 44px; list-style: none;
+    color: white; background: var(--mtu-dark); border-radius: 12px; cursor: pointer;
+}
+.setting-driver summary::-webkit-details-marker { display: none; }
+.setting-driver[open] summary { background: var(--mtu-action); }
+.menu-pengaturan {
+    position: absolute; z-index: 5; inset: calc(100% + 6px) 0 auto auto;
+    width: min(12rem, 85vw); padding: 5px; background: white;
+    border: 1px solid var(--mtu-line); border-radius: 12px; box-shadow: var(--mtu-shadow);
+}
+.menu-pengaturan button {
+    display: block; width: 100%; min-height: 44px; padding: 8px 12px; text-align: left;
+    background: transparent; color: var(--mtu-dark); border: 0; border-radius: 8px; font: inherit; cursor: pointer;
+}
+.menu-pengaturan button:hover, .menu-pengaturan button:focus-visible { background: var(--mtu-tint); }
+.menu-pengaturan button:last-child { font-weight: 700; }
 .identitas-akun { text-align:center; }
 .identitas-akun dl { text-align:left; }
 .avatar-driver { width:88px; height:88px; border-radius:50%; display:grid; place-items:center; margin:0 auto 12px; background:var(--mtu-tint); color:var(--mtu-dark); font-size:36px; overflow:hidden; }

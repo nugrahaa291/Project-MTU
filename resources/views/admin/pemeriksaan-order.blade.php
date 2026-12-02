@@ -20,10 +20,12 @@
                     <td>{{ $order->berangkat }}</td><td>{{ $order->pemberi_instruksi }}</td><td>{{ $order->instruksi }}</td>
                     @foreach (['berangkat', 'selesai'] as $tahap)
                         @php $b = $bukti->get($tahap); $id = "bukti-{$order->id}-{$tahap}"; @endphp
-                        <td>
+                        <td class="bukti-order-cell">
                             @if ($b)
-                                <div class="tindakan-bukti"><a href="#{{ $id }}" data-buka-bukti class="btn btn-outline btn-sm" aria-haspopup="dialog">Tinjau {{ $tahap }}</a>
-                                <span class="status-bukti" data-status="{{ $b->status->value }}">{{ $b->status->label() }}</span></div>
+                                <div class="tindakan-bukti">
+                                    <a href="#{{ $id }}" data-buka-bukti class="btn btn-outline btn-sm" aria-haspopup="dialog">Tinjau {{ $tahap }}</a>
+                                    <span class="status-bukti" data-status="{{ $b->status->value }}">{{ $b->status->label() }}</span>
+                                </div>
                                 <dialog id="{{ $id }}" data-dialog-bukti aria-labelledby="judul-{{ $id }}" class="w-full space-y-3 p-5 text-left text-sm text-ink">
                                     <div class="flex items-start justify-between gap-3">
                                         <h2 id="judul-{{ $id }}" class="text-lg font-bold">Bukti {{ $tahap }} · {{ $order->kodeOrder() }} · {{ $order->karyawan->nama }}</h2>

@@ -160,9 +160,3 @@ main table tr > :is(th, td) + :is(th, td) {
     .desktop-panel { display:none !important; }
     .desktop-required { display:grid; gap:12px; padding:32px; text-align:center; justify-items:center; }
 }
-.table-wrap, :is(.card,[class*="overflow"]):has(> table), table { border-radius:0; }
-.tindakan-bukti { display:grid; justify-items:center; align-content:center; gap:.4rem; padding:.25rem .4rem; text-align:center; }
-.tindakan-bukti .btn { white-space:nowrap; }
-.status-bukti { font-size:.78rem; line-height:1.4; font-weight:600; color:#855900; }
-.status-bukti[data-status="disetujui"] { color:#166534; }
-.status-bukti[data-status="ditolak"] { color:#b91c1c; }

@@ -221,6 +221,7 @@ function layarGanti() {
 
 // Ikon garis memakai geometri lokal agar tetap tersedia saat offline.
 const bentukIkon = {
+    pengaturan: 'M9.5 3l.6-1h3.8l.6 2.3 1.7 1 2.3-.6 1.9 3.3-1.7 1.7v2l1.7 1.7-1.9 3.3-2.3-.6-1.7 1-.6 2.3h-3.8l-.6-2.3-1.7-1-2.3.6-1.9-3.3 1.7-1.7v-2L3.6 8l1.9-3.3 2.3.6 1.7-1z M15 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0z',
     kalender: 'M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M7 14h3m3 0h3',
     beranda: 'M3 10 12 3l9 7v11h-6v-7H9v7H3z',
     riwayat: 'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2',
@@ -528,6 +529,19 @@ function daftarRiwayat(izin) {
     return root;
 }
 
+document.addEventListener('click', (event) => {
+    const menu = document.querySelector('.setting-driver[open]');
+    if (menu && !menu.contains(event.target)) menu.open = false;
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const menu = document.querySelector('.setting-driver[open]');
+    if (menu) {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+    }
+});
+
 function tabAkun() {
     const p = S.profil || {};
     const avatar = h('div', {class:'avatar-driver', 'aria-label':'Foto profil'}, ikon('akun'));
@@ -539,10 +553,21 @@ function tabAkun() {
             reader.readAsDataURL(blob);
         }).catch(e => { if (avatar.isConnected) toast(e.message, 'err'); });
     }
-    const menu = h('details', {class:'setting-driver'}, h('summary', {'aria-label':'Setting akun'}, '⚙ Setting'),
-        h('button', {class:'tombol garis', onclick:aturFoto}, 'Ubah Foto'),
-        h('button', {class:'tombol garis', onclick:() => { S.layar = 'ganti'; render(); }}, 'Ganti Password'),
-        h('button', {class:'tombol gelap', onclick:async () => { try { await api.logout(); } catch { /* Keluar lokal saat offline. */ } finally { keluarLokal(); } }}, 'Logout'));
+    const pemicu = h('summary', { 'aria-label': 'Pengaturan akun', title: 'Pengaturan akun' }, ikon('pengaturan'));
+    const menu = h('details', { class: 'setting-driver' }, pemicu);
+    function pilihan(label, aksi) {
+        return h('button', { type: 'button', onclick: () => {
+            menu.open = false;
+            pemicu.focus();
+            aksi();
+        } }, label);
+    }
+    menu.append(h('div', { class: 'menu-pengaturan' },
+        pilihan('Ubah Foto', aturFoto),
+        pilihan('Ganti Password', () => { S.layar = 'ganti'; render(); }),
+        pilihan('Keluar', async () => {
+            try { await api.logout(); } catch { /* Sesi lokal juga ditutup saat offline. */ } finally { keluarLokal(); }
+        })));
     return h('div', {}, menu, h('section', {class:'kartu identitas-akun'}, avatar,
         h('h2', {}, 'M-Grow'), h('small', {}, 'PT Multi Talent Universal'),
         h('dl', {class:'detail-log'}, [['Nama Driver',p.nama],['NIP',p.nip],['Unit',p.jabatan],['Tahun Bergabung',p.tahun_bergabung]]
