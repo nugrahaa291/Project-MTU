@@ -132,13 +132,25 @@ class OrderDriverController extends Controller
                 if ($request->has('unit_id') && $request->integer('unit_id') !== (int) $driver->jabatan_id) {
                     throw ValidationException::withMessages(['karyawan_id' => 'Pilih driver dari unit yang sesuai.']);
                 }
-                if (! $driver->aktif || $driver->tanggal_masuk->toDateString() > $tanggal ||
-                    $data['berangkat'] < now(config('absensi.timezone'))->startOfMinute()->format('Y-m-d H:i:s') ||
-                    $driver->jadwalLibur()->whereDate('tanggal', $tanggal)->exists() ||
-                    $driver->kegiatan()->whereDate('tanggal', $tanggal)->where('jenis', 'izin')->whereIn('status', ['menunggu', 'tercatat', 'disetujui'])->exists()) {
-                    throw ValidationException::withMessages(['berangkat' => 'Periksa waktu keberangkatan, masa kerja, jadwal libur, dan izin driver.']);
+                $sekarang = now(config('absensi.timezone'))->startOfMinute();
+                if (! $driver->aktif) {
+                    throw ValidationException::withMessages(['karyawan_id' => 'Driver ini sudah nonaktif. Pilih driver aktif.']);
                 }
-                if ($tanggal === now(config('absensi.timezone'))->toDateString() && OrderDriver::sedangBerjalan()->where('karyawan_id', $driver->id)->exists()) {
+                if ($driver->tanggal_masuk->toDateString() > $tanggal) {
+                    throw ValidationException::withMessages(['berangkat' => 'Driver baru mulai bekerja pada '.$driver->tanggal_masuk->format('d/m/Y').'.']);
+                }
+                if ($data['berangkat'] < $sekarang->format('Y-m-d H:i:s')) {
+                    throw ValidationException::withMessages(['berangkat' => 'Waktu keberangkatan sudah lewat. Pilih waktu mulai '.$sekarang->format('d/m/Y H:i T').'.']);
+                }
+                if ($driver->jadwalLibur()->whereDate('tanggal', $tanggal)->exists()) {
+                    throw ValidationException::withMessages(['karyawan_id' => 'Driver dijadwalkan libur pada tanggal keberangkatan.']);
+                }
+                $izin = $driver->kegiatan()->whereDate('tanggal', $tanggal)->where('jenis', 'izin')
+                    ->whereIn('status', ['menunggu', 'tercatat', 'disetujui'])->latest('id')->first();
+                if ($izin) {
+                    throw ValidationException::withMessages(['karyawan_id' => 'Ada pengajuan izin pada tanggal keberangkatan. Status izin: '.$izin->status->label().'.']);
+                }
+                if ($tanggal === $sekarang->toDateString() && OrderDriver::sedangBerjalan()->where('karyawan_id', $driver->id)->exists()) {
                     throw ValidationException::withMessages(['berangkat' => 'Driver sedang menjalankan order. Tunggu laporan selesai.']);
                 }
                 if (OrderDriver::where('karyawan_id', $driver->id)->where('berangkat', $data['berangkat'])->whereNull('dibatalkan_pada')->exists()) {
