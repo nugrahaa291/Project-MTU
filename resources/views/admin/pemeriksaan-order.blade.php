@@ -22,8 +22,8 @@
                         @php $b = $bukti->get($tahap); $id = "bukti-{$order->id}-{$tahap}"; @endphp
                         <td>
                             @if ($b)
-                                <a href="#{{ $id }}" data-buka-bukti class="btn btn-outline btn-sm" aria-haspopup="dialog">Tinjau {{ $tahap }}</a>
-                                <p class="mt-1 text-xs">{{ $b->status->label() }}</p>
+                                <div class="tindakan-bukti"><a href="#{{ $id }}" data-buka-bukti class="btn btn-outline btn-sm" aria-haspopup="dialog">Tinjau {{ $tahap }}</a>
+                                <span class="status-bukti" data-status="{{ $b->status->value }}">{{ $b->status->label() }}</span></div>
                                 <dialog id="{{ $id }}" data-dialog-bukti aria-labelledby="judul-{{ $id }}" class="w-full space-y-3 p-5 text-left text-sm text-ink">
                                     <div class="flex items-start justify-between gap-3">
                                         <h2 id="judul-{{ $id }}" class="text-lg font-bold">Bukti {{ $tahap }} · {{ $order->kodeOrder() }} · {{ $order->karyawan->nama }}</h2>

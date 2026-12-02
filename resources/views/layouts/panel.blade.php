@@ -33,10 +33,9 @@
             ['Pemeriksaan Bukti', 'admin.order.pemeriksaan', ['admin.order.pemeriksaan']],
         ]];
         $menu['Kehadiran & Izin'] = ['clock', [
-            ['Aktivitas Driver', 'admin.kegiatan.index', ['admin.kegiatan.*']],
+            ['Aktivitas Driver', 'admin.kegiatan.index', ['admin.kegiatan.*', 'admin.absensi.index']],
             ['Pengajuan Izin', 'admin.izin.index', ['admin.izin.*']],
-            ['Jadwal Kerja & Libur', 'admin.jadwal-driver.index', ['admin.jadwal-driver.*', 'admin.kalender.*']],
-            ['Rekap', 'admin.absensi.rekap', ['admin.absensi.rekap', 'admin.absensi.index']],
+            ['Jadwal Libur', 'admin.jadwal-driver.index', ['admin.jadwal-driver.*', 'admin.kalender.*']],
         ]];
         $menu['Pengaturan'] = ['shield', [
             ['Akun Pengguna', 'admin.users.index', ['admin.users.*']],

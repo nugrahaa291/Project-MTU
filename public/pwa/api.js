@@ -56,6 +56,7 @@ export function buatApi({ fetchFn = (...a) => fetch(...a), ambilToken, saatTidak
         order: (form) => minta('POST', '/aktivitas/order', { form }),
         klarifikasi: (id, tahap, form) => minta('POST', `/aktivitas/order/${id}/${tahap}/klarifikasi`, { form }),
         izin: (form) => minta('POST', '/aktivitas/izin', { form }),
+        kalenderLibur: bulan => minta('GET', `/aktivitas/libur?bulan=${encodeURIComponent(bulan)}`),
         daftarIzin: (filter) => minta('GET', `/aktivitas/izin?${new URLSearchParams(filter)}`),
         fotoOrder: id => minta('GET', `/aktivitas/order/${id}/foto`, {file:true}),
         fotoProfil: () => minta('GET', '/profil/foto', {file:true}),

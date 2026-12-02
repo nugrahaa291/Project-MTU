@@ -111,7 +111,7 @@ class JadwalDriverService
     }
 
     /**
-     * Memvalidasi dan menyimpan input libur manual (mendadak) dari cabang dengan aturan jatah 7 hari & tukar libur tetap.
+     * Memvalidasi dan menyimpan input libur manual (mendadak) dari cabang.
      */
     public function tambahLiburManual(array $data, User $admin): array
     {
@@ -128,29 +128,13 @@ class JadwalDriverService
 
         $period = CarbonPeriod::create($tglMulai, $tglSelesai);
         $minKebutuhan = ProyekKebutuhanDriver::kebutuhanProyek($proyek);
-        $defaultJatahLibur = (int) Pengaturan::ambil('jatah_libur_driver_bulanan', '7');
 
         $jadwalDibuat = [];
         $peringatan = [];
         $infoTukar = null;
 
-        DB::transaction(function () use ($period, $karyawan, $proyek, $data, $admin, $minKebutuhan, $defaultJatahLibur, &$jadwalDibuat, &$peringatan, &$infoTukar) {
+        DB::transaction(function () use ($period, $karyawan, $proyek, $data, $admin, $minKebutuhan, &$jadwalDibuat, &$peringatan, &$infoTukar) {
             $tglPertama = $period->getStartDate();
-            $tahun = $tglPertama->year;
-            $bulan = $tglPertama->month;
-
-            // 0. Cek jatah libur driver pada bulan terkait (default 7 hari)
-            $totalLiburBulanIni = JadwalDriver::where('karyawan_id', $karyawan->id)
-                ->whereYear('tanggal', $tahun)
-                ->whereMonth('tanggal', $bulan)
-                ->where('status_jadwal', 'libur')
-                ->count();
-
-            // Jika jatah libur sudah mencapai/melebihi default (7 hari) dan admin belum memilih libur tetap yang diganti
-            if ($totalLiburBulanIni >= $defaultJatahLibur && empty($data['tanggal_tukar'])) {
-                throw new \DomainException("Jatah libur driver {$karyawan->nama} bulan ini sudah mencapai {$totalLiburBulanIni} hari (default: {$defaultJatahLibur} hari). Sesuai aturan, izin dadakan harus mengganti salah satu hari libur tetap yang sudah ditentukan menjadi hari kerja.");
-            }
-
             // Jika ada hari libur tetap yang ditukar
             if (! empty($data['tanggal_tukar'])) {
                 $tglTukar = CarbonImmutable::parse($data['tanggal_tukar']);
@@ -244,22 +228,17 @@ class JadwalDriverService
                     $keteranganLibur .= " (Tukar libur tetap tanggal {$infoTukar})";
                 }
 
-                $jadwal = JadwalDriver::updateOrCreate(
-                    [
-                        'karyawan_id' => $karyawan->id,
-                        'tanggal' => $tglStr,
-                    ],
-                    [
-                        'status_jadwal' => 'libur',
-                        'sumber' => 'manual_cabang',
-                        'proyek' => $proyek,
-                        'driver_pengganti_id' => $penggantiId,
-                        'status_verifikasi' => $statusVerifikasi,
-                        'alasan_pengecualian' => $data['alasan_pengecualian'] ?? null,
-                        'keterangan' => $keteranganLibur,
-                        'created_by' => $admin->id,
-                    ]
-                );
+                $jadwal = $existing ?? new JadwalDriver(['karyawan_id' => $karyawan->id, 'tanggal' => $tglStr]);
+                $jadwal->fill([
+                    'status_jadwal' => 'libur',
+                    'sumber' => 'manual_cabang',
+                    'proyek' => $proyek,
+                    'driver_pengganti_id' => $penggantiId,
+                    'status_verifikasi' => $statusVerifikasi,
+                    'alasan_pengecualian' => $data['alasan_pengecualian'] ?? null,
+                    'keterangan' => $keteranganLibur,
+                    'created_by' => $admin->id,
+                ])->save();
 
                 // Catat riwayat perubahan jika sebelumnya ada jadwal
                 JadwalRiwayatPerubahan::create([
@@ -377,16 +356,19 @@ class JadwalDriverService
             ]);
         } else {
             $sheet->setTitle('Jadwal Standar Driver');
-            $headers = ['NIP', 'NIK MTU', 'Nama Driver', 'Proyek', 'Tanggal', 'Status Jadwal', 'Driver Pengganti', 'Keterangan'];
+            $headers = ['NIP', 'Nama Driver', 'Proyek', 'Tanggal', 'Status Jadwal', 'Driver Pengganti', 'Keterangan'];
             $sheet->fromArray($headers, null, 'A1');
 
-            $sampleRows = [
-                ['MTU2001', '3215010101900001', 'Diki Maulana', 'Wingbox', '2026-09-07', 'Libur', 'Teguh Setiawan', 'Libur bergilir mingguan'],
-                ['MTU2002', '3215010202920002', 'Teguh Setiawan', 'Trailer', '2026-09-08', 'Libur', '', 'Libur rutin'],
-            ];
-            $sheet->fromArray($sampleRows, null, 'A2');
+            $tanggal = CarbonImmutable::create($tahun, $bulan, 1);
+            foreach (Karyawan::aktif()->orderBy('nama')->get() as $index => $driver) {
+                $row = $index + 2;
+                foreach (['A' => $driver->nip, 'B' => $driver->nama, 'C' => $driver->proyek,
+                    'D' => $tanggal->toDateString(), 'E' => 'Libur'] as $col => $value) {
+                    $sheet->setCellValueExplicit($col.$row, (string) $value, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                }
+            }
 
-            $sheet->getStyle('A1:H1')->applyFromArray([
+            $sheet->getStyle('A1:G1')->applyFromArray([
                 'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E293B']],
                 'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],

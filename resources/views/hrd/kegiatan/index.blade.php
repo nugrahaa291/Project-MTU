@@ -1,5 +1,5 @@
 @extends('layouts.panel')
-@section('judul', 'Aktivitas Absensi')
+@section('judul', 'Aktivitas Driver')
 
 @section('content')
     <form method="GET" class="mb-4 flex flex-wrap items-end gap-3">
@@ -28,8 +28,16 @@
         </label>
         <button class="btn btn-dark">Tampilkan</button>
         <button class="btn btn-outline" name="export" value="xlsx">Unduh Excel</button>
+        @if (auth()->user()->isAdmin())
+            <a href="{{ route('admin.absensi.index') }}" data-catat-absensi class="btn btn-outline">Catat manual</a>
+        @endif
     </form>
 
+    <div class="mb-4 flex flex-wrap gap-5 text-sm">
+        <span>Total aktivitas <strong>{{ $totalAktivitas }}</strong></span>
+        <span>Order selesai disetujui <strong>{{ $orderSelesai }}</strong></span>
+        <span>Izin tercatat / disetujui <strong>{{ $izinSah }}</strong></span>
+    </div>
     <div class="table-wrap">
         <table class="table-base">
             <thead><tr><th>Waktu</th><th>Karyawan</th><th>Jenis</th><th>Detail</th><th>Status</th><th>Berkas</th></tr></thead>

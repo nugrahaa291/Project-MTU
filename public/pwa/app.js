@@ -221,6 +221,7 @@ function layarGanti() {
 
 // Ikon garis memakai geometri lokal agar tetap tersedia saat offline.
 const bentukIkon = {
+    kalender: 'M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M7 14h3m3 0h3',
     beranda: 'M3 10 12 3l9 7v11h-6v-7H9v7H3z',
     riwayat: 'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2',
     akun: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0zM4 21v-2a8 8 0 0 1 16 0v2',
@@ -243,6 +244,59 @@ function ikon(nama) {
 }
 
 /* ----------------------------------------------------------- layar: utama */
+let permintaanLibur = 0;
+async function muatLibur(bulan, segarkan = false) {
+    const urutan = ++permintaanLibur;
+    S.bulanLibur = bulan;
+    if (!segarkan) {
+        S.libur = null;
+        render();
+    }
+    try {
+        const data = await api.kalenderLibur(bulan);
+        if (urutan !== permintaanLibur || S.tab !== 'libur') return;
+        S.libur = data;
+    } catch (error) {
+        if (urutan !== permintaanLibur || S.tab !== 'libur') return;
+        S.libur = { error: error.message };
+    }
+    render();
+}
+
+function kalenderLibur() {
+    const bulan = S.bulanLibur;
+    const panel = h('section', {class:'kartu'}, h('h2', {}, 'Jadwal Libur'),
+        h('div', {class:'bulan-bar'},
+            h('button', {class:'tombol garis kecil', 'aria-label':'Bulan sebelumnya', onclick:() => muatLibur(geserBulan(bulan,-1))}, '‹'),
+            h('strong', {}, namaBulan(bulan)),
+            h('button', {class:'tombol garis kecil', 'aria-label':'Bulan berikutnya', onclick:() => muatLibur(geserBulan(bulan,1))}, '›')));
+    if (!S.libur || S.libur.error) {
+        panel.append(h('p', {role:'status'}, S.libur?.error || 'Memuat jadwal…'));
+        if (S.libur?.error) panel.append(h('button', {class:'tombol garis', onclick:() => muatLibur(bulan)}, 'Coba lagi'));
+    } else {
+        const tanggalLibur = new Map();
+        for (const libur of S.libur.data) {
+            const labels = tanggalLibur.get(libur.tanggal) || [];
+            labels.push(libur.status);
+            tanggalLibur.set(libur.tanggal, labels);
+        }
+        const [tahun, nomorBulan] = bulan.split('-').map(Number);
+        const pertama = new Date(Date.UTC(tahun, nomorBulan-1, 1));
+        const jumlahHari = new Date(Date.UTC(tahun, nomorBulan, 0)).getUTCDate();
+        const grid = h('div', {class:'kalender-libur'}, ['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(d => h('strong', {}, d)));
+        for (let i=0; i<(pertama.getUTCDay()+6)%7; i++) grid.append(h('span', {'aria-hidden':'true'}));
+        for (let hari=1; hari<=jumlahHari; hari++) {
+            const tanggal = bulan + '-' + String(hari).padStart(2,'0');
+            const labels = tanggalLibur.get(tanggal);
+            grid.append(h('div', {class:labels ? 'hari-libur' : 'hari', 'aria-current':tanggal === S.ringkasan?.tanggal ? 'date' : null},
+                hari, ...(labels || []).map(label => h('small', {}, label))));
+        }
+        panel.append(grid);
+        if (!tanggalLibur.size) panel.append(h('p', {class:'muted'}, 'Belum ada jadwal libur bulan ini.'));
+    }
+    return h('div', {}, kembaliBeranda(), panel);
+}
+
 function tabBeranda() {
     const r = S.ringkasan;
     const sekarang = new Date(Date.now() + S.offset);
@@ -259,8 +313,12 @@ function tabBeranda() {
                 h('div', {}, h('small', {}, 'Pemberi instruksi: ' + t.pemberi_instruksi), h('div', {}, t.instruksi))))
                 : h('p', { class: 'muted' }, r ? 'Belum ada jadwal order.' : 'Jadwal belum dimuat.')),
         h('div', { class: 'aksi-beranda' },
-            h('button', { class: 'tombol garis', type: 'button', id: 'aktivitas-hari-ini', onclick: () => { S.tab = 'hari'; render(); } }, 'Aktivitas Hari Ini'),
-            h('button', { class: 'tombol garis', type: 'button', id: 'pilih-izin', disabled: !S.online || !r, onclick: () => { S.tab = 'izin'; S.filterIzin = filterAwal(); muatIzin(); } }, 'Izin'),
+            h('button', { class: 'tombol garis', type: 'button', id: 'aktivitas-hari-ini', onclick: () => { S.tab = 'hari'; render(); } }, ikon('riwayat'), h('span', {}, 'Aktivitas Hari Ini')),
+            h('button', { class: 'tombol garis', type: 'button', id: 'pilih-izin', disabled: !S.online || !r, onclick: () => { S.tab = 'izin'; S.filterIzin = filterAwal(); muatIzin(); } }, ikon('izin'), h('span', {}, 'Izin')),
+            h('button', {class:'tombol garis', id:'cek-libur', disabled:!S.online || !r, onclick:() => {
+                S.tab = 'libur';
+                muatLibur(r.tanggal.slice(0,7));
+            }}, ikon('kalender'), h('span', {}, 'Jadwal Libur')),
             h('button', { class: 'tombol besar tombol-absen', id: 'tombol-absen', type: 'button', disabled: !S.online || !r, onclick: bukaMenuOrder }, 'Absen')),
         (r?.pemeriksaan_order ?? []).map(kartuPemeriksaan),
 
@@ -516,7 +574,7 @@ function aturFoto() {
 }
 
 function layarUtama() {
-    const isi = S.tab === 'beranda' ? tabBeranda() : S.tab === 'hari' ? aktivitasHariIni() : S.tab === 'izin' ? daftarRiwayat(true) : S.tab === 'riwayat' ? daftarRiwayat(false) : tabAkun();
+    const isi = S.tab === 'beranda' ? tabBeranda() : S.tab === 'libur' ? kalenderLibur() : S.tab === 'hari' ? aktivitasHariIni() : S.tab === 'izin' ? daftarRiwayat(true) : S.tab === 'riwayat' ? daftarRiwayat(false) : tabAkun();
     const tab = (id, ikon, label) => h('button', { class: S.tab === id ? 'aktif' : '', type: 'button', onclick: () => { S.tab = id; if (id === 'riwayat') { S.filterRiwayat = filterAwal(); muatRiwayat(); } else render(); } }, h('span', { class: 'ik' }, ikon), label);
 
     return h('div', {},
@@ -954,6 +1012,7 @@ async function segarkanAktivitas() {
     const permintaan = [riwayatRequest, izinRequest];
     menyegarkan = true;
     try {
+        if (tab === 'libur') { await muatLibur(S.bulanLibur, true); return; }
         const data = tab === 'riwayat' ? await api.riwayat(S.bulan) :
             tab === 'izin' ? await api.daftarIzin(S.filterIzin) : await api.ringkasan();
         if (tab !== S.tab || token !== simpan.ambil(KUNCI_TOKEN) || sheet ||

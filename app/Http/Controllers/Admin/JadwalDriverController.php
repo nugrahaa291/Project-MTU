@@ -28,132 +28,19 @@ class JadwalDriverController extends Controller
     /**
      * Halaman utama Jadwal Libur Driver: Langsung menampilkan tabel jadwal dengan filter lengkap.
      */
-    public function index(Request $request, JadwalDriverService $service): View
+    public function index(Request $request, \App\Services\DaftarLibur $libur): View
     {
-        $sekarang = CarbonImmutable::now(config('absensi.timezone', 'Asia/Jakarta'));
-        $tanggalPilihan = $request->input('tanggal');
-
-        if (! empty($tanggalPilihan) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggalPilihan)) {
-            $carbonTgl = CarbonImmutable::parse($tanggalPilihan);
-            $tahun = (int) $request->input('tahun', $carbonTgl->year);
-            $bulan = (int) $request->input('bulan', $carbonTgl->month);
-        } else {
-            $tanggalPilihan = null;
-            $tahun = (int) $request->input('tahun', $sekarang->year);
-            $bulan = (int) $request->input('bulan', $sekarang->month);
-        }
-
-        $tanggalMulai = $request->input('tanggal_mulai', $request->input('start_date'));
-        $tanggalAkhir = $request->input('tanggal_akhir', $request->input('end_date'));
-
-        $filter = [
-            'cari' => trim((string) $request->input('cari', $request->input('q', ''))),
-            'proyek' => $request->input('proyek'),
-            'tanggal' => $tanggalPilihan,
-            'tanggal_mulai' => $tanggalMulai,
-            'tanggal_akhir' => $tanggalAkhir,
-        ];
-
-        // 1. Data Kalender Bulanan (untuk kalender inline)
-        $kalender = $service->ambilKalenderBulanan($tahun, $bulan, [
-            'cari' => $filter['cari'],
-            'proyek' => $filter['proyek'],
+        $filter = $request->validate([
+            'tanggal' => ['nullable', 'date_format:Y-m-d'], 'cari' => ['nullable', 'string', 'max:120'],
+            'unit_id' => ['nullable', 'integer'],
         ]);
-
-        // 2. Data Tabel Jadwal Driver
-        $tabelQuery = JadwalDriver::with(['karyawan.jabatan', 'driverPengganti']);
-
-        if (! empty($tanggalPilihan)) {
-            // Ketika tanggal diklik pada kalender, langsung filter jadwal tanggal tersebut
-            $tabelQuery->whereDate('tanggal', $tanggalPilihan);
-        } elseif (! empty($tanggalMulai) && ! empty($tanggalAkhir)) {
-            $tabelQuery->whereDate('tanggal', '>=', $tanggalMulai)
-                ->whereDate('tanggal', '<=', $tanggalAkhir);
-        } elseif (! empty($tanggalMulai)) {
-            $tabelQuery->whereDate('tanggal', '>=', $tanggalMulai);
-        } elseif (! empty($tanggalAkhir)) {
-            $tabelQuery->whereDate('tanggal', '<=', $tanggalAkhir);
-        } else {
-            // Default filter sesuai bulan dan tahun kalender aktif
-            $tabelQuery->whereYear('tanggal', $tahun)
-                ->whereMonth('tanggal', $bulan);
-        }
-
-        if (! empty($filter['cari'])) {
-            $cari = $filter['cari'];
-            $tabelQuery->whereHas('karyawan', function ($q) use ($cari) {
-                $q->where('nama', 'like', "%{$cari}%")
-                    ->orWhere('nip', 'like', "%{$cari}%")
-                    ->orWhere('nik', 'like', "%{$cari}%");
-            });
-        }
-
-        if (! empty($filter['proyek'])) {
-            $tabelQuery->where('proyek', $filter['proyek']);
-        }
-
-        if ($request->filled('status')) {
-            $tabelQuery->where('status_jadwal', $request->input('status'));
-        }
-
-        $daftarJadwalTabel = $tabelQuery->orderBy('tanggal')
-            ->orderBy('id')
-            ->paginate(25)
-            ->withQueryString();
-
-        // Ambil daftar proyek unik dan seluruh driver aktif untuk form manual
-        $daftarProyek = Karyawan::whereNotNull('proyek')->distinct()->pluck('proyek')->filter()->values()->all();
-        if (! in_array(config('absensi.proyek_default'), $daftarProyek, true)) {
-            $daftarProyek[] = config('absensi.proyek_default');
-        }
-
-        $semuaDriver = Karyawan::aktif()->with('jabatan')->orderBy('nama')->get(['id', 'nama', 'nip', 'nik', 'proyek', 'jabatan_id']);
-        $batchTerbaru = JadwalImportBatch::with('uploader')->latest()->limit(5)->get();
-
-        // Data daftar hari libur per driver untuk bulan aktif (mendukung pertukaran libur tetap)
-        $jadwalLiburPerDriver = JadwalDriver::whereYear('tanggal', $tahun)
-            ->whereMonth('tanggal', $bulan)
-            ->where('status_jadwal', 'libur')
-            ->orderBy('tanggal')
-            ->get(['id', 'karyawan_id', 'tanggal'])
-            ->groupBy('karyawan_id')
-            ->map(function ($items) {
-                return $items->map(function ($j) {
-                    return [
-                        'id' => $j->id,
-                        'tanggal' => $j->tanggal->toDateString(),
-                        'tanggal_formatted' => $j->tanggal->translatedFormat('d M Y'),
-                    ];
-                })->values();
-            });
-
-        $defaultJatahLibur = (int) Pengaturan::ambil('jatah_libur_driver_bulanan', '7');
-
-        $periode = CarbonImmutable::create($tahun, $bulan, 1);
-        $penugasanIzin = \App\Models\KegiatanAbsensi::with(['karyawan', 'pengganti'])
-            ->where('status', 'disetujui')->whereNotNull('pengganti_id')
-            ->whereDate('tanggal', '>=', $tanggalPilihan ?: ($tanggalMulai ?: ($tanggalAkhir ? '1900-01-01' : $periode->toDateString())))
-            ->whereDate('tanggal', '<=', $tanggalPilihan ?: ($tanggalAkhir ?: ($tanggalMulai ? '9999-12-31' : $periode->endOfMonth()->toDateString())))
-            ->when($filter['proyek'], fn ($q, $proyek) => $q->whereHas('karyawan', fn ($pegawai) => $pegawai->where('proyek', $proyek)))
-            ->when($filter['cari'], fn ($q, $cari) => $q->where(fn ($nama) => $nama
-                ->whereHas('pengganti', fn ($pegawai) => $pegawai->where('nama', 'like', '%'.$cari.'%'))
-                ->orWhereHas('karyawan', fn ($pegawai) => $pegawai->where('nama', 'like', '%'.$cari.'%'))))
-            ->orderBy('tanggal')->get();
-
-        return view('admin.jadwal-driver.index', compact(
-            'kalender',
-            'daftarJadwalTabel',
-            'penugasanIzin',
-            'tahun',
-            'bulan',
-            'filter',
-            'tanggalPilihan',
-            'daftarProyek',
-            'semuaDriver',
-            'batchTerbaru',
-            'jadwalLiburPerDriver',
-            'defaultJatahLibur'
-        ));
+        $tanggal = $filter['tanggal'] ?? now(config('absensi.timezone'))->toDateString();
+        return view('admin.jadwal-driver.index', [
+            'tanggal' => $tanggal,
+            'baris' => $libur->ambil($tanggal, $tanggal, null, $filter['unit_id'] ?? null, trim($filter['cari'] ?? '')),
+            'driver' => Karyawan::aktif()->orderBy('nama')->get(['id','nip','nama']),
+            'unit' => \App\Models\Jabatan::orderBy('nama')->get(['id','nama']),
+        ]);
     }
 
     /**
@@ -161,7 +48,7 @@ class JadwalDriverController extends Controller
      */
     public function exportTemplate(Request $request, JadwalDriverService $service): StreamedResponse
     {
-        $format = $request->input('format', 'matriks') === 'tabel_standar' ? 'tabel_standar' : 'matriks';
+        $format = $request->input('format', 'tabel_standar') === 'tabel_standar' ? 'tabel_standar' : 'matriks';
         $tahun = (int) $request->input('tahun', date('Y'));
         $bulan = (int) $request->input('bulan', date('n'));
 
@@ -202,15 +89,13 @@ class JadwalDriverController extends Controller
             $barisData = $service->bacaFile($file);
             $preview = $service->validasiDanSiapkanPreview($barisData, $tahunDefault, $bulanDefault);
 
+            if ($masalah = $preview['jadwal_bermasalah'][0] ?? null) {
+                return back()->with('error', "Periksa baris {$masalah['baris']}. {$masalah['alasan']} Perbaiki file lalu impor kembali.");
+            }
             if (empty($preview['jadwal_valid'])) {
-                $pesanError = "Tidak ada jadwal valid yang ditemukan dalam berkas '{$file->getClientOriginalName()}'.";
-                if (! empty($preview['baris_invalid'])) {
-                    $pesanError .= ' Terdapat ' . count($preview['baris_invalid']) . ' baris bermasalah (NIK/NIP driver tidak terdaftar).';
-                }
-                return back()->with('error', $pesanError);
+                return back()->with('error', 'File tidak berisi jadwal. Gunakan contoh Excel dari halaman Jadwal Libur.');
             }
 
-            // Langsung eksekusi simpan ke database (timpa = true)
             $batch = $service->eksekusiImport(
                 $preview['jadwal_valid'],
                 $file->getClientOriginalName(),
@@ -227,13 +112,9 @@ class JadwalDriverController extends Controller
 
             $pesanSukses = "Jadwal driver berhasil diimpor langsung dari berkas '{$file->getClientOriginalName()}'. Batch {$batch->nomor_batch} tersimpan ({$batch->total_libur} jadwal libur, {$batch->total_kerja} jadwal kerja).";
 
-            if (! empty($preview['baris_invalid'])) {
-                $pesanSukses .= ' Catatan: ' . count($preview['baris_invalid']) . ' baris diabaikan karena NIK/NIP tidak terdaftar.';
-            }
-
+            $pertama = collect($preview['jadwal_valid'])->firstWhere('status_jadwal', 'libur');
             return redirect()->route('admin.jadwal-driver.index', [
-                'tahun' => $batch->periode_tahun,
-                'bulan' => (int) substr($batch->periode_bulan, 5, 2),
+                'tanggal' => $pertama['tanggal'] ?? $preview['periode_mulai'],
             ])->with('success', $pesanSukses)->with('sukses', $pesanSukses);
 
         } catch (\Throwable $e) {
@@ -426,7 +307,7 @@ class JadwalDriverController extends Controller
                 $pesan .= ' Catatan: ' . implode(' ', $hasil['peringatan']);
             }
 
-            return back()->with('success', $pesan)->with('sukses', $pesan);
+            return redirect()->route('admin.jadwal-driver.index', ['tanggal' => $data['tanggal_mulai']])->with('success', $pesan)->with('sukses', $pesan);
         } catch (\Throwable $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }

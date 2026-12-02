@@ -78,6 +78,16 @@ class AktivitasController extends Controller
         ]);
     }
 
+    public function kalenderLibur(Request $request, \App\Services\DaftarLibur $libur): JsonResponse
+    {
+        $data = $request->validate(['bulan' => ['required', 'date_format:Y-m']]);
+        $awal = CarbonImmutable::parse($data['bulan'].'-01');
+        $baris = $libur->ambil($awal->toDateString(), $awal->endOfMonth()->toDateString(), $request->user()->karyawan->id);
+        return response()->json(['data' => $baris->map(fn ($row) => [
+            'tanggal' => $row['tanggal'], 'status' => $row['status'],
+        ])]);
+    }
+
     public function daftarIzin(Request $request)
     {
         $filter = $request->validate([

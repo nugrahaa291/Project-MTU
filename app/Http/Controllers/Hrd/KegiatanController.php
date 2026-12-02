@@ -62,6 +62,9 @@ class KegiatanController extends Controller
         }
 
         return view('hrd.kegiatan.index', [
+            'totalAktivitas' => (clone $query)->count(),
+            'orderSelesai' => (clone $query)->where('jenis', 'order')->where('tahap_order', 'selesai')->where('status', 'disetujui')->count(),
+            'izinSah' => (clone $query)->izinBerlaku()->count(),
             'kegiatan' => $query->paginate(25)->withQueryString(),
             'karyawan' => Karyawan::with('jabatan:id,nama')->orderBy('nama')->get(['id', 'nama', 'jabatan_id']),
             'dari' => $dari,

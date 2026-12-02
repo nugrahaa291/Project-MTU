@@ -59,6 +59,9 @@ function buatDunia({ geo = ['ok'], posisi = 'dekat', mustChange = false, izinLai
                 ? json(403, { message: 'Ganti Password dulu.', kode: 'wajib_ganti_password' })
                 : json(200, { tanggal: '2026-11-14', waktu_server: '2026-11-14T07:32:05+07:00', hari_ini: server.hariIni, izin_lainnya: server.izinLainnya, order_driver: [{id: 1, kode_order: 'ORD-000001', berangkat: '2026-11-14 10:00:00', tujuan: 'Gudang PT Maju Jaya, Cikarang', instruksi: 'Antar barang', pemberi_instruksi: 'PT Contoh'}], ...ringkasan });
         }
+        if (path.startsWith('/aktivitas/libur?bulan=')) {
+            return json(200, {data: path.endsWith('2026-11') ? [{tanggal:'2026-11-02', status:'Sakit'}] : []});
+        }
         if (path.startsWith('/aktivitas/izin?')) return json(200, {data:server.izinLainnya, meta:{last_page:1}});
         if (path.startsWith('/aktivitas?bulan=')) {
             return json(200, { bulan: '2026-11', ringkasan: { standby: 1 }, data: server.hariIni, absensi_lama: [{ id: 1, tanggal: '2026-11-03', status: 'hadir', status_label: 'Hadir', jam_masuk: '07:55:00', jam_pulang: '17:01:00' }] });
@@ -515,4 +518,24 @@ test('teks dari server tidak pernah diperlakukan sebagai HTML (anti XSS)', { ski
     assert.equal(d.doc.querySelectorAll('#kartu-hari-ini img, #kartu-hari-ini script').length, 0);
     assert.match($(d, '#kartu-hari-ini').textContent, /<script>alert\(1\)<\/script>/);
     d.w.close();
+});
+
+test('Kalender driver menandai tanggal izin dan memuat ulang saat bulan diganti', { skip: lewati }, async () => {
+    const d = buatDunia();
+    try {
+        await keBeranda(d);
+        $(d, '#cek-libur').click();
+        await tunggu(() => $(d, '.hari-libur'));
+        assert.equal($(d, '.hari-libur').textContent, '2Sakit');
+        assert.equal(d.doc.querySelectorAll('.kalender-libur > div').length, 30);
+        $(d, '[aria-label="Bulan berikutnya"]').click();
+        await tunggu(() => teks(d.doc).includes('Belum ada jadwal libur bulan ini.'));
+        assert.match(teks(d.doc), /Desember 2026/);
+        assert.equal(d.doc.querySelectorAll('.kalender-libur > div').length, 31);
+        $(d, '[aria-label="Bulan sebelumnya"]').click();
+        await tunggu(() => $(d, '.hari-libur'));
+        assert.match(teks(d.doc), /November 2026/);
+    } finally {
+        d.w.close();
+    }
 });

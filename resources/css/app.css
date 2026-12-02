@@ -60,7 +60,7 @@
     }
 
     .table-wrap {
-        @apply overflow-x-auto rounded-xl border border-line bg-white shadow-sm;
+        @apply overflow-x-auto border border-line bg-white shadow-sm;
     }
     .table-base {
         @apply min-w-full divide-y divide-line text-sm;
@@ -79,7 +79,8 @@
 
 body { background-image: linear-gradient(155deg, white, var(--mtu-canvas) 60%); min-height: 100vh; }
 body.bg-ink, footer.bg-ink { background: var(--mtu-hero); }
-.card, .table-wrap { border-radius: var(--mtu-radius); box-shadow: var(--mtu-shadow); }
+.card { border-radius: var(--mtu-radius); }
+.card, .table-wrap { box-shadow: var(--mtu-shadow); }
 .btn, .input { border-radius: 14px; }
 .btn { min-height: 40px; transition: transform .16s ease-out, box-shadow .16s ease-out; }
 .btn-primary, #sidebar [aria-current=page], header nav [aria-current=page] {
@@ -159,3 +160,9 @@ main table tr > :is(th, td) + :is(th, td) {
     .desktop-panel { display:none !important; }
     .desktop-required { display:grid; gap:12px; padding:32px; text-align:center; justify-items:center; }
 }
+.table-wrap, :is(.card,[class*="overflow"]):has(> table), table { border-radius:0; }
+.tindakan-bukti { display:grid; justify-items:center; align-content:center; gap:.4rem; padding:.25rem .4rem; text-align:center; }
+.tindakan-bukti .btn { white-space:nowrap; }
+.status-bukti { font-size:.78rem; line-height:1.4; font-weight:600; color:#855900; }
+.status-bukti[data-status="disetujui"] { color:#166534; }
+.status-bukti[data-status="ditolak"] { color:#b91c1c; }

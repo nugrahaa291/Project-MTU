@@ -117,7 +117,8 @@ class IzinPanelTest extends TestCase
         $this->post(route('admin.izin.pengganti', $kedua), ['pengganti_id' => $cadangan->id])->assertSessionHas('success');
         $this->assertSame($cadangan->id, $kedua->fresh()->pengganti_id);
         $this->actingAs($this->admin())->get(route('admin.jadwal-driver.index', ['tanggal' => $izin->tanggal->toDateString()]))
-            ->assertOk()->assertSee('Penugasan pengganti dari izin Admin')->assertSee($pengganti->nama);
+            ->assertOk()->assertViewHas('baris', fn ($baris) => $baris->contains(fn ($row) =>
+                $row['nip'] === $izin->karyawan->nip && $row['pengganti'] === $pengganti->nama));
     }
 
     public function test_pengganti_tidak_valid_ditolak(): void

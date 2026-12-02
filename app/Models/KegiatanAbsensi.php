@@ -64,6 +64,14 @@ class KegiatanAbsensi extends Model
             ->where('status', StatusKegiatan::Menunggu->value);
     }
 
+    public function scopeIzinBerlaku(Builder $query): Builder
+    {
+        return $query->where('jenis', JenisKegiatan::Izin->value)
+            ->where(fn ($izin) => $izin->where('status', StatusKegiatan::Disetujui->value)
+                ->orWhere(fn ($libur) => $libur->where('kategori_izin', KategoriIzin::Libur->value)
+                    ->where('status', StatusKegiatan::Tercatat->value)));
+    }
+
     /** Waktu resmi catatan (jam server) dalam zona waktu absensi (WIB). */
     public function waktuWib(): ?CarbonInterface
     {

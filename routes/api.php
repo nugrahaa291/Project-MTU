@@ -27,6 +27,7 @@ Route::middleware(['auth:sanctum', 'akun.aktif', 'role:karyawan'])->group(functi
         Route::delete('/profil/foto', [Api\AuthController::class, 'hapusFoto']);
         Route::prefix('aktivitas')->group(function () {
             Route::get('/order/{id}/foto', [Api\AktivitasController::class, 'foto'])->whereNumber('id');
+            Route::get('/libur', [Api\AktivitasController::class, 'kalenderLibur']);
             Route::get('/ringkasan', [Api\AktivitasController::class, 'ringkasan']);
             Route::post('/order/{order}/{tahap}/klarifikasi', [Api\AktivitasController::class, 'klarifikasi'])->whereIn('tahap', ['berangkat', 'selesai']);
             Route::post('/order', [Api\AktivitasController::class, 'order']);

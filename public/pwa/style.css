@@ -254,3 +254,12 @@ body, #app { background: linear-gradient(150deg, white, var(--latar) 65%); }
 .avatar-driver img { width:100%; height:100%; object-fit:cover; }
 
 .avatar-driver .ikon { width:44px; height:44px; fill:none; stroke:currentColor; stroke-width:1.6; }
+.aksi-beranda { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.aksi-beranda .garis { display:flex; flex-direction:column; align-items:center; gap:6px; background:none; border:0; box-shadow:none; color:var(--mtu-dark); padding:4px; font-size:.85rem; }
+.aksi-beranda .ikon { width:46px; height:46px; padding:11px; color:var(--mtu-action); background:var(--mtu-tint); border:1px solid var(--mtu-edge); border-radius:13px; }
+.kalender-libur { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; text-align:center; margin:14px 0; }
+.kalender-libur > strong { font-size:.75rem; padding-block:5px; }
+.kalender-libur > div { padding:6px 1px; min-height:48px; border-radius:7px; background:#f7f5f3; }
+.kalender-libur > .hari-libur { color:#991b1b; background:#fee2e2; font-weight:700; }
+.kalender-libur small { display:block; font-size:.66rem; line-height:1.2; overflow-wrap:anywhere; }
+.kalender-libur [aria-current=date] { outline:2px solid var(--mtu-dark); outline-offset:-2px; }

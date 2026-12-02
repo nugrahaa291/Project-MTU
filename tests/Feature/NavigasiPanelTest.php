@@ -43,7 +43,7 @@ class NavigasiPanelTest extends TestCase
                     }
                 }
             }
-            $this->assertCount($peran === 'admin' ? 14 : 4, $dikunjungi);
+            $this->assertCount($peran === 'admin' ? 13 : 4, $dikunjungi);
         }
     }
 }

@@ -47,108 +47,36 @@ class JadwalDriverTest extends TestCase
         ]);
     }
 
-    public function test_admin_dapat_melihat_halaman_jadwal_driver_kalender_dan_tabel(): void
+    public function test_halaman_jadwal_libur_memakai_hari_ini_di_zona_absensi(): void
     {
-        $admin = $this->admin();
-        $driver = $this->buatDriver('Diki Maulana', 'MTU2001', '3215010101900001', 'Wingbox');
-
-        // Tambah satu jadwal libur
-        JadwalDriver::create([
-            'karyawan_id' => $driver->id,
-            'tanggal' => '2026-09-15',
-            'status_jadwal' => 'libur',
-            'sumber' => 'manual_cabang',
-            'proyek' => 'Wingbox',
-            'keterangan' => 'Libur terjadwal',
-        ]);
-
-        // Cek Kalender view (kompatibilitas link lama)
-        $resKalender = $this->actingAs($admin)->get(route('admin.jadwal-driver.index', [
-            'view' => 'kalender',
-            'tahun' => 2026,
-            'bulan' => 9,
-        ]));
-        $resKalender->assertOk();
-        $resKalender->assertSee('Jadwal Libur Driver');
-        $resKalender->assertSee('Diki Maulana');
-        $resKalender->assertSee('Titik Merah');
-
-        // Cek Tabel view
-        $resTabel = $this->actingAs($admin)->get(route('admin.jadwal-driver.index', [
-            'view' => 'tabel',
-            'tahun' => 2026,
-            'bulan' => 9,
-        ]));
-        $resTabel->assertOk();
-        $resTabel->assertSee('MTU2001');
-        $resTabel->assertSee('Wingbox');
+        $this->travelTo(CarbonImmutable::parse('2026-09-14 18:00 UTC'));
+        $this->actingAs($this->admin())->get(route('admin.jadwal-driver.index'))->assertOk()
+            ->assertViewHas('tanggal', '2026-09-15')->assertSee('Tambah libur driver')
+            ->assertSee('Import jadwal libur')->assertSee('Nama atau NIP')->assertSee('Semua unit');
     }
 
-    public function test_halaman_utama_langsung_tampilkan_tabel_dengan_4_tombol_dan_tanpa_tab(): void
+    public function test_kalender_hanya_berisi_libur_milik_akun_dan_izin_yang_berlaku(): void
     {
-        $admin = $this->admin();
-        $driver = $this->buatDriver('Ahmad Fauzi', 'MTU2004', '3215010404940004', 'Logistik');
-
-        JadwalDriver::create([
-            'karyawan_id' => $driver->id,
-            'tanggal' => '2026-09-18',
-            'status_jadwal' => 'libur',
-            'sumber' => 'manual_cabang',
-            'proyek' => 'Logistik',
-            'keterangan' => 'Libur cabang',
-        ]);
-
-        $res = $this->actingAs($admin)->get(route('admin.jadwal-driver.index', [
-            'tahun' => 2026,
-            'bulan' => 9,
-        ]));
-
-        $res->assertOk();
-        // Cek Judul & Subjudul
-        $res->assertSee('Jadwal Libur Driver');
-        $res->assertSee('Kelola jadwal kerja dan libur driver PT Multi Talent Universal');
-
-        // Cek 4 Tombol Aksi Bagian Atas
-        $res->assertSee('+ Tambah Libur Driver');
-        $res->assertSee('Import Jadwal Libur');
-        $res->assertSee('Template Excel');
-        $res->assertSee('Kalender');
-
-        // Cek Kolom Tabel
-        $res->assertSee('Nama Driver');
-        $res->assertSee('NIP');
-        $res->assertSee('NIK MTU');
-        $res->assertSee('Proyek');
-        $res->assertSee('Tanggal Libur');
-        $res->assertSee('Driver Pengganti');
-        $res->assertSee('Sumber Jadwal');
-        $res->assertSee('Aksi');
-        $res->assertSee('Ahmad Fauzi');
-        $res->assertSee('MTU2004');
-
-        // Cek Kalender Bulanan memiliki 7 kolom hari horizontal compact (Sen - Min)
-        $res->assertSee('Sen');
-        $res->assertSee('Sel');
-        $res->assertSee('Rab');
-        $res->assertSee('Kam');
-        $res->assertSee('Jum');
-        $res->assertSee('Sab');
-        $res->assertSee('Min');
-
-        // Pastikan tab toggle lama tidak ada
-        $res->assertDontSee('role="group"', false);
-
-        // Pastikan kalender berada di halaman (inline) bukan modal dialog kalender
-        $res->assertSee('id="sectionKalender"', false);
-        $res->assertDontSee('<dialog id="modalKalender"', false);
-
-        // Pastikan input filter lama (tanggal_mulai, tanggal_akhir, status) tidak ada di UI
-        $res->assertDontSee('Tanggal Mulai</label>', false);
-        $res->assertDontSee('Tanggal Akhir</label>', false);
-        $res->assertDontSee('Semua Status', false);
+        $driver = $this->karyawan();
+        $lain = $this->karyawan();
+        $driver->jadwalDriver()->create(['tanggal' => '2026-09-01', 'status_jadwal' => 'libur']);
+        $lain->jadwalDriver()->create(['tanggal' => '2026-09-02', 'status_jadwal' => 'libur']);
+        foreach ([
+            ['03', 'libur', 'tercatat'], ['04', 'sakit', 'disetujui'], ['05', 'lainnya', 'menunggu'],
+            ['06', 'sakit', 'ditolak'], ['07', 'lainnya', 'disetujui'], ['08', 'sakit', 'tercatat'],
+        ] as [$hari, $kategori, $status]) {
+            $driver->kegiatan()->create(['jenis' => 'izin', 'kunci' => 'uji-kalender-'.$hari,
+                'tanggal' => '2026-09-'.$hari, 'dicatat_pada' => now(), 'kategori_izin' => $kategori, 'status' => $status]);
+        }
+        $this->actingAs($driver->user)->getJson('/api/aktivitas/libur?bulan=2026-09&karyawan_id='.$lain->id)
+            ->assertOk()->assertExactJson(['data' => [
+                ['tanggal' => '2026-09-01', 'status' => 'Libur'], ['tanggal' => '2026-09-03', 'status' => 'Libur'],
+                ['tanggal' => '2026-09-04', 'status' => 'Sakit'], ['tanggal' => '2026-09-07', 'status' => 'Lain-lain'],
+            ]]);
+        $this->getJson('/api/aktivitas/libur?bulan=2026-10')->assertExactJson(['data' => []]);
     }
 
-    public function test_klik_tanggal_di_kalender_langsung_memfilter_tabel(): void
+    public function test_tanggal_memfilter_tabel(): void
     {
         $admin = $this->admin();
         $driver1 = $this->buatDriver('Diki Maulana', 'MTU2001', '3215010101900001', 'Wingbox');
@@ -185,8 +113,8 @@ class JadwalDriverTest extends TestCase
         $res15->assertSee('MTU2001');
         $res15->assertSee('Libur 15 Sep');
         $res15->assertDontSee('Libur 20 Sep');
-        $this->assertCount(1, $res15->viewData('daftarJadwalTabel'));
-        $this->assertSame('Diki Maulana', $res15->viewData('daftarJadwalTabel')->first()->karyawan->nama);
+        $this->assertCount(1, $res15->viewData('baris'));
+        $this->assertSame('Diki Maulana', $res15->viewData('baris')->first()['nama']);
 
         // 2. Klik tanggal tanpa driver libur (misal 16 Sep 2026): tampilkan empty state sesuai ketentuan
         $res16 = $this->actingAs($admin)->get(route('admin.jadwal-driver.index', [
@@ -195,15 +123,17 @@ class JadwalDriverTest extends TestCase
             'tanggal' => '2026-09-16',
         ]));
         $res16->assertOk();
-        $res16->assertSee('Tidak ada driver libur pada tanggal ini.');
-        $this->assertCount(0, $res16->viewData('daftarJadwalTabel'));
+        $res16->assertSee('Tidak ada driver libur sesuai filter.');
+        $this->assertCount(0, $res16->viewData('baris'));
     }
 
-    public function test_kombinasi_filter_tanggal_dan_proyek(): void
+    public function test_kombinasi_filter_tanggal_dan_unit(): void
     {
         $admin = $this->admin();
         $driverWingbox = $this->buatDriver('Diki Maulana', 'MTU2001', '3215010101900001', 'Wingbox');
         $driverTrailer = $this->buatDriver('Teguh Setiawan', 'MTU2002', '3215010202920002', 'Trailer');
+
+        $driverTrailer->update(['jabatan_id' => Jabatan::create(['nama' => 'Trailer', 'aktif' => true])->id]);
 
         // Kedua driver libur pada tanggal yang sama: 15 Sep 2026
         JadwalDriver::create([
@@ -226,17 +156,17 @@ class JadwalDriverTest extends TestCase
             'tahun' => 2026,
             'bulan' => 9,
             'tanggal' => '2026-09-15',
-            'proyek' => 'Wingbox',
+            'unit_id' => $driverWingbox->jabatan_id,
         ]));
         $res->assertOk();
         $res->assertSee('Diki Maulana');
         $res->assertSee('Libur Wingbox');
         $res->assertDontSee('Libur Trailer');
-        $this->assertCount(1, $res->viewData('daftarJadwalTabel'));
-        $this->assertSame('Wingbox', $res->viewData('daftarJadwalTabel')->first()->proyek);
+        $this->assertCount(1, $res->viewData('baris'));
+        $this->assertSame('Diki Maulana', $res->viewData('baris')->first()['nama']);
     }
 
-    public function test_filter_rentang_tanggal_bekerja_pada_tabel_jadwal(): void
+    public function test_filter_tanggal_dan_nip_bekerja_pada_tabel_jadwal(): void
     {
         $admin = $this->admin();
         $driver = $this->buatDriver('Diki Maulana', 'MTU2001', '3215010101900001', 'Wingbox');
@@ -259,8 +189,8 @@ class JadwalDriverTest extends TestCase
 
         // Filter rentang 01-10 September (hanya Libur 1 muncul)
         $resFilter = $this->actingAs($admin)->get(route('admin.jadwal-driver.index', [
-            'tanggal_mulai' => '2026-09-01',
-            'tanggal_akhir' => '2026-09-10',
+            'tanggal' => '2026-09-05',
+            'cari' => '2001',
         ]));
         $resFilter->assertOk();
         $resFilter->assertSee('Libur 1');
@@ -314,6 +244,29 @@ class JadwalDriverTest extends TestCase
 
         $resStandar = $this->actingAs($admin)->get(route('admin.jadwal-driver.template', ['format' => 'tabel_standar']));
         $resStandar->assertOk();
+    }
+
+    public function test_contoh_excel_driver_aktif_dapat_diimpor_dan_muncul_di_kalender(): void
+    {
+        $driver = $this->buatDriver('Driver Uji', '001231', '3215010101900001');
+        $file = $this->actingAs($this->admin())->get(route('admin.jadwal-driver.template', ['tahun' => 2026, 'bulan' => 9]))
+            ->assertOk()->streamedContent();
+        $unggahan = UploadedFile::fake()->createWithContent('jadwal.xlsx', $file);
+        $this->post(route('admin.jadwal-driver.direct-import'), ['file_jadwal' => $unggahan])
+            ->assertSessionHas('success');
+        $this->assertSame('001231', $driver->fresh()->nip);
+        $this->actingAs($driver->user)->getJson('/api/aktivitas/libur?bulan=2026-09')
+            ->assertExactJson(['data' => [['tanggal' => '2026-09-01', 'status' => 'Libur']]]);
+    }
+
+    public function test_impor_baris_invalid_tidak_mengubah_jadwal_driver_lain(): void
+    {
+        $this->buatDriver('Driver Uji', 'MTU0001', '3215010101900001');
+        $file = UploadedFile::fake()->createWithContent('jadwal.csv',
+            "NIP,Nama Driver,Tanggal,Status\nMTU0001,Driver Uji,2026-09-01,Libur\nMTU9999,Driver Uji,2026-09-02,Libur");
+        $this->actingAs($this->admin())->post(route('admin.jadwal-driver.direct-import'), ['file_jadwal' => $file])
+            ->assertSessionHas('error', fn ($pesan) => str_contains($pesan, 'baris 3'));
+        $this->assertDatabaseCount('jadwal_driver', 0);
     }
 
     public function test_import_format_matriks_berhasil_membuat_batch_dan_jadwal(): void
@@ -405,7 +358,7 @@ class JadwalDriverTest extends TestCase
             'bulan' => 9,
         ]);
 
-        $res->assertRedirect(route('admin.jadwal-driver.index', ['tahun' => 2026, 'bulan' => 9]));
+        $res->assertRedirect(route('admin.jadwal-driver.index', ['tanggal' => '2026-09-10']));
         $res->assertSessionHas('success');
 
         // Verifikasi batch dan data masuk
@@ -535,7 +488,7 @@ class JadwalDriverTest extends TestCase
         ]);
     }
 
-    public function test_izin_dadakan_wajib_tukar_hari_libur_tetap_jika_jatah_7_hari_penuh(): void
+    public function test_jadwal_manual_bisa_melebihi_tujuh_hari_tanpa_penukaran(): void
     {
         $admin = $this->admin();
         $driver = $this->buatDriver('Diki Maulana', 'MTU2001', '3215010101900001', 'Wingbox');
@@ -560,9 +513,8 @@ class JadwalDriverTest extends TestCase
             'keterangan' => 'Izin dadakan',
         ]);
 
-        $res->assertSessionHas('error');
-        $this->assertStringContainsString('sudah mencapai 7 hari', (string) session('error'));
-        $this->assertStringContainsString('harus mengganti salah satu hari libur tetap', (string) session('error'));
+        $res->assertSessionHas('success');
+        $this->assertSame(8, $driver->jadwalLibur()->count());
     }
 
     public function test_izin_dadakan_berhasil_menukar_hari_libur_tetap_menjadi_hari_kerja(): void

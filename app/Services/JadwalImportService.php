@@ -152,10 +152,10 @@ class JadwalImportService
         }
 
         // Ambil semua karyawan aktif untuk pencocokan cepat
-        $karyawanList = Karyawan::with('jabatan')->get();
+        $karyawanList = Karyawan::aktif()->get();
         $byNik = $karyawanList->keyBy(fn ($k) => trim(strtoupper((string) $k->nik)));
         $byNip = $karyawanList->filter(fn ($k) => ! empty($k->nip))->keyBy(fn ($k) => trim(strtoupper((string) $k->nip)));
-        $byNama = $karyawanList->keyBy(fn ($k) => strtolower(trim($k->nama)));
+        $byNama = $karyawanList->groupBy(fn ($k) => strtolower(trim($k->nama)))->filter(fn ($grup) => $grup->count() === 1)->map->first();
 
         $hasilValid = [];
         $hasilBermasalah = [];
@@ -184,9 +184,9 @@ class JadwalImportService
 
             // Cari karyawan: 1. NIK, 2. NIP, 3. Nama
             $karyawan = null;
-            if (! empty($nik) && $byNik->has(strtoupper($nik))) {
+            if ($nik !== '') {
                 $karyawan = $byNik->get(strtoupper($nik));
-            } elseif (! empty($nip) && $byNip->has(strtoupper($nip))) {
+            } elseif ($nip !== '') {
                 $karyawan = $byNip->get(strtoupper($nip));
             } elseif (! empty($nama) && $byNama->has(strtolower($nama))) {
                 $karyawan = $byNama->get(strtolower($nama));
@@ -292,10 +292,10 @@ class JadwalImportService
             elseif (str_contains($col, 'keterangan')) $idxKeterangan = $idx;
         }
 
-        $karyawanList = Karyawan::all();
+        $karyawanList = Karyawan::aktif()->get();
         $byNik = $karyawanList->keyBy(fn ($k) => trim(strtoupper((string) $k->nik)));
         $byNip = $karyawanList->filter(fn ($k) => ! empty($k->nip))->keyBy(fn ($k) => trim(strtoupper((string) $k->nip)));
-        $byNama = $karyawanList->keyBy(fn ($k) => strtolower(trim($k->nama)));
+        $byNama = $karyawanList->groupBy(fn ($k) => strtolower(trim($k->nama)))->filter(fn ($grup) => $grup->count() === 1)->map->first();
 
         $hasilValid = [];
         $hasilBermasalah = [];
@@ -325,6 +325,10 @@ class JadwalImportService
                 if (is_numeric($tglRaw)) {
                     $tanggal = ExcelDate::excelToDateTimeObject((float) $tglRaw)->format('Y-m-d');
                 } else {
+                    $parts = date_parse($tglRaw);
+                    if (! $parts['year'] || ! $parts['month'] || ! $parts['day'] || $parts['warning_count'] || $parts['error_count']) {
+                        throw new \InvalidArgumentException();
+                    }
                     $tanggal = Carbon::parse($tglRaw)->format('Y-m-d');
                 }
             } catch (\Throwable) {
@@ -340,9 +344,9 @@ class JadwalImportService
             }
 
             $karyawan = null;
-            if (! empty($nik) && $byNik->has(strtoupper($nik))) {
+            if ($nik !== '') {
                 $karyawan = $byNik->get(strtoupper($nik));
-            } elseif (! empty($nip) && $byNip->has(strtoupper($nip))) {
+            } elseif ($nip !== '') {
                 $karyawan = $byNip->get(strtoupper($nip));
             } elseif (! empty($nama) && $byNama->has(strtolower($nama))) {
                 $karyawan = $byNama->get(strtolower($nama));
@@ -365,7 +369,12 @@ class JadwalImportService
             $semuaTanggal[] = $tanggal;
 
             $statusLower = strtolower($statusRaw);
-            $isLibur = str_contains($statusLower, 'libur') || $statusLower === 'l';
+            if (! in_array($statusLower, ['libur', 'l', 'kerja', 'k', 'w', '1'], true)) {
+                $hasilBermasalah[] = ['baris' => $r + 1, 'nama' => $nama, 'nip' => $nip, 'nik' => $nik,
+                    'proyek' => $proyek, 'alasan' => 'Gunakan status Libur atau Kerja.'];
+                continue;
+            }
+            $isLibur = in_array($statusLower, ['libur', 'l'], true);
             $statusJadwal = $isLibur ? 'libur' : 'kerja';
 
             if ($isLibur) $totalLibur++;
@@ -381,6 +390,12 @@ class JadwalImportService
                 } elseif ($byNama->has(strtolower($penggantiRaw))) {
                     $penggantiId = $byNama->get(strtolower($penggantiRaw))->id;
                 }
+            }
+
+            if ($penggantiRaw !== '' && (! $penggantiId || $penggantiId === $karyawan->id)) {
+                $hasilBermasalah[] = ['baris' => $r + 1, 'nama' => $nama, 'nip' => $nip, 'nik' => $nik,
+                    'proyek' => $proyek, 'alasan' => 'Pilih driver pengganti aktif yang berbeda menggunakan NIP.'];
+                continue;
             }
 
             $hasilValid[] = [
