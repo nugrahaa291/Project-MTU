@@ -45,15 +45,17 @@
     <x-field name="nomor_surat" label="Nomor surat jalan" required maxlength="100" placeholder="SJ-024/MTU/XI/2026" />
     <x-field name="surat_jalan" type="file" label="Dokumen surat jalan" hint="PDF, JPG, atau PNG. Maksimal 5 MB." required accept=".pdf,.jpg,.jpeg,.png" />
     <x-field name="unit_id" label="Unit driver" as="select" required>
-        <option value="">Pilih unit</option>
-        @foreach ($driver->pluck('jabatan')->filter()->unique('id')->sortBy('nama') as $unitDriver)
+        <option value="">{{ $unitOrder->isEmpty() ? 'Belum ada unit dengan driver aktif' : 'Pilih unit' }}</option>
+        @foreach ($unitOrder as $unitDriver)
             <option value="{{ $unitDriver->id }}" @selected(old('unit_id') == $unitDriver->id)>{{ $unitDriver->nama }}</option>
         @endforeach
     </x-field>
     <x-field name="karyawan_id" label="Driver" as="select" data-driver-unit required>
         <option value="">Pilih driver</option>
-        @foreach ($driver as $k)
-            <option value="{{ $k->id }}" data-unit="{{ $k->jabatan_id }}" @selected(old('karyawan_id') == $k->id)>{{ $k->nama }} · {{ $k->nip }}</option>
+        @foreach ($unitOrder as $unitDriver)
+            @foreach ($unitDriver->karyawan as $k)
+                <option value="{{ $k->id }}" data-unit="{{ $k->jabatan_id }}" @selected(old('karyawan_id') == $k->id)>{{ $k->nama }} · {{ $k->nip }}</option>
+            @endforeach
         @endforeach
     </x-field>
     <x-field name="berangkat" label="Waktu" type="datetime-local" required />

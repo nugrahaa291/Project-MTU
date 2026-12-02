@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Jabatan;
 use App\Models\Karyawan;
 use App\Models\OrderDriver;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,7 @@ class OrderDriverController extends Controller
         ]);
         $unit = $filterDaftar['unit'] ?? '';
         $tanggal = $filterDaftar['tanggal'] ?? now(config('absensi.timezone'))->toDateString();
-        $driver = Karyawan::aktif()->with('jabatan')->whereDate('tanggal_masuk', '<=', $tanggal)->withExists([
+        $driver = Karyawan::aktif()->whereDate('tanggal_masuk', '<=', $tanggal)->withExists([
             'jadwalLibur as libur' => fn ($q) => $q->whereDate('tanggal', $tanggal),
             'kegiatan as selesai_dilaporkan' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('tahap_order', 'selesai')->whereIn('status', ['menunggu', 'klarifikasi']),
             'kegiatan as izin' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('jenis', 'izin')->whereIn('status', ['tercatat', 'disetujui']),
@@ -56,7 +57,9 @@ class OrderDriverController extends Controller
         $filter = $request->query('status');
         $driverTampil = $driver->filter(fn ($k) => ! $filter || $statusDriver[$k->id] === $filter);
         return view('admin.order-driver', [
-            ...compact('unit', 'driver', 'tanggal', 'jadwal', 'berjalan', 'pilihanStatus', 'statusDriver', 'driverTampil'),
+            'unitOrder' => Jabatan::withWhereHas('karyawan', fn ($q) => $q->aktif()->orderBy('nama'))
+                ->orderBy('nama')->get(),
+            ...compact('unit', 'tanggal', 'jadwal', 'berjalan', 'pilihanStatus', 'statusDriver', 'driverTampil'),
             'daftar' => OrderDriver::with(['karyawan.jabatan', 'bukti'])
                 ->when($request->filled('tanggal_order'), fn ($query) => $query->whereDate('berangkat', $request->tanggal_order))
                 ->when($unit !== '', fn ($query) => $query->whereHas('karyawan.jabatan',

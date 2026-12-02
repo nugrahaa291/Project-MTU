@@ -353,6 +353,20 @@ class KegiatanAbsensiTest extends TestCase
         $this->assertSame('2', $rows[5][14]);
     }
 
+    public function test_unit_order_tetap_tersedia_ketika_filter_status_mendahului_tanggal_masuk(): void
+    {
+        $driver = $this->karyawan(['tanggal_masuk' => '2026-11-10']);
+        $halaman = $this->actingAs($this->admin())->get(route('admin.order.index', [
+            'tanggal' => '2026-11-01', 'status' => 'libur',
+        ]));
+        $halaman->assertOk()->assertViewHas('driverTampil', fn ($daftar) => $daftar->isEmpty());
+        $dom = new \DOMDocument();
+        $dom->loadHTML($halaman->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        $this->assertEquals($driver->jabatan_id, $xpath->evaluate('string(//select[@name="unit_id"]/option[2]/@value)'));
+        $this->assertEquals($driver->id, $xpath->evaluate('string(//select[@name="karyawan_id"]/option[2]/@value)'));
+    }
+
     public function test_order_lintas_hari_dan_persetujuan_gabungan(): void
     {
         $driver = $this->karyawan();
