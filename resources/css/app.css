@@ -156,7 +156,7 @@ main table tr > :is(th, td) + :is(th, td) {
 }
 
 .desktop-required { display:none; }
-@media (max-width:1023px) {
-    .desktop-panel { display:none !important; }
-    .desktop-required { display:grid; gap:12px; padding:32px; text-align:center; justify-items:center; }
+html[data-mobile-panel] {
+    & .desktop-panel { display:none !important; }
+    & .desktop-required { display:grid; gap:12px; padding:32px; text-align:center; justify-items:center; }
 }

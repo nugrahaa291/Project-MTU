@@ -1,5 +1,10 @@
 <section class="card space-y-3 p-4">
-    <h3 class="font-bold">{{ $bisaPeriksa ? 'Pemeriksaan kualifikasi dan berkas' : 'Berkas dan catatan pemeriksaan' }}</h3>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="font-bold">{{ $bisaPeriksa ? 'Pemeriksaan kualifikasi dan berkas' : 'Berkas dan catatan pemeriksaan' }}</h3>
+        @if ($bisaPeriksa)
+            <label class="flex items-center gap-2 text-sm"><input form="form-periksa-berkas" type="checkbox" data-semua-berkas> Centang semua berkas</label>
+        @endif
+    </div>
     @if ($lamaran->lowongan->persyaratan)
         <div><p class="label">Persyaratan {{ $lamaran->lowongan->judul }}</p><p class="whitespace-pre-line text-sm">{{ $lamaran->lowongan->persyaratan }}</p></div>
     @endif
@@ -27,7 +32,7 @@
             Pemeriksaan Berkas Lamaran Sudah Selesai
         </p>
     @endif
-    <form method="POST" action="{{ route($rute.'.lamaran.proses', $lamaran) }}" class="space-y-3" data-berkas-selection
+    <form id="form-periksa-berkas" method="POST" action="{{ route($rute.'.lamaran.proses', $lamaran) }}" class="space-y-3" data-berkas-selection
           @if ($bisaPeriksa) data-autosave-pemeriksaan data-autosave-url="{{ route($rute.'.lamaran.berkas', $lamaran) }}" @endif>
         @csrf
         @foreach ($lamaran->berkasTampil() as $kolom => $label)
@@ -49,7 +54,7 @@
                     <label class="flex items-center gap-2">
                         <input type="checkbox" class="rounded border-gray-300 text-brand focus:ring-brand"
                                name="verifikasi[{{ $kolom }}]" value="valid" data-berkas-key="{{ $kolom }}"
-                               @checked($sudahSesuai) @disabled(! $lamaran->{$kolom} && ! $sudahSesuai)
+                               @checked($sudahSesuai) @disabled(! $lamaran->{$kolom})
                                data-berkas-check
                                @if ($wajib) data-berkas-wajib @endif
                                @if ($dokumenPilihan) data-berkas-pilihan="pendukung" @endif>

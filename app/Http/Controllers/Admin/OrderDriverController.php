@@ -26,7 +26,7 @@ class OrderDriverController extends Controller
         $driver = Karyawan::aktif()->whereDate('tanggal_masuk', '<=', $tanggal)->withExists([
             'jadwalLibur as libur' => fn ($q) => $q->whereDate('tanggal', $tanggal),
             'kegiatan as selesai_dilaporkan' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('tahap_order', 'selesai')->whereIn('status', ['menunggu', 'klarifikasi']),
-            'kegiatan as izin' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('jenis', 'izin')->whereIn('status', ['tercatat', 'disetujui']),
+            'kegiatan as izin' => fn ($q) => $q->whereDate('tanggal', $tanggal)->izinBerlaku(),
             'kegiatan as izin_menunggu' => fn ($q) => $q->whereDate('tanggal', $tanggal)->where('jenis', 'izin')->where('status', 'menunggu'),
         ])->orderBy('nama')->get();
         $hariIni = $tanggal === now(config('absensi.timezone'))->toDateString();

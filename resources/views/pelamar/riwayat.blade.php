@@ -24,7 +24,7 @@
             @endphp
             <article class="card min-w-0 border-l-4 p-5 {{ $statusCardBorder }}">
                 <p class="text-sm text-gray-500">{{ $lamaran->kode }} · {{ $lamaran->created_at->translatedFormat('d F Y') }}</p>
-                <h2 class="my-2 break-words text-lg font-bold">{{ $lamaran->lowongan->judul }}</h2>
+                <h2 class="my-2 break-words text-lg font-bold">{{ $lamaran->lowongan->namaKontekstual() }}</h2>
                 @if ($lamaran->pelamar_id === null)
                     <x-badge :warna="$lamaran->warnaPublik()">{{ $lamaran->status->label() }}</x-badge>
                     <p class="mt-3 text-sm">Lamaran asal yang tercatat pada data karyawan Anda.</p>

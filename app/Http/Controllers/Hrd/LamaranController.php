@@ -233,6 +233,7 @@ class LamaranController extends Controller
         if ($berubah === true) {
             $lamaran->refresh();
             $gagalEmail = $this->kirimNotifikasi($lamaran, 'Lolos Seleksi Berkas - Undangan Interview', 'Selamat, Anda dinyatakan lolos seleksi berkas. Silakan hadir pada jadwal interview berikut.', [
+                'posisi' => $lamaran->lowongan->namaKontekstual(),
                 'jadwal' => $lamaran->jadwal_interview->translatedFormat('l, d F Y, H.i').' WIB',
                 'alamat' => $lamaran->lokasi_interview,
                 'narahubung' => $lamaran->kontak_interview,
@@ -407,13 +408,20 @@ class LamaranController extends Controller
         try {
             $penerima->notify($notifikasi());
         } catch (TransportExceptionInterface $exception) {
+            $kodeSmtp = (int) $exception->getCode();
             Log::error('Recruitment notification email delivery failed.', [
+                'smtp_code' => $kodeSmtp,
+                'smtp_host' => config('mail.mailers.smtp.host'),
                 'lamaran_id' => $lamaran->id,
                 'mailer' => config('mail.default'),
                 'exception' => $exception::class,
             ]);
 
-            return 'Status lamaran tersimpan, tetapi email gagal dikirim. Periksa konfigurasi SMTP dan storage/logs/laravel.log.';
+            return match ($kodeSmtp) {
+                530, 534, 535 => 'Status lamaran tersimpan. Server email menolak autentikasi. Periksa akun dan kredensial SMTP hosting.',
+                550, 553 => 'Status lamaran tersimpan. Server email menolak alamat pengirim atau penerima.',
+                default => 'Status lamaran tersimpan, tetapi email gagal dikirim. Periksa koneksi SMTP hosting dan log Laravel.',
+            };
         }
 
         return null;

@@ -55,7 +55,7 @@
         @endif
 
         <form method="POST" action="{{ route('lamaran.store', $lowongan) }}" enctype="multipart/form-data"
-              data-stepper data-step-awal="{{ $langkahAwal }}">
+              data-draf-id="{{ $lowongan->id }}" data-server-errors="{{ (int) $errors->any() }}" data-stepper data-step-awal="{{ $langkahAwal }}">
             @csrf
 
             {{-- TAHAP 1: DATA DIRI --}}

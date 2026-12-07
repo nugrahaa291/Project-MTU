@@ -15,6 +15,7 @@
                 <p class="text-xs text-gray-500">Kehadiran dapat dicatat setelah jadwal interview tiba.</p>
             @endif
 
+            @if ($lamaran->kehadiran === 'hadir')
             <form method="post" action="{{ route($rute.'.interview.store', $lamaran) }}" class="space-y-3"
                   data-interview-qualification data-konfirmasi="Kirim informasi bahwa pelamar lolos interview dan lanjut ke proses penerimaan?">
                 @csrf
@@ -26,7 +27,6 @@
                 </label>
                 <button type="submit" class="btn bg-green-600 text-white hover:bg-green-700" data-kirim-info hidden>Kirim Info</button>
             </form>
-            @if ($lamaran->kehadiran === 'hadir')
                 <form method="post" action="{{ route($rute.'.interview.tolak', $lamaran) }}"
                       data-konfirmasi="Nyatakan pelamar tidak lolos interview dan pindahkan ke riwayat?">
                     @csrf

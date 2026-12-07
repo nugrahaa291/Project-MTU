@@ -21,7 +21,7 @@
                 @forelse ($lamaran as $l)
                     <tr>
                         <td><p class="font-medium">{{ $l->nama }}</p><p class="text-xs text-gray-500">{{ $l->no_hp }}</p></td>
-                        <td>{{ $l->lowongan->judul }}</td>
+                        <td>{{ $l->lowongan->namaKontekstual() }}</td>
                         <td class="font-mono text-xs">{{ $l->kode }}</td>
                         <td><x-badge :warna="$l->warnaPublik()">{{ $l->statusPublik() }}</x-badge></td>
                         <td class="whitespace-nowrap text-gray-500">{{ $l->created_at->format('d/m/Y H:i') }}</td>

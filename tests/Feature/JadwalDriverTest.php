@@ -592,6 +592,13 @@ class JadwalDriverTest extends TestCase
             'sumber' => 'import_pusat',
         ]);
 
+        $this->actingAs($admin)->getJson(route('admin.jadwal-driver.pengganti-tersedia', [
+            'driver' => $driver->id, 'awal' => '2026-09-24', 'akhir' => '2026-09-26',
+        ]))->assertOk()->assertExactJson([]);
+        $this->getJson(route('admin.jadwal-driver.pengganti-tersedia', [
+            'driver' => $driver->id, 'awal' => '2026-09-26', 'akhir' => '2026-09-26',
+        ]))->assertOk()->assertExactJson([$pengganti->id]);
+
         // Mencoba jadwalkan libur driver dengan pengganti yang sedang libur
         $res = $this->actingAs($admin)->post(route('admin.jadwal-driver.manual'), [
             'karyawan_id' => $driver->id,

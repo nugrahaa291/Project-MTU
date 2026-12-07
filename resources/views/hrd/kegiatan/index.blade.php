@@ -38,6 +38,10 @@
         <span>Order selesai disetujui <strong>{{ $orderSelesai }}</strong></span>
         <span>Izin tercatat / disetujui <strong>{{ $izinSah }}</strong></span>
     </div>
+    @if ($harian)
+        @include('hrd.kegiatan.harian')
+        <details class="mt-4"><summary class="cursor-pointer font-semibold">Rincian aktivitas</summary>
+    @endif
     <div class="table-wrap">
         <table class="table-base">
             <thead><tr><th>Waktu</th><th>Karyawan</th><th>Jenis</th><th>Detail</th><th>Status</th><th>Berkas</th></tr></thead>
@@ -85,4 +89,5 @@
         </table>
     </div>
     <div class="mt-4">{{ $kegiatan->links() }}</div>
+    @if ($harian)</details>@endif
 @endsection

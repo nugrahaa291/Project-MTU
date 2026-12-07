@@ -391,6 +391,8 @@ class KegiatanAbsensiTest extends TestCase
         $this->assertDatabaseCount('catatan_bukti_order', 2);
         $this->assertSame(2, KegiatanAbsensi::where('status', 'disetujui')->count());
         $this->get(route('admin.order.pemeriksaan'))->assertDontSee($awal['tujuan']);
+        $harian = $this->get(route('admin.kegiatan.index', ['dari'=>'2026-11-15', 'sampai'=>'2026-11-15']))->assertOk();
+        $this->assertCount(2, $harian->viewData('orderHarian')->get($driver->id)->first()->bukti);
         $rekap = $this->get(route('admin.absensi.rekap', ['dari' => '2026-11-14', 'sampai' => '2026-11-15']))->viewData('baris')->first();
         $this->assertSame(1, $rekap['hadir']);
         $this->assertSame(1, $rekap['order']);

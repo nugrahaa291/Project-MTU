@@ -26,6 +26,13 @@ class Lowongan extends Model
         ];
     }
 
+    public function namaKontekstual(): string
+    {
+        $unit = $this->jabatan?->nama;
+        return $unit && strcasecmp(trim($this->judul), 'driver') === 0
+            ? "Driver ({$unit})" : $this->judul;
+    }
+
     public function jabatan(): BelongsTo
     {
         return $this->belongsTo(Jabatan::class);

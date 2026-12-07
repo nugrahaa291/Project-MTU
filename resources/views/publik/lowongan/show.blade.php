@@ -5,8 +5,8 @@
     <section class="bg-ink text-white">
         <div class="mx-auto max-w-4xl px-4 py-12">
             <a href="{{ route('lowongan.index') }}" class="text-sm text-gray-300 hover:text-white">&larr; Semua lowongan</a>
-            <h1 class="mt-3 text-3xl font-bold">{{ $lowongan->judul }}</h1>
-            <p class="mt-2 text-gray-300">{{ $lowongan->jabatan->nama }} &middot; {{ $lowongan->lokasi }}</p>
+            <h1 class="mt-3 text-3xl font-bold">{{ strcasecmp(trim($lowongan->judul), 'driver') === 0 ? $lowongan->jabatan->nama : $lowongan->judul }}</h1>
+            <p class="mt-2 text-gray-300">{{ strcasecmp(trim($lowongan->judul), 'driver') === 0 ? $lowongan->judul : $lowongan->jabatan->nama }} &middot; {{ $lowongan->lokasi }}</p>
         </div>
     </section>
 

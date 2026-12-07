@@ -46,6 +46,19 @@ class JadwalDriverController extends Controller
     /**
      * Mengunduh template file Excel standar Format 1 (Matriks) atau Format 2 (Tabel Standar).
      */
+    public function penggantiTersedia(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $filter = $request->validate([
+            'driver' => ['required','integer'], 'awal' => ['required','date_format:Y-m-d'],
+            'akhir' => ['required','date_format:Y-m-d','after_or_equal:awal'],
+        ]);
+        $rentang = fn ($q) => $q->whereDate('tanggal', '>=', $filter['awal'])->whereDate('tanggal', '<=', $filter['akhir']);
+        $ids = Karyawan::aktif()->where('id', '!=', $filter['driver'])
+            ->whereDoesntHave('jadwalLibur', $rentang)
+            ->whereDoesntHave('kegiatan', fn ($q) => $rentang($q)->izinBerlaku())->pluck('id');
+        return response()->json($ids);
+    }
+
     public function exportTemplate(Request $request, JadwalDriverService $service): StreamedResponse
     {
         $format = $request->input('format', 'tabel_standar') === 'tabel_standar' ? 'tabel_standar' : 'matriks';

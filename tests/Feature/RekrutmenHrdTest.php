@@ -545,11 +545,11 @@ class RekrutmenHrdTest extends TestCase
             ->assertSee('Waktu ACC Admin')
             ->assertSee('Hadir')
             ->assertSee('Tidak Hadir')
-            ->assertSee('data-kirim-info hidden', false);
+            ->assertDontSee('Pelamar memenuhi syarat atau lolos interview');
 
         $this->travel(2)->hours();
         $this->post(route('hrd.interview.kehadiran', $lamaran), ['kehadiran' => 'hadir'])->assertSessionHas('success');
-        $this->get(route('hrd.lamaran.show', $lamaran))->assertSee('Tidak Lolos Interview');
+        $this->get(route('hrd.lamaran.show', $lamaran))->assertSee('Tidak Lolos Interview')->assertSee('Pelamar memenuhi syarat atau lolos interview');
         $this->post(route('hrd.interview.store', $lamaran), $this->penilaian())->assertSessionHas('success');
         $this->assertSame(StatusLamaran::LolosInterview, $lamaran->fresh()->status);
         $this->get(route('hrd.interview.index', ['tahap' => 'pemberkasan']))

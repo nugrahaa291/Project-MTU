@@ -129,7 +129,7 @@ input:focus { outline: 2px solid rgba(248,105,74,.35); border-color: var(--koral
 .info-order { display: grid; gap: 8px; }
 .pratinjau { position: relative; aspect-ratio: 3 / 4; max-height: 48dvh; border-radius: 12px; overflow: hidden; background: var(--gelap); }
 .pratinjau img, .pratinjau video { width: 100%; height: 100%; object-fit: contain; display: block; }
-.pratinjau video { transform: scaleX(-1); }
+.pratinjau video { transform: none; }
 .pratinjau .muted { color: white; padding: 16px; }
 .hitung { display: block; text-align: right; }
 .merah { color: #932c26; }
@@ -279,3 +279,13 @@ body, #app { background: linear-gradient(150deg, white, var(--latar) 65%); }
 .kalender-libur > .hari-libur { color:#991b1b; background:#fee2e2; font-weight:700; }
 .kalender-libur small { display:block; font-size:.66rem; line-height:1.2; overflow-wrap:anywhere; }
 .kalender-libur [aria-current=date] { outline:2px solid var(--mtu-dark); outline-offset:-2px; }
+
+.legenda-libur {display:flex;flex-wrap:wrap;gap:8px}
+.legenda-libur span {padding:4px 8px;border-radius:5px;font-size:.8rem}
+.legenda-libur [data-kategori="Libur"] {background:#fee2e2;color:#991b1b}
+:is(.legenda-libur,.kalender-libur) [data-kategori~="Sakit"] {background:#fef3c7;color:#854d0e}
+:is(.legenda-libur,.kalender-libur) [data-kategori~="Lain-lain"] {background:#dbeafe;color:#1e40af}
+.pilihan-skd {position:relative}
+#pilih-skd {padding-inline:36px}
+#nama-skd {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hapus-skd {position:absolute;right:2px;top:2px;border:0;padding:5px 10px;border-radius:50%;cursor:pointer}

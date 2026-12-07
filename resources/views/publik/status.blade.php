@@ -65,7 +65,7 @@
                     <div>
                         <p class="text-sm text-gray-500">{{ $lamaran->kode }}</p>
                         <h2 class="text-lg font-bold">{{ $lamaran->nama }}</h2>
-                        <p class="text-sm text-gray-600">{{ $lamaran->lowongan->judul }}</p>
+                        <p class="text-sm text-gray-600">{{ $lamaran->lowongan->namaKontekstual() }}</p>
                     </div>
                     <x-badge :warna="$lamaran->warnaPublik()">{{ $lamaran->statusPublik() }}</x-badge>
                 </div>

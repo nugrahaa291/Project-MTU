@@ -176,6 +176,7 @@ function layarLogin() {
 
 /* ----------------------------------------------------- layar: daftarkan Password */
 function layarGanti() {
+    const dariAkun = S.layar === 'ganti-akun';
     const galat = h('div', { class: 'galat hidden', role: 'alert' });
     const lama = h('input', { type: 'password', id: 'lama', autocomplete: 'current-password', required: true });
     const baru = h('input', { type: 'password', id: 'baru', autocomplete: 'new-password', required: true, maxlength: '72' });
@@ -212,7 +213,11 @@ function layarGanti() {
     return h('div', { class: 'layar-gelap' },
         merek(),
         h('div', { class: 'kartu' },
-            h('h1', {}, 'Buat password'),
+            h('button', {class:'tombol garis kecil', onclick:() => {
+                if (!dariAkun) return keluarLokal();
+                S.layar = 'utama'; S.tab = 'akun'; render();
+            }}, '‹ Kembali'),
+            h('h1', {}, dariAkun ? 'Ganti Password' : 'Buat password'),
             h('p', { class: 'muted' }, 'Gunakan minimal 8 karakter dengan huruf dan angka. Password ini berlaku untuk Absen dan portal Pelamar.'),
             form,
             h('button', { class: 'tombol garis kecil', type: 'button', onclick: () => keluarLokal() }, 'Keluar')),
@@ -289,10 +294,11 @@ function kalenderLibur() {
         for (let hari=1; hari<=jumlahHari; hari++) {
             const tanggal = bulan + '-' + String(hari).padStart(2,'0');
             const labels = tanggalLibur.get(tanggal);
-            grid.append(h('div', {class:labels ? 'hari-libur' : 'hari', 'aria-current':tanggal === S.ringkasan?.tanggal ? 'date' : null},
+            grid.append(h('div', {class:labels ? 'hari-libur' : 'hari', 'data-kategori':labels?.join(' '), 'aria-current':tanggal === S.ringkasan?.tanggal ? 'date' : null},
                 hari, ...(labels || []).map(label => h('small', {}, label))));
         }
-        panel.append(grid);
+        panel.append(grid, h('div', {class:'legenda-libur'}, ['Libur','Sakit','Lain-lain'].map(label =>
+            h('span', {'data-kategori':label}, label))));
         if (!tanggalLibur.size) panel.append(h('p', {class:'muted'}, 'Belum ada jadwal libur bulan ini.'));
     }
     return h('div', {}, kembaliBeranda(), panel);
@@ -418,7 +424,7 @@ function barisAktivitas(k, orderAdmin) {
         card.append(h('strong', {class:'jam-izin'}, formatJam(k.jam)));
         if (k.kategori_izin !== 'libur') {
             card.append(h('p', {}, k.alasan || '—'));
-            if (k.ada_lampiran) card.append(h('button', {class:'tombol garis', onclick:() => unduhSkd(k)}, 'Unduh SKD'));
+            if (k.ada_lampiran) card.append(h('button', {class:'tombol garis', onclick:() => lihatSkd(k)}, 'Lihat SKD'));
             if (k.pengganti) card.append(h('p', {}, 'Driver pengganti: ' + k.pengganti));
             if (k.alasan_penolakan) card.append(h('p', {}, 'Alasan penolakan: ' + k.alasan_penolakan));
         }
@@ -453,14 +459,17 @@ async function muatIzin() {
 }
 let izinRequest = 0;
 
-async function unduhSkd(k) {
-        try {
-            const blob = await api.skd(k.id);
-            const url = URL.createObjectURL(blob);
-            const ext = ({'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf'})[blob.type] || 'bin';
-            h('a', { href: url, download: 'SKD-' + k.id + '.' + ext }).click();
-            setTimeout(() => URL.revokeObjectURL(url), 60000);
-        } catch (e) { toast(e.message, 'err'); }
+async function lihatSkd(k) {
+    const tab = window.open('about:blank', '_blank');
+    if (!tab) return toast('Izinkan pop-up untuk melihat SKD.', 'err');
+    tab.opener = null;
+    try {
+        const blob = await api.skd(k.id);
+        if (!['application/pdf', 'image/jpeg', 'image/png'].includes(blob.type)) throw new Error('Format SKD tidak didukung.');
+        const url = URL.createObjectURL(blob);
+        tab.location.replace(url);
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { tab.close(); toast(e.message, 'err'); }
 }
 
 function detailCatatan(k) {
@@ -475,7 +484,7 @@ function detailCatatan(k) {
         ['Waktu keputusan', k.diputuskan_pada && new Date(k.diputuskan_pada).toLocaleString('id-ID', {timeZone:'Asia/Jakarta'})],
         ['Alasan penolakan', k.alasan_penolakan],
     ];
-    const skd = h('button', {class:'tombol garis', onclick:() => unduhSkd(k)}, 'Unduh SKD');
+    const skd = h('button', {class:'tombol garis', onclick:() => lihatSkd(k)}, 'Lihat SKD');
     isiSheet(badgeAktivitas(k),
         ...(k.bukti || []).filter(b => b.ada_foto).map(b => h('button', {class:'tombol garis', onclick:() => fotoBukti(b)}, 'Lihat selfie ' + (b.tahap_order || 'berangkat'))),
         h('dl', { class: 'detail-log' }, info.filter(([,v]) => v).map(([label,value]) =>
@@ -564,7 +573,7 @@ function tabAkun() {
     }
     menu.append(h('div', { class: 'menu-pengaturan' },
         pilihan('Ubah Foto', aturFoto),
-        pilihan('Ganti Password', () => { S.layar = 'ganti'; render(); }),
+        pilihan('Ganti Password', () => { S.layar = 'ganti-akun'; render(); }),
         pilihan('Keluar', async () => {
             try { await api.logout(); } catch { /* Sesi lokal juga ditutup saat offline. */ } finally { keluarLokal(); }
         })));
@@ -946,7 +955,7 @@ function alurIzin() {
         s.judul.textContent = 'Izin';
         isiSheet(
             h('div', { class: 'pilihan-daftar' },
-                pilihan('izin-libur', 'izin', 'Ajukan libur', 'Pilih tanggal di luar libur terjadwal.', () => tahapDetail('libur')),
+                pilihan('izin-libur', 'izin', 'Libur', 'Pilih tanggal di luar libur terjadwal.', () => tahapDetail('libur')),
                 pilihan('izin-sakit', 'sakit', 'Sakit', wajibSkd ? 'Wajib unggah Surat Keterangan Dokter (SKD).' : 'Surat dokter opsional.', () => tahapDetail('sakit')),
                 pilihan('izin-lain', 'lainnya', 'Lain-lain', 'Keperluan mendadak, mis. musibah. Wajib mengisi alasan.', () => tahapDetail('lainnya'))),
             h('div', { class: 'aksi' }, h('button', { class: 'tombol garis', type: 'button', onclick: () => tutupSheet() }, 'Kembali')),
@@ -963,34 +972,38 @@ function alurIzin() {
         if (kategori === 'sakit') {
             s.judul.textContent = 'Izin: Sakit';
             const input = h('input', { type: 'file', id: 'skd', accept: 'image/jpeg,image/png,application/pdf', class: 'hidden' });
-            const nama = h('div', { class: 'muted', id: 'nama-skd' }, 'Belum ada berkas dipilih.');
-            const alasan = h('textarea', {id:'keterangan-sakit', required:true, maxlength:1000});
+            const nama = h('span', { id: 'nama-skd' }, 'Pilih foto/PDF SKD');
+            const alasan = h('textarea', {id:'keterangan-sakit', placeholder:'Isi deskripsi anda', required:true, maxlength:1000});
             const validasi = () => {
                 const file = input.files?.[0];
                 kirimBtn.disabled = !alasan.value.trim() || (file ? !!validasiLampiran(file) : wajibSkd);
             };
             alasan.oninput = validasi;
-            const pilih = h('button', { class: 'tombol garis', id: 'pilih-skd', type: 'button', onclick: () => input.click() }, 'Pilih foto/PDF SKD');
+            const pilih = h('button', { class: 'tombol garis', id: 'pilih-skd', type: 'button', onclick: () => input.click() }, nama);
+            const hapus = h('button', {type:'button', hidden:true, class:'hapus-skd', 'aria-label':'Hapus pilihan SKD', onclick:() => {
+                input.value = ''; hapus.hidden = true; nama.textContent = 'Pilih foto/PDF SKD'; galat.classList.add('hidden'); validasi();
+            }}, '×');
             input.addEventListener('change', () => {
                 const berkas = input.files?.[0];
+                hapus.hidden = !berkas;
                 const salah = validasiLampiran(berkas);
                 galat.classList.add('hidden');
                 if (salah) {
-                    nama.textContent = 'Belum ada berkas dipilih.';
+                    nama.textContent = berkas?.name || 'Pilih foto/PDF SKD';
                     galat.textContent = salah;
                     galat.classList.remove('hidden');
                     kirimBtn.disabled = true;
                     return;
                 }
-                nama.textContent = `${berkas.name} (${Math.max(1, Math.round(berkas.size / 1024))} KB)`;
+                nama.textContent = berkas.name;
                 validasi();
             });
-            isi = [h('p', { class: 'muted' }, (wajibSkd ? 'SKD wajib.' : 'SKD opsional.') + ' Format JPG, PNG, atau PDF, maksimal 5 MB.'), pilih, nama, input, h('label', {for:alasan.id}, 'Keterangan sakit (wajib)'), alasan];
+            isi = [h('p', { class: 'muted' }, (wajibSkd ? 'SKD wajib.' : 'SKD opsional.') + ' Format JPG, PNG, atau PDF, maksimal 5 MB.'), h('div', {class:'pilihan-skd'}, pilih, hapus), input, h('label', {for:alasan.id}, 'Keterangan sakit (wajib)'), alasan];
             ambilNilai = () => ({ kategori, kunci, alasan:alasan.value.trim(), lampiran: input.files?.[0] });
         } else {
-            s.judul.textContent = kategori === 'libur' ? 'Ajukan libur' : 'Izin: Lain-lain';
+            s.judul.textContent = kategori === 'libur' ? 'Libur' : 'Izin: Lain-lain';
             const tanggal = h('input', { type: 'date', id: 'tanggal-libur', min: S.ringkasan.tanggal, value: S.ringkasan.tanggal });
-            const alasan = h('textarea', { id: 'alasan', rows: '4', maxlength: '1000', placeholder: 'Jelaskan keperluan mendadak Anda' });
+            const alasan = h('textarea', { id: 'alasan', rows: '4', maxlength: '1000', placeholder: 'Isi deskripsi anda' });
             const hitung = h('small', { class: 'hitung', id: 'jumlah-alasan' }, '0 / 1000 karakter');
             alasan.setAttribute('aria-describedby', 'jumlah-alasan catatan-izin');
             alasan.addEventListener('input', () => {
@@ -999,7 +1012,7 @@ function alurIzin() {
             });
             isi = [
                 ...(kategori === 'libur' ? [h('label', { for: 'tanggal-libur' }, 'Tanggal libur'), tanggal] : []),
-                h('label', { for: 'alasan' }, 'Alasan (wajib)'), alasan, hitung,
+                h('label', { for: 'alasan' }, 'Keterangan (wajib)'), alasan, hitung,
                 h('div', { class: 'info', id: 'catatan-izin' }, kategori === 'libur' ? 'Libur langsung tercatat.' : S.ringkasan?.wajib_pengganti === false ? 'Admin akan meninjau pengajuan Anda.' : CATATAN_IZIN_LAIN),
             ];
             ambilNilai = () => ({ kategori, kunci, alasan: alasan.value.trim(), tanggal: kategori === 'libur' ? tanggal.value : null });
@@ -1014,7 +1027,7 @@ function alurIzin() {
 
 /* --------------------------------------------------------------- render */
 function render() {
-    const peta = { login: layarLogin, ganti: layarGanti, utama: layarUtama };
+    const peta = { login: layarLogin, ganti: layarGanti, 'ganti-akun': layarGanti, utama: layarUtama };
     $app.replaceChildren((peta[S.layar] || layarLogin)());
 }
 

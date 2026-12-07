@@ -62,6 +62,7 @@ class NotifikasiRekrutmen extends Notification
             ]);
 
         if (isset($this->data['jadwal'])) {
+            if (!empty($this->data['posisi'])) $mail->line('Posisi: '.$this->data['posisi']);
             $mail->line('Jadwal interview (WIB): '.$this->data['jadwal'])
                 ->line('Alamat interview: '.$this->data['alamat'])
                 ->line('Narahubung: '.$this->data['narahubung']);

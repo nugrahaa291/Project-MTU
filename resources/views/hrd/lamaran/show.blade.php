@@ -41,7 +41,7 @@
                         'Jenis kelamin' => $lamaran->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan',
                         'Tempat, tgl lahir' => $lamaran->tempat_lahir.', '.$lamaran->tanggal_lahir->translatedFormat('d F Y'),
                         'Pendidikan' => $lamaran->pendidikan,
-                        'Melamar' => $lamaran->lowongan->judul,
+                        'Melamar' => $lamaran->lowongan->namaKontekstual(),
                         'Dikirim' => $lamaran->created_at->translatedFormat('d F Y, H:i'),
                     ] as $k => $v)
                         <div><dt class="text-gray-500">{{ $k }}</dt><dd class="font-medium">{{ $v }}</dd></div>

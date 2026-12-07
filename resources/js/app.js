@@ -1,5 +1,11 @@
 import './alerts';
+import './draf-lamaran';
 import './notifikasi-panel';
+
+if (navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    document.documentElement.setAttribute('data-mobile-panel', '');
+}
 
 const profil = document.querySelector('[data-profil-panel]');
 if (profil) {
@@ -26,7 +32,7 @@ document.querySelectorAll('[data-syarat-dokumen]').forEach((grup) => {
     const dokumen = [...grup.querySelectorAll('input[name="syarat_dokumen[]"]')];
 
     const perbaruiPilihan = () => {
-        semua.checked = dokumen.every((input) => input.checked);
+        semua.checked = dokumen.every((input) => !input.disabled && input.checked);
         semua.indeterminate = !semua.checked && dokumen.some((input) => input.checked);
     };
 
@@ -45,10 +51,23 @@ document.querySelectorAll('form[data-berkas-selection]').forEach((form) => {
     const tombolLanjut = form.querySelector('[data-lanjut-interview]');
     if (!tombolLanjut) return;
 
+    const semua = [...form.elements].find(el => el.hasAttribute('data-semua-berkas'));
+    const tersedia = inputs.filter(input => !input.disabled);
+    semua?.addEventListener('change', () => {
+        const nilai = semua.checked;
+        for (const input of tersedia) {
+            if (input.checked !== nilai) input.click();
+        }
+    });
     const periksaKelengkapan = () => {
+        if (semua) {
+            semua.disabled = !tersedia.length;
+            semua.checked = tersedia.length > 0 && tersedia.every(input => input.checked);
+            semua.indeterminate = !semua.checked && tersedia.some(input => input.checked);
+        }
         const wajibSesuai = inputs.filter((input) => input.hasAttribute('data-berkas-wajib')).every((input) => input.checked);
         const grupPilihan = [...new Set(inputs.map((input) => input.dataset.berkasPilihan).filter(Boolean))];
-        const pilihanSesuai = grupPilihan.every((grup) => inputs.some((input) => input.dataset.berkasPilihan === grup && input.checked));
+        const pilihanSesuai = grupPilihan.every((grup) => inputs.some((input) => input.dataset.berkasPilihan === grup && !input.disabled && input.checked));
         tombolLanjut.disabled = !wajibSesuai || !pilihanSesuai;
     };
 
@@ -643,6 +662,7 @@ document.querySelectorAll('[data-stepper]').forEach((form) => {
             const data = await res.json().catch(() => ({}));
 
             if (res.ok && data.redirect) {
+                form.dispatchEvent(new Event('lamaran-terkirim'));
                 berhasil = true;
                 window.location.href = data.redirect;
             } else if (res.status === 422 && data.errors) {
@@ -1034,6 +1054,34 @@ document.querySelectorAll('[data-driver-unit]').forEach((driver) => {
         driver.disabled = !unit.value;
     };
     unit.addEventListener('change', perbarui);
+    perbarui();
+});
+
+document.querySelectorAll('form[data-pengganti-url]').forEach(form => {
+    const {karyawan_id:driver, tanggal_mulai:awal, tanggal_selesai:akhir, driver_pengganti_id:pilih} = form.elements;
+    const opsi = [...pilih.options];
+    let versi = 0;
+    async function perbarui() {
+        const id = ++versi;
+        const sebelumnya = pilih.value;
+        pilih.replaceChildren(opsi[0]);
+        pilih.disabled = true;
+        if (!driver.value || !awal.value || (akhir.value && akhir.value < awal.value)) return;
+        const params = new URLSearchParams({driver:driver.value, awal:awal.value, akhir:akhir.value || awal.value});
+        try {
+            const response = await fetch(form.dataset.penggantiUrl + '?' + params, {headers:{Accept:'application/json'}});
+            if (!response.ok) throw new Error();
+            const tersedia = new Set((await response.json()).map(String));
+            if (versi !== id) return;
+            pilih.append(...opsi.slice(1).filter(o => tersedia.has(o.value)));
+            pilih.value = tersedia.has(sebelumnya) ? sebelumnya : '';
+            pilih.disabled = false;
+            opsi[0].textContent = 'Tanpa pengganti';
+        } catch {
+            if (versi === id) opsi[0].textContent = 'Daftar gagal dimuat. Pilih ulang tanggal.';
+        }
+    }
+    for (const el of [driver, awal, akhir]) el.addEventListener('change', perbarui);
     perbarui();
 });
 

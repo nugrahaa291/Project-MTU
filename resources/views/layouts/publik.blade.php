@@ -110,7 +110,11 @@
         </nav>
     </header>
 
-    <main class="flex-1">
+    <main class="flex-1" data-pemilik-draf="{{ auth('pelamar')->id() }}">
+        <aside hidden data-banner-draf class="sticky top-16 z-20 border-b bg-white p-3 text-center shadow">
+            <a class="btn btn-primary" data-lanjut-draf>Kembali ke Form Lamaran</a>
+            <button class="btn btn-outline" type="button" data-hapus-draf>Buang draf</button>
+        </aside>
         @if (session('success') || session('error'))
             <div class="mx-auto max-w-6xl px-4 pt-6">
                 <x-flash />

@@ -205,7 +205,7 @@ class JadwalDriverService
                         ->where('status_jadwal', 'libur')
                         ->first();
 
-                    if ($penggantiLibur) {
+                    if ($penggantiLibur || \App\Models\KegiatanAbsensi::izinBerlaku()->where('karyawan_id', $penggantiId)->whereDate('tanggal', $tglStr)->exists()) {
                         throw new \DomainException("Driver pengganti yang dipilih sedang dijadwalkan libur pada tanggal {$tglStr}.");
                     }
                 }

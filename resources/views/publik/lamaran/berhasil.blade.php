@@ -2,6 +2,7 @@
 @section('judul', 'Lamaran Terkirim')
 
 @section('content')
+    <span hidden data-draf-terkirim="{{ $lamaran->lowongan_id }}"></span>
     @php
         $langkahSelanjutnya = [
             ['Lamaran diterima', 'Data dan dokumen Anda sudah masuk ke sistem kami.', true],

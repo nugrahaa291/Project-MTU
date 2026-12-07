@@ -25,11 +25,15 @@
     @forelse ($driverTampil as $k)
         <tr><td class="font-semibold">{{ $k->nama }}</td><td>{{ $pilihanStatus[$statusDriver[$k->id]] }}
         </td><td>
+            @if (in_array($statusDriver[$k->id], ['libur','izin'], true))
+                —
+            @else
             @forelse ($jadwal->get($k->id, collect())->concat($berjalan->get($k->id, collect()))->unique('id') as $tugas)
                 <p>{{ substr($tugas->berangkat, 0, 16) }} · {{ $tugas->tujuan }}</p>
             @empty
                 —
             @endforelse
+            @endif
         </td></tr>
     @empty
         <tr><td colspan="3">Tidak ada driver yang sesuai dengan filter.</td></tr>

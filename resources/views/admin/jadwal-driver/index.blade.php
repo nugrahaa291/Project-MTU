@@ -30,7 +30,7 @@
 </table>
 </div>
 <dialog id="tambah-libur" aria-labelledby="judul-tambah" class="m-auto w-[min(92vw,28rem)] rounded-xl bg-white p-6 shadow-xl backdrop:bg-black/50">
-    <form method="post" action="{{ route('admin.jadwal-driver.manual') }}" class="grid gap-4">
+    <form data-pengganti-url="{{ route('admin.jadwal-driver.pengganti-tersedia') }}" method="post" action="{{ route('admin.jadwal-driver.manual') }}" class="grid gap-4">
         @csrf
         <h2 id="judul-tambah" class="text-lg font-bold">Tambah libur driver</h2>
         <label class="label">Driver<select class="input" name="karyawan_id" required><option value="">Pilih driver</option>

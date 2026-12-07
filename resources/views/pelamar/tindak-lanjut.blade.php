@@ -12,7 +12,7 @@
 @endif
 @if ($lamaran->status === \App\Enums\StatusLamaran::Diterima && $lamaran->mulai_kerja)
     <section class="mt-4 space-y-2 text-sm">
-        <h3 class="font-bold">Selamat, Anda lolos seleksi sebagai {{ $lamaran->lowongan->judul }}.</h3>
+        <h3 class="font-bold">Selamat, Anda lolos seleksi sebagai {{ $lamaran->lowongan->namaKontekstual() }}.</h3>
         <p>Mulai kerja: {{ $lamaran->mulai_kerja->translatedFormat('l, d F Y, H.i') }} WIB</p>
         <p>Lokasi kerja: {{ $lamaran->lokasi_kerja }}</p>
         <p>Narahubung: {{ $lamaran->kontak_kerja }}</p>

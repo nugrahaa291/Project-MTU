@@ -14,7 +14,7 @@
                         <p class="font-medium">{{ $item->nama }}</p>
                         <p class="font-mono text-xs text-gray-500">{{ $item->kode }}</p>
                     </td>
-                    <td>{{ $item->lowongan->judul }}</td>
+                    <td>{{ $item->lowongan->namaKontekstual() }}</td>
                     <td><x-badge :warna="$item->warnaPublik()">{{ $item->statusPublik() }}</x-badge></td>
                     <td>{{ $tahap === 'interview' ? ($item->jadwal_interview?->translatedFormat('d M Y, H:i') ?? 'Belum dijadwalkan') : $item->updated_at->translatedFormat('d M Y, H:i') }}</td>
                     <td class="text-right">
