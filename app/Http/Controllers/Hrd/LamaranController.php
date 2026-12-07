@@ -191,10 +191,7 @@ class LamaranController extends Controller
 
         return $this->jalankan(function () use ($request, $lamaran, $data) {
             $this->rekrutmen->tolakBerkas($lamaran, $data['verifikasi'] ?? [], $data['alasan_seleksi'], $request->user()->id);
-            $gagalEmail = $this->kirimNotifikasi($lamaran->fresh(), 'Tidak Lolos Seleksi Berkas', 'Mohon maaf, Anda belum memenuhi kualifikasi yang dipersyaratkan untuk posisi ini.');
-            if ($gagalEmail) {
-                return back()->with('error', $gagalEmail);
-            }
+            $this->kirimNotifikasi($lamaran->fresh(), 'Tidak Lolos Seleksi Berkas', 'Mohon maaf, Anda belum memenuhi kualifikasi yang dipersyaratkan untuk posisi ini.');
 
             return back()->with('success', 'Lamaran tidak lolos seleksi berkas.');
         });
@@ -232,19 +229,16 @@ class LamaranController extends Controller
         });
         if ($berubah === true) {
             $lamaran->refresh();
-            $gagalEmail = $this->kirimNotifikasi($lamaran, 'Lolos Seleksi Berkas - Undangan Interview', 'Selamat, Anda dinyatakan lolos seleksi berkas. Silakan hadir pada jadwal interview berikut.', [
+            $this->kirimNotifikasi($lamaran, 'Lolos Seleksi Berkas - Undangan Interview', 'Selamat, Anda dinyatakan lolos seleksi berkas. Silakan hadir pada jadwal interview berikut.', [
                 'posisi' => $lamaran->lowongan->namaKontekstual(),
                 'jadwal' => $lamaran->jadwal_interview->translatedFormat('l, d F Y, H.i').' WIB',
                 'alamat' => $lamaran->lokasi_interview,
                 'narahubung' => $lamaran->kontak_interview,
             ]);
-            if ($gagalEmail) {
-                return back()->with('error', $gagalEmail);
-            }
         }
 
         return $berubah
-            ? back()->with('success', 'Undangan interview dikirim.')
+            ? back()->with('success', 'Jadwal interview tersimpan.')
             : back()->with('error', 'Jadwal interview sudah ditutup.');
     }
 
@@ -256,14 +250,11 @@ class LamaranController extends Controller
             $this->rekrutmen->catatKehadiran($lamaran, $data['kehadiran'], $request->user()->id);
             if ($data['kehadiran'] === 'absen') {
                 $lamaran->refresh();
-                $gagalEmail = $this->kirimNotifikasi(
+                $this->kirimNotifikasi(
                     $lamaran,
                     'Tidak Lolos Interview',
                     'Mohon maaf, lamaran Anda tidak dapat dilanjutkan karena Anda tidak hadir pada jadwal interview yang telah ditetapkan.',
                 );
-                if ($gagalEmail) {
-                    return back()->with('error', $gagalEmail);
-                }
 
                 return back()->with('success', 'Pelamar tidak hadir dan dipindahkan ke riwayat lamaran.');
             }
@@ -279,14 +270,11 @@ class LamaranController extends Controller
         return $this->jalankan(function () use ($request, $lamaran) {
             $this->rekrutmen->catatInterview($lamaran, true, $request->user()->id);
             $lamaran->refresh();
-            $gagalEmail = $this->kirimNotifikasi(
+            $this->kirimNotifikasi(
                 $lamaran,
                 'Lolos Interview',
                 'Selamat, Anda dinyatakan lolos interview dan dapat melanjutkan ke tahap penerimaan.',
             );
-            if ($gagalEmail) {
-                return back()->with('error', $gagalEmail);
-            }
 
             return back()->with('success', 'Pelamar lolos interview dan dapat dilanjutkan ke proses penerimaan.');
         });
@@ -297,14 +285,11 @@ class LamaranController extends Controller
         return $this->jalankan(function () use ($request, $lamaran) {
             $this->rekrutmen->catatInterview($lamaran, false, $request->user()->id);
             $lamaran->refresh();
-            $gagalEmail = $this->kirimNotifikasi(
+            $this->kirimNotifikasi(
                 $lamaran,
                 'Tidak Lolos Interview',
                 'Mohon maaf, Anda belum dinyatakan lolos interview.',
             );
-            if ($gagalEmail) {
-                return back()->with('error', $gagalEmail);
-            }
 
             return back()->with('success', 'Pelamar tidak lolos interview dan dipindahkan ke riwayat lamaran.');
         });
@@ -317,14 +302,11 @@ class LamaranController extends Controller
         return $this->jalankan(function () use ($request, $lamaran, $data) {
             $this->rekrutmen->terima($lamaran, $data, $request->user()->id);
             $lamaran->refresh();
-            $gagalEmail = $this->kirimNotifikasi($lamaran, 'Lamaran Diterima', 'Selamat, Anda diterima di PT MTU. Silakan masuk ke akun pelamar untuk meninjau jadwal kerja. Apabila Anda bersedia bergabung, centang persetujuan pada halaman tersebut sebelum membuat akun karyawan.', [
+            $this->kirimNotifikasi($lamaran, 'Lamaran Diterima', 'Selamat, Anda diterima di PT MTU. Silakan masuk ke akun pelamar untuk meninjau jadwal kerja. Apabila Anda bersedia bergabung, centang persetujuan pada halaman tersebut sebelum membuat akun karyawan.', [
                 'jadwal_kerja' => $lamaran->mulai_kerja->translatedFormat('l, d F Y, H.i').' WIB',
                 'lokasi_kerja' => $lamaran->lokasi_kerja,
                 'narahubung_kerja' => $lamaran->kontak_kerja,
             ]);
-            if ($gagalEmail) {
-                return back()->with('error', $gagalEmail);
-            }
 
             return back()->with('success', 'Pelamar lolos seleksi dan menunggu pembuatan akun karyawan.');
         });
@@ -363,7 +345,7 @@ class LamaranController extends Controller
         }
     }
 
-    private function kirimNotifikasi(Lamaran $lamaran, string $judul, string $pesan, array $data = []): ?string
+    private function kirimNotifikasi(Lamaran $lamaran, string $judul, string $pesan, array $data = []): void
     {
         $penerima = $lamaran->pelamar ?? Notification::route('mail', $lamaran->email);
         $status = $lamaran->status;
@@ -402,7 +384,7 @@ class LamaranController extends Controller
                 'mailer' => config('mail.default'),
             ]);
 
-            return 'Status lamaran tersimpan dan notifikasi akun dibuat, tetapi email tidak terkirim. Konfigurasi MAIL_MAILER untuk SMTP terlebih dahulu.';
+            return;
         }
 
         try {
@@ -416,15 +398,7 @@ class LamaranController extends Controller
                 'mailer' => config('mail.default'),
                 'exception' => $exception::class,
             ]);
-
-            return match ($kodeSmtp) {
-                530, 534, 535 => 'Status lamaran tersimpan. Server email menolak autentikasi. Periksa akun dan kredensial SMTP hosting.',
-                550, 553 => 'Status lamaran tersimpan. Server email menolak alamat pengirim atau penerima.',
-                default => 'Status lamaran tersimpan, tetapi email gagal dikirim. Periksa koneksi SMTP hosting dan log Laravel.',
-            };
         }
-
-        return null;
     }
 
     private function mailerTidakMengirim(): bool

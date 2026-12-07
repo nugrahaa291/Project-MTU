@@ -1,7 +1,7 @@
 // Service worker aplikasi absensi.
 // Aturan penting: permintaan /api/* TIDAK PERNAH disentuh. Absensi harus online karena waktu dan
 // lokasi diverifikasi server; antrean offline justru membuka celah memalsukan jam.
-const CACHE = 'absen-mtu-ui-v17';
+const CACHE = 'absen-mtu-ui-v18';
 const SHELL = ['/absen', '/password-visibility.js', '/password-visibility.css', '/images/logo-mtu.svg', '/pwa/theme.css', '/pwa/style.css', '/pwa/app.js', '/pwa/lib.js', '/pwa/api.js', '/pwa/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {

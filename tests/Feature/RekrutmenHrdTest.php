@@ -689,8 +689,8 @@ class RekrutmenHrdTest extends TestCase
 
         $response = $this->actingAs($this->hrd())->post(route('hrd.interview.jadwal', $lamaran), $jadwal);
 
-        $response->assertSessionHas('error', 'Status lamaran tersimpan dan notifikasi akun dibuat, tetapi email tidak terkirim. Konfigurasi MAIL_MAILER untuk SMTP terlebih dahulu.')
-            ->assertSessionMissing('success');
+        $response->assertSessionHas('success', 'Jadwal interview tersimpan.')
+            ->assertSessionMissing('error');
         $this->assertSame(StatusLamaran::Seleksi, $lamaran->fresh()->status);
         $this->assertDatabaseCount('notifications', 1);
         $this->assertSame('green', $pelamar->notifications()->sole()->data['warna']);

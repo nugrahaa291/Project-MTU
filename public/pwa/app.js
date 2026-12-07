@@ -620,7 +620,7 @@ function layarUtama() {
                         S.profil?.jabatan ? h('span', { class: 'jabatan' }, ' • ' + S.profil.jabatan) : null),
                     h('small', {}, 'NIP ' + (S.profil?.nip || '—'))),
                 merek())),
-        h('nav', { class: 'nav', 'aria-label': 'Navigasi utama' }, tab('beranda', '⌂', 'Beranda'), tab('riwayat', '☰', 'Riwayat'), tab('akun', '☺', 'Akun')),
+        h('nav', { class: 'nav', 'aria-label': 'Navigasi utama' }, tab('beranda', '⌂', 'Beranda'), tab('riwayat', '☰', 'Riwayat'), tab('akun', ikon('akun'), 'Akun')),
         h('div', { class: 'konten' }, isi),
     );
 }
