@@ -61,31 +61,7 @@ class KegiatanController extends Controller
             }, "Aktivitas_Driver_{$dari}_{$sampai}.xlsx", ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
         }
 
-        $harian = null;
-        $orderHarian = collect();
-        if ($dari === $sampai) {
-            $sesuaiFilter = fn ($q) => $q->whereDate('tanggal', $dari)->whereIn('jenis', ['izin','order'])
-                ->when($request->filled('jenis'), fn ($q) => $q->where('jenis', $request->jenis))
-                ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status));
-            $harian = Karyawan::with(['jabatan', 'jadwalLibur' => fn ($q) => $q->whereDate('tanggal', $dari),
-                'kegiatan' => fn ($q) => $sesuaiFilter($q)->orderBy('dicatat_pada')])
-                ->when($request->filled('jenis') || $request->filled('status'), fn ($q) => $q->whereHas('kegiatan', $sesuaiFilter))
-                ->whereDate('tanggal_masuk', '<=', $dari)
-                ->where(fn ($q) => $q->where('aktif', true)->orWhereDate('tanggal_keluar', '>=', $dari))
-                ->when($request->filled('unit_id'), fn ($q) => $q->where('jabatan_id', $request->integer('unit_id')))
-                ->when($request->filled('karyawan_id'), fn ($q) => $q->whereKey($request->integer('karyawan_id')))
-                ->orderBy('nama')->orderBy('id')->paginate(25, ['*'], 'hal_driver')->withQueryString();
-            if ($dari <= $hariIni && $request->jenis !== 'izin') {
-                $orderHarian = \App\Models\OrderDriver::whereIn('karyawan_id', $harian->pluck('id'))
-                    ->when($request->filled('status') || $request->filled('jenis'), fn ($q) => $q->whereHas('bukti', $sesuaiFilter))
-                    ->whereHas('bukti', fn ($q) => $q->whereDate('tanggal', '<=', $dari))
-                    ->whereDoesntHave('bukti', fn ($q) => $q->where('tahap_order','selesai')->whereDate('tanggal', '<', $dari))
-                    ->with(['bukti' => fn ($q) => $q->whereDate('tanggal','<=',$dari)])
-                    ->orderBy('berangkat')->get()->groupBy('karyawan_id');
-            }
-        }
         return view('hrd.kegiatan.index', [
-            'harian' => $harian, 'orderHarian' => $orderHarian, 'masaDepan' => $dari > $hariIni,
             'totalAktivitas' => (clone $query)->count(),
             'orderSelesai' => (clone $query)->where('jenis', 'order')->where('tahap_order', 'selesai')->where('status', 'disetujui')->count(),
             'izinSah' => (clone $query)->izinBerlaku()->count(),
